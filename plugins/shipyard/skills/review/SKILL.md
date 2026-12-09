@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review the changes on an issue branch with a separate agent that has a fresh context. Uses the grill and plan when they exist; also works on any branch without them. Writes review.json with a verdict and findings.
+description: "Shipyard: review a GitHub issue branch with a fresh-context agent, against the issue's grill and plan. Use when the user asks for a shipyard review of an issue."
 ---
 
 # Review

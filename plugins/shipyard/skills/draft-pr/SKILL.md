@@ -1,6 +1,6 @@
 ---
 name: draft-pr
-description: Push the issue branch and open (or update) a draft pull request whose body shows the decisions, commits, deviations and agent review. Works without a review; the PR then says "Not reviewed".
+description: "Shipyard: push an issue branch and open or update its draft PR, built from the stage files in .shipyard/<n>/. Use when the user asks for the draft PR of a shipyard issue."
 ---
 
 # Draft PR

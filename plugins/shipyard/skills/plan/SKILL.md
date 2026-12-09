@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Grill the user about a GitHub issue, then plan its commits. Writes grill.json and plan.json, a list of small, reviewable commits. Optional user approval of the plan.
+description: "Shipyard: grill the user about a GitHub issue, then plan it as small, reviewable commits in .shipyard/<n>/plan.json. Use when the user asks to plan or grill an issue with shipyard."
 ---
 
 # Plan

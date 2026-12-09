@@ -1,6 +1,7 @@
 ---
 name: launch
-description: Take a GitHub issue from grill to draft PR. Runs the shipyard skills plan, implement (autonomous), review and draft-pr in sequence. The user is present only for the grill at the start and the report at the end.
+description: "Run a GitHub issue from grill to draft PR with shipyard: plan, implement, review and draft-pr, with the user present only for the grill."
+disable-model-invocation: true
 ---
 
 # Launch

@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement a planned GitHub issue one commit at a time from plan.json, with TDD where it applies. Autonomous by default; in user-review mode the user approves or edits each commit before it is made.
+description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one commit at a time, with TDD. Use when a shipyard plan exists and the user asks to implement it, optionally reviewing each commit."
 ---
 
 # Implement
