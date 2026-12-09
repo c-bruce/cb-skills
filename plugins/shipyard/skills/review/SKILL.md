@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Shipyard: review a GitHub issue branch with a fresh-context agent, against the issue's grill and plan. Use when the user asks for a shipyard review of an issue."
+description: "Shipyard: review a GitHub issue branch against the issue's grill and plan. Use when the user asks for a shipyard review of an issue."
 ---
 
 # Review

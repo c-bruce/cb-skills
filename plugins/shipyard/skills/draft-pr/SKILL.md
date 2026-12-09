@@ -1,6 +1,6 @@
 ---
 name: draft-pr
-description: "Shipyard: push an issue branch and open or update its draft PR, built from the stage files in .shipyard/<n>/. Use when the user asks for the draft PR of a shipyard issue."
+description: "Shipyard: push an issue branch and open or update its draft PR. Use when the user asks to open or update the draft PR of a shipyard issue."
 ---
 
 # Draft PR
