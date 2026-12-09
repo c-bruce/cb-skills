@@ -76,6 +76,10 @@ def tree_clean():
     return run(["git", "status", "--porcelain"]) == ""
 
 
+def changed_files():
+    return [x.split(None, 1)[1] for x in run(["git", "status", "--porcelain"]).splitlines() if x.strip()]
+
+
 def safe_url(u):
     return u if isinstance(u, str) and RE_URL.match(u) else None
 
@@ -302,8 +306,14 @@ def cmd_put(a):
                  "plan", inputs=["grill"])
         else:
             pkt = read_json(os.path.join(d, "review-packet.json"))
-            if head() != pkt["range"]["head_sha"] or not tree_clean():
-                die("the repo changed during the review; restore it to the packet's head_sha and review again")
+            if head() != pkt["range"]["head_sha"]:
+                die(f"HEAD moved during the review: the packet is for {pkt['range']['head_sha'][:7]}, HEAD is now "
+                    f"{head()[:7]}. The review does not cover the new commits; tell the human")
+            if not tree_clean():
+                files = changed_files()
+                die(f"the working tree changed during the review: {', '.join(files[:10])}"
+                    + (f" and {len(files) - 10} more" if len(files) > 10 else "")
+                    + ". If the reviewer's checks wrote these files, remove them and run this command again; otherwise tell the human")
             validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
             save(d, "review", {"range": pkt["range"], **keep}, f"Review: {data['verdict']}, {len(data['findings'])} findings",

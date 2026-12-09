@@ -109,8 +109,13 @@ class Flow(unittest.TestCase):
         self.assertIn("Renamed helper.", report)
         self.assertIn("Changed the public API.", report)
         self.write("a.txt", "reviewer edit\n")
-        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False)
+        self.assertIn("working tree changed during the review: a.txt",
+                      self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
         self.git("checkout", "--", "a.txt")
+        self.git("commit", "-q", "--allow-empty", "-m", "moved")
+        self.assertIn("HEAD moved during the review",
+                      self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
+        self.git("reset", "-q", "--hard", "HEAD~1")
         self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False)
         r = json.loads(read(os.path.join(FIX, "review.json")))
         r["coverage"] = r["coverage"][:1]  # AC2 left out
