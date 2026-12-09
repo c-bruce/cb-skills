@@ -326,7 +326,7 @@ def cmd_begin(a):
         if im and im["state"] == "in_progress" and not a.force:
             die("an implementation is in progress; use --force to start again")
         commits = [{"id": c["id"], "state": "planned", "sha": None, "checks": {}, "tdd": None,
-                    "human_review": None, "deviation": None} for c in plan["commits"]]
+                    "human_review": None, "deviations": []} for c in plan["commits"]]
         save(d, "implementation", {"mode": a.mode, "state": "in_progress", "head_sha": None, "final_checks": {},
                                    "stop": None, "commits": commits},
              f"Implementation started ({a.mode})", "implement", inputs=["plan"])
@@ -375,7 +375,7 @@ def cmd_done(a, d, im):
 
 @impl_cmd
 def cmd_deviate(a, d, im):
-    find(im, a.commit)["deviation"] = {"what": a.what, "why": a.why, "impact": a.impact, "source": a.source}
+    find(im, a.commit)["deviations"].append({"what": a.what, "why": a.why, "impact": a.impact, "source": a.source})
     return f"{a.commit} deviation ({a.impact}, {a.source})"
 
 
@@ -416,7 +416,7 @@ def cmd_packet(a):
                "range": {"base_sha": work["base_sha"], "head_sha": head()},
                "grill": strip(load(d, "grill")), "plan": strip(plan),
                "implementation": None if not im else {"mode": im["mode"], "commits": [
-                   {**{k: c[k] for k in ("id", "sha", "tdd", "deviation", "human_review")},
+                   {**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "human_review")},
                     "title": titles.get(c["id"], {}).get("title")} for c in im["commits"]]}}
         with open(os.path.join(d, "review-packet.json"), "w", encoding="utf-8") as f:
             json.dump(pkt, f, indent=2)
@@ -508,7 +508,7 @@ def pr_body(d, summary):
         titles = {c["id"]: c["title"] for c in plan["commits"]} if plan else {}
         L += ["## Commits", ""] + [f"- **{c['id']}** {titles.get(c['id'], '')} ({(c['sha'] or 'not committed')[:7]})"
                                    for c in im["commits"]] + [""]
-        devs = [(c["id"], c["deviation"]) for c in im["commits"] if c["deviation"]]
+        devs = [(c["id"], x) for c in im["commits"] for x in c["deviations"]]
         if devs:
             L += ["## Deviations from plan", ""] + [f"- **{i}** ({x['source']}) {x['what']} Why: {x['why']}" for i, x in devs] + [""]
     L += ["## Agent review", ""]
@@ -638,7 +638,7 @@ def render(d):
     ac = g["acceptance"] if g else []
     done_n = sum(1 for c in im["commits"] if c["state"] == "done") if im else 0
     n_c = len(im["commits"]) if im else len(plan_c)
-    devs = [(c["id"], c["deviation"]) for c in im["commits"] if c["deviation"]] if im else []
+    devs = [(c["id"], x) for c in im["commits"] for x in c["deviations"]] if im else []
 
     o = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>",
          f"<title>#{e(iss['number'])} {e(iss['title'])}</title><style>{CSS}</style></head><body><main>",
@@ -699,14 +699,14 @@ def render(d):
         rows = []
         for cid, pc in plan_c.items():
             c = imc.get(cid, {"state": "planned"})
-            dv = c.get("deviation")
+            dvs = c.get("deviations", [])
             hr = c.get("human_review")
             tdd = c.get("tdd")
             rows.append([
                 f"<span class='sid'>{e(cid)}</span>",
                 f"<b>{e(pc['title'])}</b><div class='mute' style='font-size:13px'>{e(pc['why'])}</div>"
                 + (f"<div class='mono mute'>{e(', '.join(pc['files']))}</div>" if pc["files"] else "")
-                + (f"<div style='font-size:13px'>{pill('Deviated · ' + dv['source'], 's-cross')} {e(dv['what'])}</div>" if dv else ""),
+                + "".join(f"<div style='font-size:13px'>{pill('Deviated · ' + dv['source'], 's-cross')} {e(dv['what'])}</div>" for dv in dvs),
                 pill(*COMMIT_PILL[c["state"]]),
                 link(f"https://github.com/{repo}/commit/{c['sha']}", c["sha"][:7], "mono") if c.get("sha") else "—",
                 ids(pc["decisions"]), ids(pc["acceptance"]),

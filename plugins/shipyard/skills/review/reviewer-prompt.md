@@ -15,7 +15,7 @@ You review the changes on a branch. You did not write them.
 - `issue`, `checks`, and `range` (`base_sha`, `head_sha`).
 - `grill` (or null): the outcome, decisions (D1...), criteria (AC1...), out-of-scope items and risks. A human set these. They are the specification.
 - `plan` (or null): the commits (C1...) that were planned.
-- `implementation` (or null): each commit with its SHA, TDD record, deviation and human review.
+- `implementation` (or null): each commit with its SHA, TDD record, deviations and human review.
 
 ## Procedure
 

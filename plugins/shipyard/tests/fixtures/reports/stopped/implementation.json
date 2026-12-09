@@ -18,7 +18,7 @@
       },
       "tdd": "red-seen",
       "human_review": null,
-      "deviation": null
+      "deviations": []
     },
     {
       "id": "C2",
@@ -27,7 +27,7 @@
       "checks": {},
       "tdd": null,
       "human_review": null,
-      "deviation": null
+      "deviations": []
     }
   ],
   "inputs": {

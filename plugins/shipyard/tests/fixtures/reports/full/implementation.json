@@ -20,12 +20,14 @@
         "rounds": 2,
         "outcome": "edited"
       },
-      "deviation": {
-        "what": "Split the table into its own module.",
-        "why": "The file was too long.",
-        "impact": "minor",
-        "source": "human"
-      }
+      "deviations": [
+        {
+          "what": "Split the table into its own module.",
+          "why": "The file was too long.",
+          "impact": "minor",
+          "source": "human"
+        }
+      ]
     },
     {
       "id": "C2",
@@ -39,12 +41,14 @@
         "rounds": 1,
         "outcome": "approved"
       },
-      "deviation": {
-        "what": "Changed the public warn() signature.",
-        "why": "AC2 needs the format name.",
-        "impact": "flag",
-        "source": "agent"
-      }
+      "deviations": [
+        {
+          "what": "Changed the public warn() signature.",
+          "why": "AC2 needs the format name.",
+          "impact": "flag",
+          "source": "agent"
+        }
+      ]
     }
   ],
   "inputs": {

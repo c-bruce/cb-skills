@@ -89,6 +89,10 @@ class Flow(unittest.TestCase):
         self.sy("done", "C1", "--issue", "10", "--tdd", "red-seen", "--human-rounds", "2", "--human-outcome", "edited")
         self.sy("deviate", "C1", "--issue", "10", "--what", "Renamed helper.", "--why", "Clearer.",
                 "--impact", "minor", "--source", "human")
+        self.sy("deviate", "C1", "--issue", "10", "--what", "Changed the public API.", "--why", "AC2 needs it.",
+                "--impact", "flag")
+        devs = json.loads(read(os.path.join(self.d, "implementation.json")))["commits"][0]["deviations"]
+        self.assertEqual([x["impact"] for x in devs], ["minor", "flag"])  # the second does not replace the first
         self.sy("start", "C2", "--issue", "10")
         self.git("commit", "-q", "--allow-empty", "-m", "no plan line")
         self.sy("done", "C2", "--issue", "10", "--tdd", "n/a: glue", "--human-outcome", "approved", ok=False)
@@ -97,6 +101,11 @@ class Flow(unittest.TestCase):
         self.sy("packet", "--issue", "10", ok=False)  # not finished
         self.sy("finish", "--issue", "10")
         self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(len(pkt["implementation"]["commits"][0]["deviations"]), 2)
+        report = read(os.path.join(self.d, "report.html"))
+        self.assertIn("Renamed helper.", report)
+        self.assertIn("Changed the public API.", report)
         self.write("a.txt", "reviewer edit\n")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False)
         self.git("checkout", "--", "a.txt")
