@@ -38,7 +38,7 @@ If the user asked only for a grill, tell them that the next step is `/shipyard:p
 
 Run `sy template plan` to get the format. Write the draft `.shipyard/<n>/plan.draft.json`. Take each commit's `files` and size from the code you read.
 
-Make each commit *atomic*: one change, about 200 changed lines or fewer, its tests included, all commit checks passing. Set its `tdd` to `expected` when inputs and outputs can test the change. Otherwise, give `n/a:` and a reason (visual output, glue code, configuration, a refactor that existing tests cover).
+Make each commit *atomic*: one change, small enough to review in one sitting (about 200 changed lines, not counting moved code or generated files), its tests included, all commit checks passing. Set its `tdd` to `expected` when inputs and outputs can test the change. Otherwise, give `n/a:` and a reason (visual output, glue code, configuration, a refactor that existing tests cover).
 
 Put commits in this sequence: refactors that make the change easy, then types, then logic, then wiring, then removal of dead code. Each decision and each criterion must be in one or more commits.
 
