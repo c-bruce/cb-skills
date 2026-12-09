@@ -12,21 +12,21 @@ disable-model-invocation: true
 
 Run the stages below in sequence. Run each one by invoking its skill with the Skill tool and `#<n>`. If a skill cannot be invoked, read `<plugin root>/skills/<name>/SKILL.md` and do all of its steps.
 
-1. **plan** (status key `plan`; the `grill` key is settled inside it). It grills the user, unless `grill.json` exists from an earlier run. This is the last point where you can ask the user questions. Ask for plan approval only if the user asked for it.
+1. **plan** (status key `plan`; ignore the `grill` key: plan handles it). Ask for plan approval only if the user asked for it.
 2. **implement** (key `implement`), in `autonomous` mode.
 3. **review** (key `review`). Any verdict counts as done, including `changes_requested`: the PR shows the findings.
 4. **draft-pr** (key `pr`).
 
-Before each stage, run `sy status --issue <n>` and act on the stage's state:
+Run `sy status --issue <n>` at the start and after each stage. Before each stage, act on its state in the latest output:
 
 - `done`: skip it.
 - `not_started`, or `stale` for plan, review or draft-pr: run it.
 - `in_progress`: an earlier implement was interrupted. Run implement; it carries on from the first commit that is not done.
-- `stopped`, or `stale` for implement: stop. Tell the user the stage and the detail from `sy status`, and that they must choose whether to start it again.
+- `stopped`, or `stale` for implement: end the run. Tell the user the stage and the detail from `sy status`, and that they must choose whether to start it again.
 
-After each stage, run `sy status --issue <n>` again. Go on to the next stage only when this one is `done`. Otherwise stop, and tell the user the stage, its state and detail, and the choice that they must make.
+Go on to the next stage only when this one is `done`. Otherwise end the run, and tell the user the stage, its state and detail, and the choice that they must make.
 
-Between stages, skip each stage skill's closing message to the user and go straight on. The only messages to the user are the grill, plan approval if they asked for it, a stop, and the final report.
+When a stage skill says to stop or end, or to tell the user something, that ends the stage, not the run: go straight to `sy status`. After plan, ask the user nothing. When a stage skill would ask the user to choose, end the run and give them the choice instead. The only messages to the user are the grill, plan approval if they asked for it, the end of a run that could not finish, and the final report.
 
 At the end, tell the user:
 
