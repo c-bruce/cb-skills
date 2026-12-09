@@ -19,8 +19,8 @@ Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that the plan n
 
 - `not_started`: if `git status` shows changes, tell the user, and end. Otherwise run `sy begin --issue <n> --mode <mode>`.
 - `in_progress`: an earlier run was interrupted. Use the mode recorded in `implementation.json`, whatever the user asked for now. If every commit is done, go to **Finish**. Otherwise go on from the first commit that is not done:
-  - If `git log` already has its `Plan: <C>` commit, run `sy start` and `sy done` for it instead of making it again.
-  - Keep uncommitted changes to the files in its `files`: they are the earlier run's work. If any other file has changed, stop.
+  - If `git log` already has its `Plan: <C>` commit, run `sy start` and `sy done` for it instead of making it again. In user-review mode, first show its diff (`git show <sha>`) as step 2.6 says, and record that review as its rounds and outcome.
+  - Keep uncommitted changes to the files in its `files` or named in its recorded deviations: they are the earlier run's work. If any other file has changed, stop.
 - `stopped` or `stale`: tell the user the `reason` or the `changed` files from `sy status`, and ask whether to start again. If they choose to, show them the commits since `base_sha` in `work.json` and confirm that they can be discarded. Then run `git reset --hard <base_sha>` and `sy begin --issue <n> --mode <mode> --force`. `sy begin` resets every commit to planned.
 - `done`: tell the user that the issue is implemented, and end.
 
@@ -30,12 +30,12 @@ For each commit in the plan, in sequence:
 
 1. Run `sy start <C> --issue <n>`.
 2. Read the plan entry for <C> (`files`, `decisions`, `acceptance`) and the text of those decisions and criteria in `grill.json`. Then read the files it names.
-3. If `tdd` is `expected`: write the test that each of the entry's criteria names (with no criteria, a test of the change), run it, and see it fail for the correct reason. Then write the code.
+3. If `tdd` is `expected`: write the test that each of the entry's criteria names (with no criteria, a test of the change), run it, and see it fail for the correct reason. Then write the code. If the test passes before the code exists, record a minor deviation that says so; its `tdd` for step 8 is `n/a: test passed before the change`.
 4. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`. If one fails, fix it and run the checks again. Keep going while each attempt changes the failure. Stop when an attempt leaves the same failure as the one before, or when the fix is out of scope.
 5. Stage only the files this commit changed, each by path.
 6. **User-review mode only:** show the staged diff and a one-line summary. The user approves, asks for changes, or edits the files. Repeat until the user approves. Each time you show the diff is one round. The outcome is `edited` if the diff changed after you first showed it, whoever changed it; otherwise it is `approved`. If the user's changes make the final diff depart from the plan entry, record a deviation with `--source user`.
 7. Commit in the message style of the repo (see `git log --oneline -20`). Put `Refs #<n>` and `Plan: <C>` on separate lines in the message body. Do not use `--no-verify`. A failed git hook is a failed check.
-8. Run `sy done <C> --issue <n> --tdd <tdd>`: `red-seen` if the entry's `tdd` is `expected`, otherwise the entry's `tdd` text (`n/a: <reason>`). In user-review mode, add `--user-rounds <count> --user-outcome approved` or `edited`.
+8. Run `sy done <C> --issue <n> --tdd <tdd>`: `red-seen` if you saw the test fail in step 3, `n/a: test passed before the change` if step 3 says so, otherwise the entry's `tdd` text (`n/a: <reason>`). In user-review mode, add `--user-rounds <count> --user-outcome approved` or `edited`.
 
 ## 3. Deviations
 
@@ -62,7 +62,7 @@ Run `sy stop --issue <n> [--commit <C>] --reason "<what happened. The choice tha
 
 Run every check whose `when` is `final`. If one fails, fix it as step 2.4 says. Make each fix a new commit:
 
-- Write it in the message style of the repo, with `Refs #<n>` and no `Plan:` line. Run the commit checks before you commit it.
+- Write it in the message style of the repo, with `Refs #<n>` and no `Plan:` line. Run the commit checks before you commit it. In user-review mode, show it to the user as step 2.6 says.
 - Record it with `sy deviate <C> --issue <n> --what "fix: ..." --why "<check> failed" --impact minor`, where <C> is the commit whose change it repairs. Use `--impact flag` if the fix changes what the user would see.
 
 When the final checks pass, run `sy finish --issue <n>`.
