@@ -1,0 +1,38 @@
+{
+  "schema": "shipyard/grill@1",
+  "source": "session",
+  "outcome": "Unknown texture formats no longer crash the app. <script>alert(1)</script>",
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "Use one bytes-per-texel table keyed by format",
+      "rationale": "One place to extend",
+      "rejected": "A switch at each call site"
+    },
+    {
+      "id": "D2",
+      "decision": "Unknown formats count as 0 bytes and warn once",
+      "rationale": "Stats stay usable",
+      "rejected": null
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "criterion": "No throw for any engine format",
+      "test": "tracker.spec.ts > handles every engine format"
+    },
+    {
+      "id": "AC2",
+      "criterion": "Unknown format warns once and counts 0",
+      "test": "tracker.spec.ts > warns once on unknown"
+    }
+  ],
+  "out_of_scope": [
+    "Buffer memory tracking"
+  ],
+  "risks": [
+    "ASTC formats may be missing from the table"
+  ],
+  "inputs": {}
+}

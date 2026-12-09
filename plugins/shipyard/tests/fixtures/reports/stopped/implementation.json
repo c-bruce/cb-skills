@@ -1,0 +1,36 @@
+{
+  "schema": "shipyard/implementation@1",
+  "mode": "autonomous",
+  "state": "stopped",
+  "head_sha": "6d7fd8df14d9b4039f44aa0c1b5f52408e3f257f",
+  "final_checks": {},
+  "stop": {
+    "commit": "C2",
+    "reason": "C2 would change D2: the logger cannot be imported here. Choose: pass a warn callback, or allow the import."
+  },
+  "commits": [
+    {
+      "id": "C1",
+      "state": "done",
+      "sha": "6d7fd8df14d9b4039f44aa0c1b5f52408e3f257f",
+      "checks": {
+        "test": "pass"
+      },
+      "tdd": "red-seen",
+      "human_review": null,
+      "deviation": null
+    },
+    {
+      "id": "C2",
+      "state": "failed",
+      "sha": null,
+      "checks": {},
+      "tdd": null,
+      "human_review": null,
+      "deviation": null
+    }
+  ],
+  "inputs": {
+    "plan.json": "sha256:6b8b86cc16578ebd48fb45c4272cb2c75dd6ea258ef0bd0dcfa20efa1c40f28d"
+  }
+}

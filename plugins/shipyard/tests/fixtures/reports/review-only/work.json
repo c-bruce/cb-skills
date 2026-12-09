@@ -1,0 +1,21 @@
+{
+  "schema": "shipyard/work@1",
+  "issue": {
+    "number": 10,
+    "title": "Tracker throws $(touch PWNED) on @octocat formats",
+    "url": "https://github.com/o/demo/issues/10",
+    "repo": "o/demo"
+  },
+  "base": "main",
+  "base_sha": "403073b0f3ef55537bef185d7e0711e2709425d8",
+  "branch": "10-tracker-throws-touch-pwned-on-octocat-fo",
+  "checks": [
+    {
+      "name": "test",
+      "cmd": "make test",
+      "when": "commit"
+    }
+  ],
+  "report_url": null,
+  "inputs": {}
+}

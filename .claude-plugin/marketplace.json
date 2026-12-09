@@ -11,6 +11,12 @@
       "description": "Generic skills for Claude Code.",
       "source": "./",
       "category": "productivity"
+    },
+    {
+      "name": "shipyard",
+      "description": "Take a GitHub issue from a grill to a draft PR: plan commits, implement with TDD, review with a fresh agent, and open a draft PR.",
+      "source": "./plugins/shipyard",
+      "category": "productivity"
     }
   ]
 }

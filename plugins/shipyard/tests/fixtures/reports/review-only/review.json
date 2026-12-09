@@ -1,0 +1,14 @@
+{
+  "schema": "shipyard/review@1",
+  "range": {
+    "base_sha": "403073b0f3ef55537bef185d7e0711e2709425d8",
+    "head_sha": "db60b9bd9fff9d30d3ab10e8709decac8c7e5c82"
+  },
+  "verdict": "approve",
+  "summary": "Small, correct change.",
+  "plan_fidelity": null,
+  "coverage": [],
+  "findings": [],
+  "questions": [],
+  "inputs": {}
+}

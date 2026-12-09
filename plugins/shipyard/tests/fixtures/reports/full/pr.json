@@ -1,0 +1,14 @@
+{
+  "schema": "shipyard/pr@1",
+  "number": 21,
+  "url": "https://github.com/o/demo/pull/21",
+  "draft": true,
+  "head_sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf",
+  "summary": "The tracker sizes every format from one table and warns once on unknown formats. One should-fix finding on a weak test.",
+  "reviewed": true,
+  "body_file": "pr.md",
+  "inputs": {
+    "review.json": "sha256:f2f84f65f72ec54087c1c527d8ed5c4a1fcffb7f2bf447e601e33478b2898711",
+    "implementation.json": "sha256:166be7c0a43b33aa655bb5089bded6816c17d09a345367e97fd6f2883fb82cec"
+  }
+}

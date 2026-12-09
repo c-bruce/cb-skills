@@ -1,0 +1,25 @@
+---
+name: launch
+description: Take a GitHub issue from grill to draft PR. Runs the shipyard skills plan, implement (autonomous), review and draft-pr in sequence. The human is present only for the grill at the start and the report at the end.
+---
+
+# Launch
+
+Read `<plugin root>/references/terms.md` first.
+
+**Input:** an issue number, for example `/shipyard:launch #1234`. **Output:** a draft PR and the report.
+
+Do the skills below in sequence. Before each skill, run `sy status --issue <n>`. Skip a stage that is `done`. Do a stage again if it is `stale`.
+
+1. **plan.** If there is no grill, the plan skill runs the grill skill. This is the last point where you can ask the human questions. Ask for plan approval only if the human asked for it.
+2. **implement**, in `autonomous` mode.
+3. **review.**
+4. **draft-pr.**
+
+If a stage stops or fails, stop. Do not do the next stage. Tell the human what stopped and the choice that they must make.
+
+At the end, tell the human:
+
+- the verdict, and the number of blocking and should-fix findings;
+- the flagged deviations and the questions from the reviewer;
+- the PR link and the report.

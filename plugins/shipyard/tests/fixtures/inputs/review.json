@@ -1,0 +1,44 @@
+{
+  "verdict": "approve_with_comments",
+  "summary": "Matches the plan. One weak test.",
+  "plan_fidelity": "Both commits match the plan.",
+  "coverage": [
+    {
+      "ac": "AC1",
+      "met": "yes",
+      "evidence": "Test loops over ENGINE_FORMATS"
+    },
+    {
+      "ac": "AC2",
+      "met": "partial",
+      "evidence": "Count not asserted"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "should",
+      "category": "tests",
+      "file": "src/gpu/memoryTracker.spec.ts",
+      "line": 30,
+      "commit": "C2",
+      "finding": "The test does not assert the 0-byte count. <img src=x onerror=alert(1)>",
+      "evidence": "Only the warning is checked",
+      "suggestion": "Assert the total."
+    },
+    {
+      "id": "R2",
+      "severity": "nit",
+      "category": "health",
+      "file": "src/gpu/memoryTracker.ts",
+      "line": 12,
+      "commit": "C2",
+      "finding": "warned could be a module-level Set.",
+      "evidence": "",
+      "suggestion": null
+    }
+  ],
+  "questions": [
+    "Should ASTC be in scope?"
+  ]
+}

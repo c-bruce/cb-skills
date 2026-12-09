@@ -1,0 +1,43 @@
+"""Golden tests: each fixture folder must render to its saved HTML. Set UPDATE_GOLDEN=1 to save new HTML."""
+import os, sys, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+import shipyard  # noqa: E402
+
+FIXTURES = os.path.join(HERE, "fixtures", "reports")
+GOLDEN = os.path.join(HERE, "golden")
+
+
+class Report(unittest.TestCase):
+    def check(self, name):
+        html = shipyard.render(os.path.join(FIXTURES, name))
+        path = os.path.join(GOLDEN, f"{name}.html")
+        if os.environ.get("UPDATE_GOLDEN"):
+            os.makedirs(GOLDEN, exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(html)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(html, f.read(), f"{name}: report changed; check it, then run with UPDATE_GOLDEN=1")
+
+    def test_full(self):
+        self.check("full")
+
+    def test_stopped(self):
+        self.check("stopped")
+
+    def test_review_only(self):
+        self.check("review-only")
+
+    def test_escapes_untrusted_text(self):
+        html = shipyard.render(os.path.join(FIXTURES, "full"))
+        self.assertNotIn("<script>alert", html)
+        self.assertNotIn("<img src=x", html)
+
+    def test_unknown_schema_is_refused(self):
+        with self.assertRaises(SystemExit):
+            shipyard.load(os.path.join(HERE, "fixtures", "bad-schema"), "work")
+
+
+if __name__ == "__main__":
+    unittest.main()

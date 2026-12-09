@@ -1,0 +1,42 @@
+{
+  "schema": "shipyard/plan@1",
+  "commits": [
+    {
+      "id": "C1",
+      "title": "Add the texel size table",
+      "why": "D1",
+      "files": [
+        "src/gpu/textureFormats.ts"
+      ],
+      "decisions": [
+        "D1"
+      ],
+      "acceptance": [
+        "AC1"
+      ],
+      "tdd": "expected"
+    },
+    {
+      "id": "C2",
+      "title": "Warn once on unknown formats",
+      "why": "D2",
+      "files": [
+        "src/gpu/memoryTracker.ts"
+      ],
+      "decisions": [
+        "D2"
+      ],
+      "acceptance": [
+        "AC2"
+      ],
+      "tdd": "n/a: glue code"
+    }
+  ],
+  "approval": {
+    "by": "human",
+    "rounds": 1
+  },
+  "inputs": {
+    "grill.json": "sha256:2353cf586fc4cc00f0e11859f2a411576a8a596702f409d0444d435d9eac5ec8"
+  }
+}

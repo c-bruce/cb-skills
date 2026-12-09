@@ -1,0 +1,53 @@
+{
+  "schema": "shipyard/implementation@1",
+  "mode": "human-review",
+  "state": "complete",
+  "head_sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf",
+  "final_checks": {
+    "e2e": "pass"
+  },
+  "stop": null,
+  "commits": [
+    {
+      "id": "C1",
+      "state": "done",
+      "sha": "e524eb63698b7a3e9582dbb077a96afe2f6ea50c",
+      "checks": {
+        "test": "pass"
+      },
+      "tdd": "red-seen",
+      "human_review": {
+        "rounds": 2,
+        "outcome": "edited"
+      },
+      "deviation": {
+        "what": "Split the table into its own module.",
+        "why": "The file was too long.",
+        "impact": "minor",
+        "source": "human"
+      }
+    },
+    {
+      "id": "C2",
+      "state": "done",
+      "sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf",
+      "checks": {
+        "test": "pass"
+      },
+      "tdd": "n/a: glue code",
+      "human_review": {
+        "rounds": 1,
+        "outcome": "approved"
+      },
+      "deviation": {
+        "what": "Changed the public warn() signature.",
+        "why": "AC2 needs the format name.",
+        "impact": "flag",
+        "source": "agent"
+      }
+    }
+  ],
+  "inputs": {
+    "plan.json": "sha256:dc5da86731a9110968b380fd92cf3e179ca6b7bfaa2db339b7127d9503458012"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "shipyard",
+  "version": "1.2.0",
+  "description": "Take a GitHub issue from a grill to a draft PR: plan commits, implement with TDD, review with a fresh agent, and open a draft PR, with one HTML report for all stages.",
+  "license": "MIT",
+  "author": {
+    "name": "Callum Bruce",
+    "url": "https://github.com/c-bruce"
+  }
+}

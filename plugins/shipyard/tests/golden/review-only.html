@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>#10 Tracker throws $(touch PWNED) on @octocat formats</title><style>
+:root{--bg:#fafaf9;--card:#fff;--ink:#1c1917;--mute:#78716c;--line:#e7e5e4;--accent:#2563eb;--ready:#16a34a;
+--progress:#2563eb;--cross:#d97706;--cyc:#dc2626;--chip:#f5f5f4}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0a09;--card:#1c1917;--ink:#f5f5f4;--mute:#a8a29e;--line:#292524;
+--accent:#60a5fa;--ready:#4ade80;--progress:#60a5fa;--cross:#fbbf24;--cyc:#f87171;--chip:#292524}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1200px;margin:0 auto;padding:32px 20px 64px}a{color:var(--accent)}
+h1{font-size:26px;margin:4px 0 6px}h2{font-size:19px;margin:36px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.meta{font-size:13px;color:var(--mute)}.mute{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+.card.alert{border-color:var(--cyc)}.card.alert b{color:var(--cyc)}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.s-ready{color:var(--ready)}.s-blocked{color:var(--mute)}.s-progress{color:var(--progress)}.s-cross{color:var(--cross)}.s-cyc{color:var(--cyc)}
+.sid{font:700 13px ui-monospace,monospace;background:var(--chip);border-radius:6px;padding:1px 7px;white-space:nowrap}
+code,.mono{font:12.5px ui-monospace,Menlo,monospace}
+details summary{cursor:pointer;color:var(--accent)}
+ol.steps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:14px 0 12px}
+ol.steps li{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+ol.steps li b{display:block;font-size:14px}
+ol.steps li.done{border-color:var(--ready)}ol.steps li.done b{color:var(--ready)}
+ol.steps li.in_progress{border-color:var(--progress);border-width:2px}ol.steps li.in_progress b{color:var(--progress)}
+ol.steps li.stopped{border-color:var(--cyc);border-width:2px}ol.steps li.stopped b{color:var(--cyc)}
+ol.steps li.stale{border-color:var(--cross);border-width:2px;border-style:dashed}ol.steps li.stale b{color:var(--cross)}
+ol.steps li.not_started b{color:var(--mute)}
+ul.tight{margin:6px 0;padding-left:20px}ul.tight li{margin:2px 0}
+footer{margin-top:40px;font-size:12px;color:var(--mute)}
+</style></head><body><main>
+<div class="meta">Shipyard · o/demo</div>
+<h1><a class="" href="https://github.com/o/demo/issues/10">#10</a> Tracker throws $(touch PWNED) on @octocat formats</h1>
+<div class="meta">2026-12-08 10:02 UTC · branch <code>10-tracker-throws-touch-pwned-on-octocat-fo</code> from <code>main</code> @ 403073b</div>
+<ol class="steps"><li class="not_started"><b>1. Grill</b><span class="mute">Not started</span></li><li class="not_started"><b>2. Plan</b><span class="mute">Not started</span></li><li class="not_started"><b>3. Implement</b><span class="mute">Not started</span></li><li class="done"><b>4. Review</b><span class="mute">Done · approve</span></li><li class="not_started"><b>5. Draft PR</b><span class="mute">Not started</span></li></ol>
+<div class="grid"><div class="stat"><b class="">0</b><span>Decisions</span></div><div class="stat"><b class="">0/0</b><span>Commits done</span></div><div class="stat"><b class="">0</b><span>Deviations</span></div><div class="stat"><b class="">0/0</b><span>Criteria met</span></div><div class="stat"><b class="">0</b><span>Blocking</span></div><div class="stat"><b class="">0</b><span>Should fix</span></div><div class="stat"><b class="">0</b><span>Nits</span></div></div>
+<h2>Specification</h2>
+<p class='mute'>Grill not started.</p>
+<h2>Commits</h2>
+<p class='mute'>Plan not started.</p>
+<h2>Review</h2>
+<div class="card"><span class="pill s-ready">Approve</span> Small, correct change.<div class="meta">Range 403073b..db60b9b</div></div>
+<p class='mute'>No findings.</p>
+<h2>Checks</h2><div class='card'><ul class='tight'><li><b>test</b> <code>make test</code> <span class='mute'>· each commit</span></li></ul></div>
+<h2>Timeline</h2><details><summary>Show</summary><div class="scroll"><table><tr><th>Time</th><th>Skill</th><th>Event</th></tr><tr><td><span class='mono mute'>2026-12-08 10:00 UTC</span></td><td>setup</td><td>Set up branch 10-tracker-throws-touch-pwned-on-octocat-fo from main @ 403073b</td></tr><tr><td><span class='mono mute'>2026-12-08 10:01 UTC</span></td><td>review</td><td>Review packet for 403073b..db60b9b</td></tr><tr><td><span class='mono mute'>2026-12-08 10:02 UTC</span></td><td>review</td><td>Review: approve, 0 findings</td></tr></table></div></details>
+<footer>Shipyard 1.2.0. The review is by a separate agent that saw the plan and the diff, not the implementer's reasoning. Blocking: fix before merge. Should fix: expected. Nit: optional.</footer></main></body></html>

@@ -1,11 +1,18 @@
 # cb-skills
 
-A Claude Code plugin. Each skill is a folder under `skills/` with a `SKILL.md`.
+A Claude Code marketplace with two plugins:
 
-- Bump `version` in `.claude-plugin/plugin.json` with every change to a skill. Installed copies update only
+- `cb-skills`: the repo root. Each skill is a folder under `skills/` with a `SKILL.md`.
+- `shipyard`: `plugins/shipyard/`. Its skills share `references/` and `scripts/shipyard.py`. See its README for
+  maintenance notes.
+
+- Bump `version` in the `.claude-plugin/plugin.json` of each plugin you change. Installed copies update only
   when the version changes.
-- Add each new skill to the Skills table in `README.md`.
-- Run `claude plugin validate .` before pushing. Done when it prints `Validation passed`.
+- Add each new skill to its plugin's table in `README.md`.
+- Before pushing, run `claude plugin validate .` and `claude plugin validate plugins/shipyard`. Done when each
+  prints `Validation passed`.
+- After a shipyard change, run `python3 -m unittest discover -s plugins/shipyard/tests`.
 - Keep skills generic: no personal preferences and nothing that names a particular repo or project.
 - To try a skill without reinstalling the plugin, symlink its folder into `~/.claude/skills/`, and remove the
-  link when done.
+  link when done. Shipyard skills find the script two folders above the skill, so try shipyard with
+  `claude --plugin-dir plugins/shipyard` instead.
