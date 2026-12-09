@@ -2,6 +2,7 @@
 
 Use each term only with the meaning given here.
 
+- **user**: the person you are working for.
 - **issue**: the GitHub issue. `<n>` is its number.
 - **grill**: the interview that sets the specification. The plan skill makes it.
 - **decision** (D1, D2, ...): a choice that the grill made. A decision is fixed.

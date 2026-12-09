@@ -33,7 +33,7 @@
     }
   ],
   "approval": {
-    "by": "human",
+    "by": "user",
     "rounds": 1
   },
   "inputs": {

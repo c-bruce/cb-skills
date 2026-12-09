@@ -83,23 +83,23 @@ class Flow(unittest.TestCase):
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved-rounds", "0", ok=False)
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved-rounds", "2")
         self.assertEqual(json.loads(read(os.path.join(self.d, "plan.json")))["approval"]["rounds"], 2)
-        self.sy("begin", "--issue", "10", "--mode", "human-review")
+        self.sy("begin", "--issue", "10", "--mode", "user-review")
         self.sy("start", "C2", "--issue", "10", ok=False)
         self.sy("start", "C1", "--issue", "10")
         self.commit("C1")
-        self.sy("done", "C1", "--issue", "10", "--tdd", "red-seen", ok=False)  # human-review needs outcome
-        self.sy("done", "C1", "--issue", "10", "--tdd", "red-seen", "--human-rounds", "2", "--human-outcome", "edited")
+        self.sy("done", "C1", "--issue", "10", "--tdd", "red-seen", ok=False)  # user-review needs outcome
+        self.sy("done", "C1", "--issue", "10", "--tdd", "red-seen", "--user-rounds", "2", "--user-outcome", "edited")
         self.sy("deviate", "C1", "--issue", "10", "--what", "Renamed helper.", "--why", "Clearer.",
-                "--impact", "minor", "--source", "human")
+                "--impact", "minor", "--source", "user")
         self.sy("deviate", "C1", "--issue", "10", "--what", "Changed the public API.", "--why", "AC2 needs it.",
                 "--impact", "flag")
         devs = json.loads(read(os.path.join(self.d, "implementation.json")))["commits"][0]["deviations"]
         self.assertEqual([x["impact"] for x in devs], ["minor", "flag"])  # the second does not replace the first
         self.sy("start", "C2", "--issue", "10")
         self.git("commit", "-q", "--allow-empty", "-m", "no plan line")
-        self.sy("done", "C2", "--issue", "10", "--tdd", "n/a: glue", "--human-outcome", "approved", ok=False)
+        self.sy("done", "C2", "--issue", "10", "--tdd", "n/a: glue", "--user-outcome", "approved", ok=False)
         self.commit("C2")
-        self.sy("done", "C2", "--issue", "10", "--tdd", "n/a: glue", "--human-outcome", "approved")
+        self.sy("done", "C2", "--issue", "10", "--tdd", "n/a: glue", "--user-outcome", "approved")
         self.sy("packet", "--issue", "10", ok=False)  # not finished
         self.sy("finish", "--issue", "10")
         self.sy("packet", "--issue", "10")

@@ -13,9 +13,9 @@ You review the changes on a branch. You did not write them.
 `PACKET`: a JSON file with:
 
 - `issue`, `checks`, and `range` (`base_sha`, `head_sha`).
-- `grill` (or null): the outcome, decisions (D1...), criteria (AC1...), out-of-scope items and risks. A human set these. They are the specification.
+- `grill` (or null): the outcome, decisions (D1...), criteria (AC1...), out-of-scope items and risks. The user set these. They are the specification.
 - `plan` (or null): the commits (C1...) that were planned.
-- `implementation` (or null): each commit with its SHA, TDD record, deviations and human review.
+- `implementation` (or null): each commit with its SHA, TDD record, deviations and user review.
 
 ## Procedure
 
@@ -53,7 +53,7 @@ Return only JSON in this format, with no other text:
  "findings": [{"id": "R1", "severity": "blocking | should | nit",
    "category": "correctness | decision | scope | tests | health | security | other",
    "file": "path", "line": 0, "commit": "C2 or null", "finding": "...", "evidence": "...", "suggestion": "..."}],
- "questions": ["Decisions that only a human can make."]}
+ "questions": ["Decisions that only the user can make."]}
 ```
 
 If there is a blocking finding, the verdict is `changes_requested`.

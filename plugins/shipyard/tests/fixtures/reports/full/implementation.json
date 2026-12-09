@@ -1,6 +1,6 @@
 {
   "schema": "shipyard/implementation@1",
-  "mode": "human-review",
+  "mode": "user-review",
   "state": "complete",
   "head_sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf",
   "final_checks": {
@@ -16,7 +16,7 @@
         "test": "pass"
       },
       "tdd": "red-seen",
-      "human_review": {
+      "user_review": {
         "rounds": 2,
         "outcome": "edited"
       },
@@ -25,7 +25,7 @@
           "what": "Split the table into its own module.",
           "why": "The file was too long.",
           "impact": "minor",
-          "source": "human"
+          "source": "user"
         }
       ]
     },
@@ -37,7 +37,7 @@
         "test": "pass"
       },
       "tdd": "n/a: glue code",
-      "human_review": {
+      "user_review": {
         "rounds": 1,
         "outcome": "approved"
       },
@@ -52,6 +52,6 @@
     }
   ],
   "inputs": {
-    "plan.json": "sha256:eebc31fe4298148f9e5c9625a8e27f55618c14e62ed38dc3458c0a65febc2c0d"
+    "plan.json": "sha256:4d99414befea3265878531c04847ef9cf161f43ba213a6e8a0e2095132e2f4ed"
   }
 }

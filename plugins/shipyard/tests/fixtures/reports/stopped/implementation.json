@@ -17,7 +17,7 @@
         "test": "pass"
       },
       "tdd": "red-seen",
-      "human_review": null,
+      "user_review": null,
       "deviations": []
     },
     {
@@ -26,7 +26,7 @@
       "sha": null,
       "checks": {},
       "tdd": null,
-      "human_review": null,
+      "user_review": null,
       "deviations": []
     }
   ],

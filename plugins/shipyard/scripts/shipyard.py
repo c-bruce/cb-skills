@@ -37,7 +37,7 @@ TEMPLATES = {
                       "category": "correctness | decision | scope | tests | health | security | other",
                       "file": "path", "line": 0, "commit": "C1 or null", "finding": "...", "evidence": "...",
                       "suggestion": "..."}],
-        "questions": ["Decisions that only a human can make."],
+        "questions": ["Decisions that only the user can make."],
     },
 }
 
@@ -296,8 +296,8 @@ def cmd_put(a):
             g = load(d, "grill", required=True)
             validate_plan(data, g)
             if a.approved_rounds is not None and a.approved_rounds < 1:
-                die("--approved-rounds counts each time the human saw the plan, so it is 1 or more")
-            approval = {"by": "human", "rounds": a.approved_rounds} if a.approved_rounds is not None else None
+                die("--approved-rounds counts each time the user saw the plan, so it is 1 or more")
+            approval = {"by": "user", "rounds": a.approved_rounds} if a.approved_rounds is not None else None
             save(d, "plan", {"commits": data["commits"], "approval": approval},
                  f"Plan: {len(data['commits'])} commits" + (f", approved after {a.approved_rounds} rounds" if approval else ""),
                  "plan", inputs=["grill"])
@@ -305,12 +305,12 @@ def cmd_put(a):
             pkt = read_json(os.path.join(d, "review-packet.json"))
             if head() != pkt["range"]["head_sha"]:
                 die(f"HEAD moved during the review: the packet is for {pkt['range']['head_sha'][:7]}, HEAD is now "
-                    f"{head()[:7]}. The review does not cover the new commits; tell the human")
+                    f"{head()[:7]}. The review does not cover the new commits; tell the user")
             if not tree_clean():
                 files = changed_files()
                 die(f"the working tree changed during the review: {', '.join(files[:10])}"
                     + (f" and {len(files) - 10} more" if len(files) > 10 else "")
-                    + ". If the reviewer's checks wrote these files, remove them and run this command again; otherwise tell the human")
+                    + ". If the reviewer's checks wrote these files, remove them and run this command again; otherwise tell the user")
             validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
             save(d, "review", {"range": pkt["range"], **keep}, f"Review: {data['verdict']}, {len(data['findings'])} findings",
@@ -339,7 +339,7 @@ def cmd_begin(a):
         if im and im["state"] == "in_progress" and not a.force:
             die("an implementation is in progress; use --force to start again")
         commits = [{"id": c["id"], "state": "planned", "sha": None, "checks": {}, "tdd": None,
-                    "human_review": None, "deviations": []} for c in plan["commits"]]
+                    "user_review": None, "deviations": []} for c in plan["commits"]]
         save(d, "implementation", {"mode": a.mode, "state": "in_progress", "head_sha": None, "final_checks": {},
                                    "stop": None, "commits": commits},
              f"Implementation started ({a.mode})", "implement", inputs=["plan"])
@@ -368,8 +368,8 @@ def cmd_done(a, d, im):
         die(f"{a.commit} is not in progress")
     if not (a.tdd == "red-seen" or (a.tdd.startswith("n/a:") and len(a.tdd) > 5)):
         die("--tdd must be red-seen or 'n/a: <reason>'")
-    if im["mode"] == "human-review" and not a.human_outcome:
-        die("human-review mode needs --human-rounds and --human-outcome")
+    if im["mode"] == "user-review" and not a.user_outcome:
+        die("user-review mode needs --user-rounds and --user-outcome")
     if not tree_clean():
         die("the working tree is not clean; commit all files of this commit first")
     sha = head()
@@ -380,8 +380,8 @@ def cmd_done(a, d, im):
         die(f"the HEAD commit message has no 'Plan: {a.commit}' line")
     c.update(state="done", sha=sha, tdd=a.tdd,
              checks={k["name"]: "pass" for k in work["checks"] if k["when"] == "commit"})
-    if a.human_outcome:
-        c["human_review"] = {"rounds": a.human_rounds or 1, "outcome": a.human_outcome}
+    if a.user_outcome:
+        c["user_review"] = {"rounds": a.user_rounds or 1, "outcome": a.user_outcome}
     im["head_sha"] = sha
     return f"{a.commit} committed {sha[:7]}"
 
@@ -429,7 +429,7 @@ def cmd_packet(a):
                "range": {"base_sha": work["base_sha"], "head_sha": head()},
                "grill": strip(load(d, "grill")), "plan": strip(plan),
                "implementation": None if not im else {"mode": im["mode"], "commits": [
-                   {**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "human_review")},
+                   {**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "user_review")},
                     "title": titles.get(c["id"], {}).get("title")} for c in im["commits"]]}}
         with open(os.path.join(d, "review-packet.json"), "w", encoding="utf-8") as f:
             json.dump(pkt, f, indent=2)
@@ -707,13 +707,13 @@ def render(d):
     o.append("<h2>Commits</h2>")
     if plan:
         if plan.get("approval"):
-            o.append(f"<p class='mute'>Plan approved by a human after {e(plan['approval']['rounds'])} round(s).</p>")
+            o.append(f"<p class='mute'>Plan approved by the user after {e(plan['approval']['rounds'])} round(s).</p>")
         imc = {c["id"]: c for c in im["commits"]} if im else {}
         rows = []
         for cid, pc in plan_c.items():
             c = imc.get(cid, {"state": "planned"})
             dvs = c.get("deviations", [])
-            hr = c.get("human_review")
+            hr = c.get("user_review")
             tdd = c.get("tdd")
             rows.append([
                 f"<span class='sid'>{e(cid)}</span>",
@@ -726,7 +726,7 @@ def render(d):
                 (pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>") if tdd
                 else f"<span class='mute'>{e('planned' if pc['tdd'] == 'expected' else pc['tdd'])}</span>",
                 f"{e(hr['outcome'].capitalize())} · {e(hr['rounds'])} round(s)" if hr else "—"])
-        o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "Human review"], rows))
+        o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "User review"], rows))
         if devs:
             o.append("<h2>Deviations</h2>" + table(["Commit", "What changed", "Why", "Impact", "Source"], [
                 [f"<span class='sid'>{e(i)}</span>", e(x["what"]), f"<span class='mute'>{e(x['why'])}</span>",
@@ -789,22 +789,22 @@ def main():
     p = sub("put", cmd_put, "validate and store grill, plan or review JSON")
     p.add_argument("kind", choices=["grill", "plan", "review"])
     p.add_argument("file")
-    p.add_argument("--approved-rounds", type=int, help="plan only: rounds of human approval")
+    p.add_argument("--approved-rounds", type=int, help="plan only: rounds of user approval")
     p = sub("begin", cmd_begin, "start the implementation of the plan")
-    p.add_argument("--mode", choices=["autonomous", "human-review"], default="autonomous")
+    p.add_argument("--mode", choices=["autonomous", "user-review"], default="autonomous")
     p.add_argument("--force", action="store_true")
     sub("start", cmd_start, "mark the next commit in progress").add_argument("commit")
     p = sub("done", cmd_done, "record HEAD as the commit")
     p.add_argument("commit")
     p.add_argument("--tdd", required=True, help="red-seen or 'n/a: <reason>'")
-    p.add_argument("--human-rounds", type=int)
-    p.add_argument("--human-outcome", choices=["approved", "edited"])
+    p.add_argument("--user-rounds", type=int)
+    p.add_argument("--user-outcome", choices=["approved", "edited"])
     p = sub("deviate", cmd_deviate, "record a deviation from the plan")
     p.add_argument("commit")
     p.add_argument("--what", required=True)
     p.add_argument("--why", required=True)
     p.add_argument("--impact", choices=["minor", "flag"], required=True)
-    p.add_argument("--source", choices=["agent", "human"], default="agent")
+    p.add_argument("--source", choices=["agent", "user"], default="agent")
     p = sub("stop", cmd_stop, "stop the implementation")
     p.add_argument("--reason", required=True)
     p.add_argument("--commit")

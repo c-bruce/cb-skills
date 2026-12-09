@@ -30,4 +30,4 @@ Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` 
 3. If the JSON is not valid, ask the reviewer one time for valid JSON.
 4. If the script says that the repo changed, restore the repo to the `head_sha` of the packet. Then do steps 2 to 4 again.
 
-Do not fix findings. Tell the human the verdict, the number of blocking and should-fix findings, the questions, and where the report is.
+Do not fix findings. Tell the user the verdict, the number of blocking and should-fix findings, the questions, and where the report is.

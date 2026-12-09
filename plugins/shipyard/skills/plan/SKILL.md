@@ -1,19 +1,19 @@
 ---
 name: plan
-description: Grill the human about a GitHub issue, then plan its commits. Writes grill.json and plan.json, a list of small, reviewable commits. Optional human approval of the plan.
+description: Grill the user about a GitHub issue, then plan its commits. Writes grill.json and plan.json, a list of small, reviewable commits. Optional user approval of the plan.
 ---
 
 # Plan
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan #1234`. **Output:** `grill.json` and `plan.json`. If the human asks only for a grill, stop after **Store the grill**.
+**Input:** an issue number, for example `/shipyard:plan #1234`. **Output:** `grill.json` and `plan.json`. If the user asks only for a grill, stop after **Store the grill**.
 
 ## 1. Setup
 
 If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/references/setup.md`.
 
-If `grill.json` exists and the human did not ask for a new grill, go to **Plan the commits**.
+If `grill.json` exists and the user did not ask for a new grill, go to **Plan the commits**.
 
 ## 2. Grill
 
@@ -24,17 +24,17 @@ If `grill.json` exists and the human did not ask for a new grill, go to **Plan t
 
 ### Interview
 
-Read `grilling.md` in this skill's folder, and grill the human as it says. The issue is the root of the design tree, and "the user" there is the human. Shipyard adds three rules:
+Read `grilling.md` in this skill's folder, and grill the user as it says. The issue is the root of the design tree. Shipyard adds three rules:
 
 - **Required branches.** The tree must settle every field of `sy template grill`: the outcome, each decision, each acceptance criterion with the test that proves it, what is out of scope, and the risks. The frontier is not empty while any of them is open.
-- **Rejected alternatives.** When the human chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the rationale for the choice.
-- **Confirmation.** When the frontier is empty, show a summary: the outcome, then each decision, criterion, out-of-scope item and risk on one line. A correction reopens its branch of the tree. Go on only when the human confirms the summary without changes.
+- **Rejected alternatives.** When the user chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the rationale for the choice.
+- **Confirmation.** When the frontier is empty, show a summary: the outcome, then each decision, criterion, out-of-scope item and risk on one line. A correction reopens its branch of the tree. Go on only when the user confirms the summary without changes.
 
 ## 3. Store the grill
 
 Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json`. Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`. If the script rejects the draft, correct it and run the command again.
 
-If the human asked only for a grill, tell them that the next step is `/shipyard:plan #<n>`, and stop.
+If the user asked only for a grill, tell them that the next step is `/shipyard:plan #<n>`, and stop.
 
 ## 4. Plan the commits
 
@@ -49,10 +49,10 @@ Put commits in this sequence: refactors that make the change easy, then types, t
 
 ## 5. Approval (optional)
 
-Do this step only if the human asked to approve the plan. Show the commits as a short list: ID, title, decisions, criteria. Change the plan until the human approves it. Count the rounds.
+Do this step only if the user asked to approve the plan. Show the commits as a short list: ID, title, decisions, criteria. Change the plan until the user approves it. Count the rounds.
 
 ## 6. Store the plan
 
 Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved-rounds <count>` if **Approval** occurred. If the script rejects the plan, correct the draft and run the command again.
 
-Tell the human the number of commits and where the report is.
+Tell the user the number of commits and where the report is.
