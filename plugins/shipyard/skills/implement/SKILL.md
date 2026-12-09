@@ -5,7 +5,7 @@ description: Implement a planned GitHub issue one commit at a time from plan.jso
 
 # Implement
 
-Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
 **Input:** `plan.json`. **Output:** commits on the issue branch and `implementation.json`.
 

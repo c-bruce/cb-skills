@@ -5,7 +5,7 @@ description: Plan the commits for a GitHub issue from a grill. Uses grill.json f
 
 # Plan
 
-Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
 **Input:** an issue number. **Output:** `grill.json` and `plan.json`.
 

@@ -5,7 +5,7 @@ description: Push the issue branch and open (or update) a draft pull request who
 
 # Draft PR
 
-Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
 **Input:** the issue branch and the stage files that exist. **Output:** a draft pull request and `pr.json`.
 

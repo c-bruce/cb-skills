@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Grill
 
-Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
 **Input:** an issue number, for example `/shipyard:grill #1234`. **Output:** `grill.json`.
 

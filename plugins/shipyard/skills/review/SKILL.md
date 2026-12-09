@@ -5,7 +5,7 @@ description: Review the changes on an issue branch with a separate agent that ha
 
 # Review
 
-Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
 **Input:** the commits from the base of the branch to HEAD, and `grill.json`, `plan.json` and `implementation.json` if they exist. **Output:** `review.json`.
 

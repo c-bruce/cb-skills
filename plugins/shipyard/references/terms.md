@@ -14,7 +14,7 @@ Use each term only with the meaning given here.
 - **finding** (R1, ...): one problem that the reviewer found.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner skill.
 - **report**: `.shipyard/<n>/report.html`. The script makes it again after each change.
-- **sy**: `python3 <plugin root>/scripts/shipyard.py`. The plugin root is two folders above the folder of the skill.
+- **sy**: `python3 <plugin root>/scripts/shipyard.py`.
 
 ## Rules for all skills
 

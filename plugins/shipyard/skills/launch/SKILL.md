@@ -5,7 +5,7 @@ description: Take a GitHub issue from grill to draft PR. Runs the shipyard skill
 
 # Launch
 
-Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first. Read it once: when a stage skill below says to read it, you have already done so.
 
 **Input:** an issue number, for example `/shipyard:launch #1234`. **Output:** a draft PR and the report.
 
