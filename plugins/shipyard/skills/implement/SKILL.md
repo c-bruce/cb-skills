@@ -13,7 +13,14 @@ description: Implement a planned GitHub issue one commit at a time from plan.jso
 
 ## 1. Begin
 
-Run `sy begin --issue <n> --mode <mode>`. If `plan.json` does not exist, tell the user to run the plan skill first.
+If `.shipyard/<n>/plan.json` does not exist, tell the user to run the plan skill, and end.
+
+Run `sy status --issue <n>`. By the state of `implement`:
+
+- `not_started`: run `sy begin --issue <n> --mode <mode>`.
+- `in_progress`: an earlier run was interrupted. Go on from the first commit that is not done. If `git log` already has its `Plan: <C>` commit, run `sy start` and `sy done` for it instead of making it again.
+- `stopped` or `stale`: tell the user the detail from `sy status`, and ask whether to start again. `sy begin` resets every commit to planned, so run it only if they choose to, with the branch back at its base.
+- `done`: tell the user that the issue is implemented, and end.
 
 ## 2. Make each commit
 
@@ -43,13 +50,13 @@ Stop if:
 
 - a change would break or change a decision;
 - the work goes out of scope;
-- a check fails, and the fix is out of the scope of the commit, or two attempts do not fix it;
+- a check fails, and the fix is out of scope, or an attempt to fix it leaves the same failure as the attempt before;
 - the working tree has changes that you did not make.
 
-Run `sy stop --issue <n> --commit <C> --reason "<what happened. The choice that the user must make.>"`. Tell the user. Do not push.
+Run `sy stop --issue <n> [--commit <C>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` only while a commit is in progress. Tell the user. Do not push.
 
 ## 5. Finish
 
-Run the final checks. If they pass, run `sy finish --issue <n>`. If they fail, stop (step 4).
+Run the final checks. If one fails, keep fixing while each attempt changes the failure, as **Stop** says. Make each fix a new commit, and record it with `sy deviate` on the commit whose change it repairs. When the checks pass, run `sy finish --issue <n>`.
 
 Tell the user the number of commits, the flagged deviations, and where the report is.
