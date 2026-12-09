@@ -123,6 +123,10 @@ class Flow(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             json.dump(r, f)
         self.assertIn("one entry for each criterion", self.sy("put", "review", p, "--issue", "10", ok=False))
+        del r["coverage"][0]["ac"]
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(r, f)
+        self.assertIn("each coverage entry needs an ac", self.sy("put", "review", p, "--issue", "10", ok=False))
         r = json.loads(read(os.path.join(FIX, "review.json")))
         r["findings"][0]["ac"] = None  # AC2 is partial with no finding for it
         with open(p, "w", encoding="utf-8") as f:

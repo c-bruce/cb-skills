@@ -216,6 +216,8 @@ def validate_review(r, plan, grill):
         if f.get("commit") and f["commit"] not in c_ids:
             die(f"finding {f['id']}: commit {f['commit']} is not in the plan")
     for c in r["coverage"]:
+        if not isinstance(c.get("ac"), str):
+            die("each coverage entry needs an ac, for example AC1")
         if c.get("met") not in ("yes", "partial", "no"):
             die(f"coverage {c.get('ac')}: met must be yes, partial or no")
     if grill:
