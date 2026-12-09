@@ -7,7 +7,7 @@ description: "Shipyard: grill the user about a GitHub issue, then plan it as sma
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan #1234`. **Output:** `grill.json` and `plan.json`. If the user asks only for a grill, stop after **Store the grill**.
+**Input:** an issue number, for example `/shipyard:plan #1234`. **Output:** `grill.json` and `plan.json`.
 
 ## 1. Setup
 
@@ -18,7 +18,7 @@ If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/references/setup.
 1. Read the issue: `gh issue view <n> --comments`.
 2. Read the code that the issue touches, and any design or architecture docs near it.
 
-If `grill.json` exists and the user did not ask for a new grill, go to **Plan the commits**.
+If `grill.json` exists and the user asked for neither a grill nor a new grill, go to **Plan the commits**.
 
 ## 3. Grill
 
@@ -30,24 +30,24 @@ Read `grilling.md` in this skill's folder, and grill the user as it says. The is
 
 ## 4. Store the grill
 
-Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json`. Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`. If the script rejects the draft, correct it and run the command again.
+Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json`. Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`. If the script rejects the draft's format, fix the draft and run the command again. If it asks for content that the grill did not settle, ask the user about that branch first.
 
 If the user asked only for a grill, tell them that the next step is `/shipyard:plan #<n>`, and stop.
 
 ## 5. Plan the commits
 
-Run `sy template plan` to get the format. Write the draft `.shipyard/<n>/plan.draft.json`. Take each commit's `files` and size from the code you read.
+Run `sy template plan` to get the format. Write the draft `.shipyard/<n>/plan.draft.json`. For each decision and criterion in `grill.json`, read the code that it changes. Take each commit's `files` and size from that code.
 
 Make each commit *atomic*: one change, small enough to review in one sitting (about 200 changed lines, not counting moved code or generated files), its tests included, all commit checks passing. Set its `tdd` to `expected` when inputs and outputs can test the change. Otherwise, give `n/a:` and a reason (visual output, glue code, configuration, a refactor that existing tests cover).
 
-Put commits in this sequence: refactors that make the change easy, then types, then logic, then wiring, then removal of dead code. Each decision and each criterion must be in one or more commits.
+Put commits in this sequence: refactors that make the change easy, then types, then logic, then wiring, then removal of dead code. List each decision on every commit that implements part of it. List each criterion on exactly one commit: the first one after which its test can pass.
 
 ## 6. Approval (optional)
 
-Do this step only if the user asked to approve the plan. Show the commits as a short list: ID, title, decisions, criteria. Change the plan until the user approves it. Each time you show the plan is one round, including the one the user approves, so the count is 1 or more.
+Do this step only if the user asked to approve the plan. Show the commits as a short list: ID, title, decisions, criteria. Change the plan until the user approves it. Each time you show the plan is one round, including the one the user approves. If a change that the user asks for alters a decision or criterion, reopen that branch as **Grill** says, run **Store the grill** again, and plan again from **Plan the commits**.
 
 ## 7. Store the plan
 
-Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved-rounds <count>` if **Approval** occurred. If the script rejects the draft, correct it and run the command again. If it says a decision or criterion has no commit, give it to the commit that implements it, or add a commit that does.
+Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved-rounds <count>` if **Approval** occurred. If the script rejects the draft, correct it and run the command again. If it says a decision or criterion has no commit, add it as **Plan the commits** says. If a correction changes a plan that the user approved, show it again as a new round.
 
 Tell the user the number of commits and where the report is.
