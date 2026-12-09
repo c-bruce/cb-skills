@@ -15,11 +15,13 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 If `.shipyard/<n>/plan.json` does not exist, tell the user to run the plan skill, and end.
 
-Run `sy status --issue <n>`. By the state of `implement`:
+Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that the plan no longer matches the grill and that the plan skill must run again, and end. Otherwise, by the state of `implement`:
 
-- `not_started`: run `sy begin --issue <n> --mode <mode>`.
-- `in_progress`: an earlier run was interrupted. Go on from the first commit that is not done. If `git log` already has its `Plan: <C>` commit, run `sy start` and `sy done` for it instead of making it again.
-- `stopped` or `stale`: tell the user the detail from `sy status`, and ask whether to start again. `sy begin` resets every commit to planned, so run it only if they choose to, with the branch back at its base.
+- `not_started`: if `git status` shows changes, tell the user, and end. Otherwise run `sy begin --issue <n> --mode <mode>`.
+- `in_progress`: an earlier run was interrupted. Use the mode recorded in `implementation.json`, whatever the user asked for now. If every commit is done, go to **Finish**. Otherwise go on from the first commit that is not done:
+  - If `git log` already has its `Plan: <C>` commit, run `sy start` and `sy done` for it instead of making it again.
+  - Keep uncommitted changes to the files in its `files`: they are the earlier run's work. If any other file has changed, stop.
+- `stopped` or `stale`: tell the user the `reason` or the `changed` files from `sy status`, and ask whether to start again. If they choose to, show them the commits since `base_sha` in `work.json` and confirm that they can be discarded. Then run `git reset --hard <base_sha>` and `sy begin --issue <n> --mode <mode> --force`. `sy begin` resets every commit to planned.
 - `done`: tell the user that the issue is implemented, and end.
 
 ## 2. Make each commit
@@ -52,7 +54,7 @@ Stop if:
 - a change would break or change a decision;
 - the change needs work in the grill's `out_of_scope`, or work that no decision or criterion asks for;
 - a check fails, and the fix is out of scope, or an attempt to fix it leaves the same failure as the attempt before;
-- the working tree has changes that you did not make.
+- a file that you did not change has changed while you work.
 
 Run `sy stop --issue <n> [--commit <C>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` only while a commit is in progress. Tell the user.
 
