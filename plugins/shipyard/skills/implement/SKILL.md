@@ -7,7 +7,7 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** `plan.json`. **Output:** commits on the issue branch and `implementation.json`.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Output:** commits on the issue branch and `implementation.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit).
 
@@ -31,11 +31,11 @@ For each commit in the plan, in sequence:
 1. Run `sy start <C> --issue <n>`.
 2. Read the plan entry for <C> (`files`, `decisions`, `acceptance`) and the text of those decisions and criteria in `grill.json`. Then read the files it names.
 3. If `tdd` is `expected`: write the test that each of the entry's criteria names (with no criteria, a test of the change), run it, and see it fail for the correct reason. Then write the code.
-4. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`. Fix failures as **Stop** says.
+4. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`. If one fails, fix it and run the checks again. Keep going while each attempt changes the failure. Stop when an attempt leaves the same failure as the one before, or when the fix is out of scope.
 5. Stage only the files this commit changed, each by path.
 6. **User-review mode only:** show the staged diff and a one-line summary. The user approves, asks for changes, or edits the files. Repeat until the user approves. Each time you show the diff is one round. The outcome is `edited` if the diff changed after you first showed it, whoever changed it; otherwise it is `approved`. If the user's changes make the final diff depart from the plan entry, record a deviation with `--source user`.
 7. Commit in the message style of the repo (see `git log --oneline -20`). Put `Refs #<n>` and `Plan: <C>` on separate lines in the message body. Do not use `--no-verify`. A failed git hook is a failed check.
-8. Run `sy done <C> --issue <n> --tdd red-seen` or `--tdd "n/a: <reason>"`. In user-review mode, add `--user-rounds <count> --user-outcome approved` or `edited`.
+8. Run `sy done <C> --issue <n> --tdd <tdd>`: `red-seen` if the entry's `tdd` is `expected`, otherwise the entry's `tdd` text (`n/a: <reason>`). In user-review mode, add `--user-rounds <count> --user-outcome approved` or `edited`.
 
 ## 3. Deviations
 
@@ -45,7 +45,6 @@ The plan can change. The decisions cannot change. Record each deviation:
 
 - `minor`: only you need to know. For example: a different file, a helper, a split commit, or a case that a criterion needs.
 - `flag`: the user must see it. For example: a public API change that the plan does not include, or a grill assumption that is false.
-- The change breaks or changes a decision: this is not a deviation. Stop.
 
 ## 4. Stop
 
@@ -53,13 +52,18 @@ Stop if:
 
 - a change would break or change a decision;
 - the change needs work in the grill's `out_of_scope`, or work that no decision or criterion asks for;
-- a check fails, and the fix is out of scope, or an attempt to fix it leaves the same failure as the attempt before;
+- a check still fails when step 2.4 says to stop;
 - a file that you did not change has changed while you work.
 
 Run `sy stop --issue <n> [--commit <C>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` only while a commit is in progress. Tell the user.
 
 ## 5. Finish
 
-Run every check whose `when` is `final`. If one fails, keep fixing while each attempt changes the failure, as **Stop** says. Make each fix a new commit, and record it with `sy deviate` on the commit whose change it repairs. When the checks pass, run `sy finish --issue <n>`.
+Run every check whose `when` is `final`. If one fails, fix it as step 2.4 says. Make each fix a new commit:
+
+- Write it in the message style of the repo, with `Refs #<n>` and no `Plan:` line. Run the commit checks before you commit it.
+- Record it with `sy deviate <C> --issue <n> --what "fix: ..." --why "<check> failed" --impact minor`, where <C> is the commit whose change it repairs. Use `--impact flag` if the fix changes what the user would see.
+
+When the final checks pass, run `sy finish --issue <n>`.
 
 Tell the user the number of commits, the flagged deviations, and where the report is.
