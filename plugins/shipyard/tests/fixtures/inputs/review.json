@@ -22,6 +22,7 @@
       "file": "src/gpu/memoryTracker.spec.ts",
       "line": 30,
       "commit": "C2",
+      "ac": "AC2",
       "finding": "The test does not assert the 0-byte count. <img src=x onerror=alert(1)>",
       "evidence": "Only the warning is checked",
       "suggestion": "Assert the total."
@@ -33,6 +34,7 @@
       "file": "src/gpu/memoryTracker.ts",
       "line": 12,
       "commit": "C2",
+      "ac": null,
       "finding": "warned could be a module-level Set.",
       "evidence": "",
       "suggestion": null

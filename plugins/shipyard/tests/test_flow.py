@@ -123,6 +123,15 @@ class Flow(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             json.dump(r, f)
         self.assertIn("one entry for each criterion", self.sy("put", "review", p, "--issue", "10", ok=False))
+        r = json.loads(read(os.path.join(FIX, "review.json")))
+        r["findings"][0]["ac"] = None  # AC2 is partial with no finding for it
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(r, f)
+        self.assertIn("AC2 is partial", self.sy("put", "review", p, "--issue", "10", ok=False))
+        r["findings"][0]["ac"] = "AC9"
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(r, f)
+        self.assertIn("AC9 is not a criterion", self.sy("put", "review", p, "--issue", "10", ok=False))
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done", "pr": "not_started"})
         url = self.sy("draft", "--issue", "10", "--summary", "Done. Ping @octocat ![x](https://e.x/t.png)")

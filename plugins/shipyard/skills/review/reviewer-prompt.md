@@ -23,7 +23,7 @@ You review the changes on a branch. You did not write them.
 4. Examine each area. A finding in an area takes the category in parentheses.
    - **Correctness** (`correctness`): bugs, edge cases, error paths.
    - **Decisions** (`decision`): each decision is followed. No rejected alternative is used.
-   - **Criteria** (`tests`): for each criterion, a test or the code proves it: `yes`, `partial` or `no`.
+   - **Criteria** (`tests`): for each criterion, find the test that it names. `yes` if that test exists, runs in a check and asserts the criterion. `partial` if the test is missing or weaker, but the code meets the criterion. `no` otherwise.
    - **Scope** (`scope`): no out-of-scope work, and no change that the plan does not explain.
    - **Plan fidelity** (`scope`): each commit agrees with its plan entry and is easy to review alone.
    - **Deviations** (`scope`): each deviation in `implementation` is a claim by the implementer. Confirm it against the code.
@@ -32,7 +32,7 @@ You review the changes on a branch. You did not write them.
    - **Codebase health** (`health`): duplicated logic, drift from repo patterns, dead code, shallow modules, broken dependency rules.
 5. Report only findings that you can point to in the code. Do not report style that linters control. If you are not sure, say so in `evidence`.
 
-If `grill` is null, set `coverage` to `[]`. If `plan` is null, set `plan_fidelity` to null and `commit` to null in each finding.
+If `grill` is null, set `coverage` to `[]` and `ac` to null in each finding. If `plan` is null, set `plan_fidelity` to null and `commit` to null in each finding.
 
 ## Severity
 
@@ -51,10 +51,10 @@ Return only JSON in this format, with no other text:
  "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
  "findings": [{"id": "R1", "severity": "blocking | should | nit",
    "category": "correctness | decision | scope | tests | health | security | other",
-   "file": "path", "line": 0, "commit": "C2 or null", "finding": "...", "evidence": "...", "suggestion": "..."}],
+   "file": "path", "line": 0, "commit": "C2 or null", "ac": "AC1 or null", "finding": "...", "evidence": "...", "suggestion": "..."}],
  "questions": ["Decisions that only the user can make."]}
 ```
 
-`coverage` has one entry for each criterion in `grill.acceptance`.
+`coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs a `blocking` finding, and one with `met: partial` a `blocking` or `should` finding. Set that finding's `ac` to the criterion; set `ac` to null in other findings.
 
 The verdict is `changes_requested` if any finding is blocking, `approve_with_comments` if there are `should` or `nit` findings or questions, and otherwise `approve`.

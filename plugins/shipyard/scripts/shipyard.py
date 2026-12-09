@@ -35,7 +35,8 @@ TEMPLATES = {
         "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
         "findings": [{"id": "R1", "severity": "blocking | should | nit",
                       "category": "correctness | decision | scope | tests | health | security | other",
-                      "file": "path", "line": 0, "commit": "C1 or null", "finding": "...", "evidence": "...",
+                      "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
+                      "finding": "...", "evidence": "...",
                       "suggestion": "..."}],
         "questions": ["Decisions that only the user can make."],
     },
@@ -221,6 +222,15 @@ def validate_review(r, plan, grill):
         want, got = [x["id"] for x in grill["acceptance"]], [c.get("ac") for c in r["coverage"]]
         if sorted(got) != sorted(want):
             die(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(map(str, got)) or 'none'}")
+        for f in r["findings"]:
+            if f.get("ac") and f["ac"] not in want:
+                die(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
+        for c in r["coverage"]:
+            sevs = {f["severity"] for f in r["findings"] if f.get("ac") == c["ac"]}
+            if c["met"] == "no" and "blocking" not in sevs:
+                die(f'coverage {c["ac"]} is not met, so it needs a blocking finding with "ac": "{c["ac"]}"')
+            if c["met"] == "partial" and not sevs & {"blocking", "should"}:
+                die(f'coverage {c["ac"]} is partial, so it needs a blocking or should finding with "ac": "{c["ac"]}"')
     if any(f["severity"] == "blocking" for f in r["findings"]) and r["verdict"] != "changes_requested":
         die("a blocking finding needs verdict changes_requested")
 
