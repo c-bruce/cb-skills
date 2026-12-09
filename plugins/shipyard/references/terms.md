@@ -5,7 +5,7 @@ Use each term only with the meaning given here.
 - **user**: the person you are working for.
 - **issue**: the GitHub issue. `<n>` is its number.
 - **grill**: the interview that sets the specification. The plan skill makes it.
-- **decision** (D1, D2, ...): a choice that the grill made. A decision is fixed.
+- **decision** (D1, D2, ...): a choice that the grill made. Only the plan skill reopens a decision, through the grill. After the plan is stored, a decision is fixed.
 - **criterion** (AC1, ...): an acceptance criterion. Each criterion names the test that proves it.
 - **plan**: the list of commits for the issue.
 - **commit** (C1, ...): one entry in the plan, and the one git commit that you make from it.

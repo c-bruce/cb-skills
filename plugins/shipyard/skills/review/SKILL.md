@@ -29,6 +29,6 @@ Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` 
 2. Run `sy put review .shipyard/<n>/review.draft.json --issue <n>`.
 3. If `sy put` says HEAD moved during the review, tell the user, and stop.
 4. If it says the working tree changed, look at each file that it lists. If every one is output of a check's `cmd` (a build, cache, coverage or snapshot file), restore the tracked files with `git checkout -- <file>`, delete the untracked ones, and run `sy put` again. If any is a source edit, tell the user, and stop.
-5. For any other rejection, send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Keep going while each answer gets past the last error. When an answer is rejected by a check that rejected an earlier answer in this loop, even with different details, tell the user the error, and stop.
+5. For any other rejection, send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Stop when an answer is rejected by the same rule of the script as an earlier answer in this loop (the same kind of error, even with different details): tell the user the error.
 
 Stop here: the findings are for the user to act on. Tell the user the verdict, the number of blocking and should-fix findings, the questions, and where the report is.

@@ -39,11 +39,11 @@ For each commit in the plan, in sequence:
 
 ## 3. Deviations
 
-The plan can change. The decisions cannot change. Record each deviation:
+Record each difference from the plan entry:
 
 `sy deviate <C> --issue <n> --what "..." --why "..." --impact <impact> [--source user]`
 
-- `minor`: only you need to know. For example: a different file, a helper, a split commit, or a case that a criterion needs.
+- `minor`: only you need to know. For example: a different file, a helper, or a case that a criterion needs.
 - `flag`: the user must see it. For example: a public API change that the plan does not include, or a grill assumption that is false.
 
 ## 4. Stop
@@ -52,6 +52,7 @@ Stop if:
 
 - a change would break or change a decision;
 - the change needs work in the grill's `out_of_scope`, or work that no decision or criterion asks for;
+- a commit needs more than one git commit: that changes the plan;
 - a check still fails when step 2.4 says to stop;
 - a file that you did not change has changed while you work.
 
