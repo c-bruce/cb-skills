@@ -168,6 +168,11 @@ class Flow(unittest.TestCase):
         self.sy("put", "grill", p, "--issue", "10")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.assertEqual(self.status()["review"], "stale")
+        # Drafting without a review drops it, and the timeline says so.
+        self.sy("drop-review", "--issue", "10")
+        self.assertEqual(self.status()["review"], "not_started")
+        self.assertIn("Review dropped", read(os.path.join(self.d, "report.html")))
+        self.assertIn("no review.json", self.sy("drop-review", "--issue", "10", ok=False))
 
     def test_stop_and_review_only(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")

@@ -507,6 +507,16 @@ def cmd_report_url(a):
         save(d, "work", w, "Report link recorded", "setup")
 
 
+def cmd_drop_review(a):
+    d = issue_dir(a.issue)
+    with locked(d):
+        p = os.path.join(d, "review.json")
+        if not os.path.exists(p):
+            die("there is no review.json to drop")
+        os.remove(p)
+        log(d, "draft-pr", "Review dropped: the user chose to draft without a review")
+
+
 def cmd_status(a):
     d = issue_dir(a.issue)
     files = {"grill": "grill", "plan": "plan", "implement": "implementation", "review": "review", "pr": "pr"}
@@ -844,6 +854,7 @@ def main():
     p = sub("draft", cmd_draft, "push and open or update the draft PR")
     p.add_argument("--summary", required=True)
     p.add_argument("--body", help="PR body file, for a repo PR template")
+    sub("drop-review", cmd_drop_review, "delete review.json, to draft without a review")
     sub("report-url", cmd_report_url, "record the published report link").add_argument("url")
     sub("status", cmd_status, "print the state of each stage as JSON")
     sub("render", cmd_render, "render report.html again")
