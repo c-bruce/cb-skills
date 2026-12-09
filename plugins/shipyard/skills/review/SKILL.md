@@ -11,7 +11,7 @@ description: "Shipyard: review a GitHub issue branch against the issue's grill a
 
 ## 1. Setup
 
-If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/references/setup.md`.
+If `.shipyard/<n>/work.json` does not exist: on the default branch, tell the user that there is nothing to review, and stop. Otherwise do `<plugin root>/references/setup.md`.
 
 ## 2. Make the packet
 
