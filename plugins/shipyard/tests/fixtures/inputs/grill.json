@@ -1,5 +1,4 @@
 {
-  "source": "grill",
   "outcome": "Unknown texture formats no longer crash the app. <script>alert(1)</script>",
   "decisions": [
     {

@@ -1,6 +1,5 @@
 {
   "schema": "shipyard/grill@1",
-  "source": "session",
   "outcome": "Unknown texture formats no longer crash the app. <script>alert(1)</script>",
   "decisions": [
     {

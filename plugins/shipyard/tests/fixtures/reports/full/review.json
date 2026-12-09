@@ -47,8 +47,8 @@
     "Should ASTC be in scope?"
   ],
   "inputs": {
-    "grill.json": "sha256:2353cf586fc4cc00f0e11859f2a411576a8a596702f409d0444d435d9eac5ec8",
-    "plan.json": "sha256:dc5da86731a9110968b380fd92cf3e179ca6b7bfaa2db339b7127d9503458012",
-    "implementation.json": "sha256:2ecc50c5af2248b53232a0ecdffe472f5151ae4bdb26565bcfeb93009c53f673"
+    "grill.json": "sha256:a42575844f5917d62341c7306cbf08635913202664339eb8e06d25c7d3441714",
+    "plan.json": "sha256:eebc31fe4298148f9e5c9625a8e27f55618c14e62ed38dc3458c0a65febc2c0d",
+    "implementation.json": "sha256:0416e69ded02f1a497bd935b89c51ad94ba7a3879a6c4d853950fdce17154e39"
   }
 }

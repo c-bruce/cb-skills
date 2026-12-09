@@ -47,7 +47,7 @@ Show a short summary: the outcome, then each decision, criterion, out-of-scope i
 
 ## 3. Store the grill
 
-Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json` with `source` set to `grill`. Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`. If the script rejects the draft, correct it and run the command again.
+Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json`. Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`. If the script rejects the draft, correct it and run the command again.
 
 If the human asked only for a grill, tell them that the next step is `/shipyard:plan #<n>`, and stop.
 

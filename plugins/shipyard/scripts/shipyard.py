@@ -20,7 +20,6 @@ RE_CHECK = re.compile(r"^[\w-]+$")
 
 TEMPLATES = {
     "grill": {
-        "source": "grill | session | issue | file",
         "outcome": "One sentence: what is true when the issue is complete.",
         "decisions": [{"id": "D1", "decision": "...", "rationale": "...", "rejected": "Alternatives not accepted, or null"}],
         "acceptance": [{"id": "AC1", "criterion": "...", "test": "The test that proves it, e.g. file > test name"}],
@@ -169,9 +168,7 @@ def check_ids(items, prefix, where):
 # ---------- validation ----------
 
 def validate_grill(g):
-    need(g, ["source", "outcome", "decisions", "acceptance", "out_of_scope", "risks"], "grill (the grill must cover all)")
-    if g["source"] not in ("grill", "session", "issue", "file"):
-        die("grill.source must be grill, session, issue or file")
+    need(g, ["outcome", "decisions", "acceptance", "out_of_scope", "risks"], "grill (the grill must cover all)")
     if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
         die("grill needs an outcome, one or more decisions and one or more criteria")
     check_ids(g["decisions"], "D", "decisions")
@@ -693,7 +690,7 @@ def render(d):
 
     o.append("<h2>Specification</h2>")
     if g:
-        o.append(f'<div class="card"><b>Outcome</b> <span class="mute">· from {e(g["source"])}</span><div>{e(g["outcome"])}</div></div>')
+        o.append(f'<div class="card"><b>Outcome</b><div>{e(g["outcome"])}</div></div>')
         o.append(table(["ID", "Decision", "Why", "Rejected"], [
             [f"<span class='sid'>{e(x['id'])}</span>", e(x["decision"]), f"<span class='mute'>{e(x['rationale'])}</span>",
              f"<span class='mute'>{e(x['rejected'] or '—')}</span>"] for x in g["decisions"]]))
