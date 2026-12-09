@@ -196,7 +196,7 @@ def validate_plan(p, g):
         die(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
 
 
-def validate_review(r, plan):
+def validate_review(r, plan, grill):
     need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "questions"], "review")
     if r["verdict"] not in VERDICTS:
         die(f"verdict must be one of {', '.join(VERDICTS)}")
@@ -211,6 +211,10 @@ def validate_review(r, plan):
     for c in r["coverage"]:
         if c.get("met") not in ("yes", "partial", "no"):
             die(f"coverage {c.get('ac')}: met must be yes, partial or no")
+    if grill:
+        want, got = [x["id"] for x in grill["acceptance"]], [c.get("ac") for c in r["coverage"]]
+        if sorted(got) != sorted(want):
+            die(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(map(str, got)) or 'none'}")
     if any(f["severity"] == "blocking" for f in r["findings"]) and r["verdict"] != "changes_requested":
         die("a blocking finding needs verdict changes_requested")
 
@@ -300,7 +304,7 @@ def cmd_put(a):
             pkt = read_json(os.path.join(d, "review-packet.json"))
             if head() != pkt["range"]["head_sha"] or not tree_clean():
                 die("the repo changed during the review; restore it to the packet's head_sha and review again")
-            validate_review(data, load(d, "plan"))
+            validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
             save(d, "review", {"range": pkt["range"], **keep}, f"Review: {data['verdict']}, {len(data['findings'])} findings",
                  "review", inputs=[k for k in ("grill", "plan", "implementation") if pkt.get(k) is not None])
