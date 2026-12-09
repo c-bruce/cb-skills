@@ -5,7 +5,7 @@ import argparse, fcntl, hashlib, html, json, os, re, subprocess, sys
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 CONFIG = ".shipyard.json"
 FOLDER = ".shipyard"
 SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implementation", "review", "pr")}

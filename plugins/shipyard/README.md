@@ -46,4 +46,4 @@ Run `python3 scripts/shipyard.py template <grill|plan|review>` to see a format.
 - To change a format, increase the schema version (`@2`). The script refuses versions that it does not know.
 - Tests: `python3 -m unittest discover -s tests`.
   - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
-  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest tests.test_report` and check the new HTML.
+  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.
