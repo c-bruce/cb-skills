@@ -12,7 +12,7 @@ A Claude Code plugin that takes a GitHub issue from a grill to a draft PR.
 
 Typical use: `/shipyard:launch #1234`. It runs the grill first if there is no grill.
 
-The grill in the plan skill follows the approach of [grill-me](https://github.com/mattpocock/skills) by Matt Pocock (MIT).
+The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
 
 ## Files
 

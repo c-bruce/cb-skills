@@ -20,30 +20,15 @@ If `grill.json` exists and the human did not ask for a new grill, go to **Plan t
 ### Read
 
 1. Read the issue: `gh issue view <n> --comments`.
-2. Read the repo documents that set conventions (README, ARCHITECTURE, CLAUDE.md, AGENTS.md) and the code that the issue touches.
+2. Read the code that the issue touches, and any design or architecture docs near it.
 
 ### Interview
 
-Find each decision that the issue needs. Then settle them one by one.
+Read `grilling.md` in this skill's folder, and grill the human as it says. The issue is the root of the design tree, and "the user" there is the human. Shipyard adds three rules:
 
-- Ask one question at a time.
-- With each question, give your recommended answer and the reason for it.
-- If the code can answer a question, read the code. Do not ask the human.
-- Ask first the questions whose answers other questions depend on.
-- If an answer is vague, or disagrees with an earlier answer or with the code, say so and ask again.
-- When a decision is settled, record it with its rationale and the alternatives that the human did not accept.
-
-Continue until all of these are settled:
-
-- **outcome**: what is true when the issue is complete;
-- **decisions**: each choice that the work needs;
-- **criteria**: each acceptance criterion, with the test that proves it;
-- **out of scope**: what this issue does not do;
-- **risks**: what can go wrong.
-
-### Confirm
-
-Show a short summary: the outcome, then each decision, criterion, out-of-scope item and risk on one line. Ask the human to confirm or correct it. Apply the corrections.
+- **Required branches.** The tree must settle every field of `sy template grill`: the outcome, each decision, each acceptance criterion with the test that proves it, what is out of scope, and the risks. The frontier is not empty while any of them is open.
+- **Rejected alternatives.** When the human chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the rationale for the choice.
+- **Confirmation.** When the frontier is empty, show a summary: the outcome, then each decision, criterion, out-of-scope item and risk on one line. A correction reopens its branch of the tree. Go on only when the human confirms the summary without changes.
 
 ## 3. Store the grill
 
