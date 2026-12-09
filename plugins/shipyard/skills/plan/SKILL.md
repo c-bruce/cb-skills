@@ -24,7 +24,7 @@ Use the first source that applies:
 
 ## 3. Capture the grill
 
-Run `sy template grill` to get the format. Write `.shipyard/<n>/grill.json`. The grill must cover:
+Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json`. The grill must cover:
 
 - the outcome;
 - each decision, with its rationale and the rejected alternatives;
@@ -34,11 +34,11 @@ Run `sy template grill` to get the format. Write `.shipyard/<n>/grill.json`. The
 
 Use the human's final answer, not an earlier answer that they changed. If an item is missing or two items disagree, ask the human now, in one message.
 
-Run `sy put grill .shipyard/<n>/grill.json --issue <n>`.
+Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`.
 
 ## 4. Plan the commits
 
-Run `sy template plan` to get the format. Write `.shipyard/<n>/plan.json`. Make each commit:
+Run `sy template plan` to get the format. Write the draft `.shipyard/<n>/plan.draft.json`. Make each commit:
 
 - do one thing;
 - easy to review in five minutes (approximately 200 changed lines or fewer);
@@ -53,6 +53,6 @@ Do this step only if the human asked to approve the plan. Show the commits as a 
 
 ## 6. Store the plan
 
-Run `sy put plan .shipyard/<n>/plan.json --issue <n>`. Add `--approved-rounds <count>` if step 5 occurred. If the script rejects the plan, correct it and run the command again.
+Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved-rounds <count>` if step 5 occurred. If the script rejects the plan, correct the draft and run the command again.
 
 Tell the human the number of commits and where the report is.

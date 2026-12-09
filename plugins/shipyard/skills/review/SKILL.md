@@ -25,8 +25,8 @@ Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` 
 
 ## 4. Store the review
 
-1. Save the JSON from the reviewer to `.shipyard/<n>/review.json`.
-2. Run `sy put review .shipyard/<n>/review.json --issue <n>`.
+1. Save the JSON from the reviewer to the draft `.shipyard/<n>/review.draft.json`.
+2. Run `sy put review .shipyard/<n>/review.draft.json --issue <n>`.
 3. If the JSON is not valid, ask the reviewer one time for valid JSON.
 4. If the script says that the repo changed, restore the repo to the `head_sha` of the packet. Then do steps 2 to 4 again.
 
