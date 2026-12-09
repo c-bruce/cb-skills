@@ -127,11 +127,16 @@ def load(d, kind, required=False):
     return data
 
 
+def input_hashes(d, kinds):
+    return {f"{k}.json": h for k in kinds if (h := file_hash(d, k))}
+
+
 def save(d, kind, data, event, skill, inputs=None):
-    """Write a stage file atomically, log the event and render the report."""
+    """Write a stage file atomically, log the event and render the report.
+    inputs: the stage kinds it was made from, hashed now, or a dict of hashes taken earlier."""
     data = {"schema": SCHEMA[kind], **{k: v for k, v in data.items() if k != "schema"}}
     if inputs is not None:
-        data["inputs"] = {f"{k}.json": h for k in inputs if (h := file_hash(d, k))}
+        data["inputs"] = inputs if isinstance(inputs, dict) else input_hashes(d, inputs)
     tmp = os.path.join(d, f"{kind}.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
@@ -314,7 +319,7 @@ def cmd_put(a):
             validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
             save(d, "review", {"range": pkt["range"], **keep}, f"Review: {data['verdict']}, {len(data['findings'])} findings",
-                 "review", inputs=[k for k in ("grill", "plan", "implementation") if pkt.get(k) is not None])
+                 "review", inputs=pkt["inputs"])
     print(os.path.join(d, f"{a.kind}.json"))
 
 
@@ -430,7 +435,8 @@ def cmd_packet(a):
                "grill": strip(load(d, "grill")), "plan": strip(plan),
                "implementation": None if not im else {"mode": im["mode"], "commits": [
                    {**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "user_review")},
-                    "title": titles.get(c["id"], {}).get("title")} for c in im["commits"]]}}
+                    "title": titles.get(c["id"], {}).get("title")} for c in im["commits"]]},
+               "inputs": input_hashes(d, ("grill", "plan", "implementation"))}
         with open(os.path.join(d, "review-packet.json"), "w", encoding="utf-8") as f:
             json.dump(pkt, f, indent=2)
         log(d, "review", f"Review packet for {work['base_sha'][:7]}..{pkt['range']['head_sha'][:7]}")

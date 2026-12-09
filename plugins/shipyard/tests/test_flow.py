@@ -146,6 +146,14 @@ class Flow(unittest.TestCase):
         self.sy("put", "grill", p, "--issue", "10")
         self.assertEqual(self.status()["plan"], "stale")
         self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
+        # A grill changed during a review leaves that review stale.
+        self.sy("packet", "--issue", "10")
+        g["outcome"] = "Changed again."
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(g, f)
+        self.sy("put", "grill", p, "--issue", "10")
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.assertEqual(self.status()["review"], "stale")
 
     def test_stop_and_review_only(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
