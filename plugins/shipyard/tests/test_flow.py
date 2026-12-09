@@ -80,7 +80,9 @@ class Flow(unittest.TestCase):
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", ok=False)  # no grill yet
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
         self.sy("put", "plan", os.path.join(FIX, "plan_uncovered.json"), "--issue", "10", ok=False)
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved-rounds", "0", ok=False)
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved-rounds", "2")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "plan.json")))["approval"]["rounds"], 2)
         self.sy("begin", "--issue", "10", "--mode", "human-review")
         self.sy("start", "C2", "--issue", "10", ok=False)
         self.sy("start", "C1", "--issue", "10")

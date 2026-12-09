@@ -290,7 +290,9 @@ def cmd_put(a):
         elif a.kind == "plan":
             g = load(d, "grill", required=True)
             validate_plan(data, g)
-            approval = {"by": "human", "rounds": a.approved_rounds} if a.approved_rounds else None
+            if a.approved_rounds is not None and a.approved_rounds < 1:
+                die("--approved-rounds counts each time the human saw the plan, so it is 1 or more")
+            approval = {"by": "human", "rounds": a.approved_rounds} if a.approved_rounds is not None else None
             save(d, "plan", {"commits": data["commits"], "approval": approval},
                  f"Plan: {len(data['commits'])} commits" + (f", approved after {a.approved_rounds} rounds" if approval else ""),
                  "plan", inputs=["grill"])
