@@ -33,4 +33,4 @@ At the end, read `review.json`, `implementation.json`, `pr.json` and `work.json`
 
 - the `verdict`, and the number of `blocking` and `should` findings;
 - each deviation with impact `flag`, and each of the review's `questions`;
-- the PR `url`, and the report: `report_url` if it is set, otherwise `.shipyard/<n>/report.html`.
+- the PR `url`, and where the report is.
