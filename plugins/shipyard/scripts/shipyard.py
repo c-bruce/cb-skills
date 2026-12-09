@@ -497,7 +497,16 @@ def cmd_report_url(a):
 
 def cmd_status(a):
     d = issue_dir(a.issue)
-    print(json.dumps({k: {"state": st, "detail": det} for k, _, st, det in stages(d)}, indent=2))
+    files = {"grill": "grill", "plan": "plan", "implement": "implementation", "review": "review", "pr": "pr"}
+    out = {}
+    for k, _, st, det in stages(d):
+        out[k] = {"state": st, "detail": det}
+        data = load(d, files[k])
+        if st == "stale" and (changed := changed_inputs(d, data)):
+            out[k]["changed"] = changed
+        if st == "stopped":
+            out[k]["reason"] = data["stop"]["reason"]
+    print(json.dumps(out, indent=2))
 
 
 def cmd_render(a):
@@ -547,8 +556,12 @@ def pr_body(d, summary):
 STAGES = [("grill", "Grill"), ("plan", "Plan"), ("implement", "Implement"), ("review", "Review"), ("pr", "Draft PR")]
 
 
+def changed_inputs(d, data):
+    return [name for name, h in (data.get("inputs") or {}).items() if file_hash(d, name[:-5]) != h]
+
+
 def stale(d, data):
-    return any(file_hash(d, name[:-5]) != h for name, h in (data.get("inputs") or {}).items())
+    return bool(changed_inputs(d, data))
 
 
 def stages(d):

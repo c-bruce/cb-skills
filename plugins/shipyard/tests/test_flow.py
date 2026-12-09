@@ -145,6 +145,7 @@ class Flow(unittest.TestCase):
             json.dump(g, f)
         self.sy("put", "grill", p, "--issue", "10")
         self.assertEqual(self.status()["plan"], "stale")
+        self.assertEqual(json.loads(self.sy("status", "--issue", "10"))["plan"]["changed"], ["grill.json"])
         self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
         # A grill changed during a review leaves that review stale.
         self.sy("packet", "--issue", "10")
@@ -163,6 +164,8 @@ class Flow(unittest.TestCase):
         self.sy("start", "C1", "--issue", "10")
         self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
         self.assertEqual(self.status()["implement"], "stopped")
+        full = json.loads(self.sy("status", "--issue", "10"))
+        self.assertEqual(full["implement"]["reason"], "C1 would change D2.")
         self.sy("draft", "--issue", "10", "--summary", "x", ok=False)
         # Review-only: a fresh issue folder with no plan or implementation.
         self.sy("init", "--issue", "10", "--check", "test=make test", "--force")
