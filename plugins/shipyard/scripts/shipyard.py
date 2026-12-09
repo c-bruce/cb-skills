@@ -452,7 +452,7 @@ def cmd_draft(a):
         if im and im["state"] != "complete":
             die(f"implementation is {im['state']}")
         if rv and rv["range"]["head_sha"] != h:
-            die("HEAD moved after the review; review again, or delete review.json to draft without a review")
+            die("HEAD moved after the review, so no PR was made; ask the user whether to review again or to draft without a review")
         body = pr_body(d, a.summary) if not a.body else open(a.body, encoding="utf-8").read()
         body = md_safe(body)
         n = work["issue"]["number"]
