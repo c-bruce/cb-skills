@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 Run the stages below in sequence. Run each one by invoking its skill with the Skill tool and `#<n>`. If a skill cannot be invoked, read `<plugin root>/skills/<name>/SKILL.md` and do all of its steps.
 
-1. **plan** (status key `plan`; ignore the `grill` key: plan handles it). Ask for plan approval only if the user asked for it.
+1. **plan** (status key `plan`; ignore the `grill` key: plan handles it).
 2. **implement** (key `implement`), in `autonomous` mode.
 3. **review** (key `review`). Any verdict counts as done, including `changes_requested`: the PR shows the findings.
 4. **draft-pr** (key `pr`).
@@ -21,15 +21,22 @@ Run `sy status --issue <n>` at the start and after each stage. Before each stage
 
 - `done`: skip it.
 - `not_started`, or `stale` for plan, review or draft-pr: run it.
-- `in_progress`: an earlier implement was interrupted. If its detail ends in `autonomous`, run implement; it carries on where the earlier run left off. If it ends in `user-review`, end the run and tell the user to finish it with `/shipyard:implement #<n>`.
-- `stopped`: end the run. Tell the user the `reason` from `sy status`, and that they must choose whether to start implement again.
-- `stale` for implement: end the run. Tell the user that the files in `changed` changed after implementation began, and that they must choose whether to start it again.
+- `in_progress`: an earlier implement was interrupted. If its detail ends in `autonomous`, run implement; it carries on where the earlier run left off. If it ends in `user-review`, end the run; the choice is to finish it with `/shipyard:implement #<n>`.
+- `stopped`: end the run with the `reason` from `sy status`; the choice is whether to start implement again.
+- `stale` for implement: end the run with the files in `changed`, which changed after implementation began; the choice is whether to start implement again.
 
-Go on to the next stage only when this one is `done`. Otherwise end the run, and tell the user the stage, its state, the error or question the stage skill ended with, and the choice that they must make.
+## Ending
 
-When a stage skill says to stop or end, or to tell the user something, that ends the stage, not the run: go straight to `sy status`. After plan, ask the user nothing. When a stage skill would ask the user to choose, end the run and give them the choice instead. The only messages to the user are the grill, plan approval if they asked for it, the end of a run that could not finish, and the final report.
+A stage ends when its skill reaches its last step, or reaches a step that stops it after its last `sy` command. Then run `sy status` and go on to the next stage only if this one is `done`. Where a stage skill would ask the user to choose, end the run instead.
 
-At the end, read `review.json`, `implementation.json`, `pr.json` and `work.json` in `.shipyard/<n>/`, and tell the user:
+Talk to the user only:
+
+- in the grill;
+- for plan approval, if they asked for it;
+- when you end a run that could not finish. Tell them the stage, its state, the error or question it ended with, and the choice they must make. To make it, they run `/shipyard:<stage> #<n>`, then `/shipyard:launch #<n>` to carry on.
+- in the final report.
+
+For the final report, publish the report first, as terms.md says. Then read `review.json`, `implementation.json`, `pr.json` and `work.json` in `.shipyard/<n>/`, and tell the user:
 
 - the `verdict`, and the number of `blocking` and `should` findings;
 - each deviation with impact `flag`, and each of the review's `questions`;
