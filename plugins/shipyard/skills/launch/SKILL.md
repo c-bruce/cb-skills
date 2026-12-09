@@ -11,7 +11,7 @@ description: Take a GitHub issue from grill to draft PR. Runs the shipyard skill
 
 Do the skills below in sequence. Before each skill, run `sy status --issue <n>`. Skip a stage that is `done`. Do a stage again if it is `stale`.
 
-1. **plan.** If there is no grill, the plan skill runs the grill skill. This is the last point where you can ask the human questions. Ask for plan approval only if the human asked for it.
+1. **plan.** If there is no grill, the plan skill grills the human first. This is the last point where you can ask the human questions. Ask for plan approval only if the human asked for it.
 2. **implement**, in `autonomous` mode.
 3. **review.**
 4. **draft-pr.**

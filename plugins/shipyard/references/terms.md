@@ -3,7 +3,7 @@
 Use each term only with the meaning given here.
 
 - **issue**: the GitHub issue. `<n>` is its number.
-- **grill**: the interview that sets the specification. The grill skill makes it. A grill from grill-me is also accepted.
+- **grill**: the interview that sets the specification. The plan skill makes it.
 - **decision** (D1, D2, ...): a choice that the grill made. A decision is fixed.
 - **criterion** (AC1, ...): an acceptance criterion. Each criterion names the test that proves it.
 - **plan**: the list of commits for the issue.

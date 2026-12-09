@@ -4,16 +4,15 @@ A Claude Code plugin that takes a GitHub issue from a grill to a draft PR.
 
 | Skill | Does | Writes |
 |---|---|---|
-| `/shipyard:grill` | Interviews the human about the issue until the specification is settled. Runs only when called. | `grill.json` |
-| `/shipyard:plan` | Plans the commits from the grill. Runs the grill skill if there is no grill. Optional human approval. | `plan.json` (and `grill.json` if it captures one) |
+| `/shipyard:plan` | Grills the human about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Optional human approval. | `grill.json`, `plan.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. Autonomous, or human-review per commit. | `implementation.json` |
 | `/shipyard:review` | A separate agent with a new context reviews the branch. | `review.json` |
 | `/shipyard:draft-pr` | Pushes and opens or updates a draft PR. | `pr.json` |
-| `/shipyard:launch` | Runs all four in sequence. | all |
+| `/shipyard:launch` | Runs plan, implement, review and draft-pr in sequence. | all |
 
-Typical use: `/shipyard:launch #1234`. It runs the grill first if there is no grill. A grill from `/grill-me on #1234` in the same conversation also works.
+Typical use: `/shipyard:launch #1234`. It runs the grill first if there is no grill.
 
-The grill skill follows the approach of [grill-me](https://github.com/mattpocock/skills) by Matt Pocock (MIT).
+The grill in the plan skill follows the approach of [grill-me](https://github.com/mattpocock/skills) by Matt Pocock (MIT).
 
 ## Files
 
