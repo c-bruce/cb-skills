@@ -18,7 +18,7 @@ You review the changes on a branch. You did not write them.
 
 ## Procedure
 
-1. Read the repo documents that set conventions: README, ARCHITECTURE, CLAUDE.md, AGENTS.md.
+1. Read the docs that set this repo's conventions, and the design docs near the code that the diff touches.
 2. Read `git log base_sha..head_sha`. Read the diff of each commit in sequence. Read enough nearby code to judge each change.
 3. Run each command in `checks`.
 4. Examine:
