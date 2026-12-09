@@ -325,7 +325,7 @@ def cmd_put(a):
                 files = changed_files()
                 die(f"the working tree changed during the review: {', '.join(files[:10])}"
                     + (f" and {len(files) - 10} more" if len(files) > 10 else "")
-                    + ". If the reviewer's checks wrote these files, remove them and run this command again; otherwise tell the user")
+                    + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
             validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
             save(d, "review", {"range": pkt["range"], **keep}, f"Review: {data['verdict']}, {len(data['findings'])} findings",

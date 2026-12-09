@@ -15,19 +15,20 @@ If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/references/setup.
 
 ## 2. Make the packet
 
-Run `sy packet --issue <n>`. If it refuses because the implementation is not complete or the working tree is not clean, tell the user, and stop.
+Run `sy packet --issue <n>`. If it fails, tell the user its error, and stop. Otherwise it prints the path of the packet.
 
 ## 3. Start the reviewer
 
 Start a separate agent with a new context. Use the strongest model that is available. Prefer an agent type that can read files and run shell commands but has no edit tools.
 
-Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` replaced by the path of the packet. Give it nothing more: no summary, no opinion, no information about how the work went.
+Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` replaced by the path of the packet. Give it nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: step 4 sends its errors back to this same reviewer.
 
 ## 4. Store the review
 
 1. Save the JSON from the reviewer to the draft `.shipyard/<n>/review.draft.json`.
 2. Run `sy put review .shipyard/<n>/review.draft.json --issue <n>`.
-3. If `sy put` rejects the draft, send the reviewer the script's error and ask for corrected JSON. Save it and run `sy put` again. Keep going while each answer gets past the last error. When an answer is rejected for the same reason as the one before, tell the user the error, and stop.
-4. If `sy put` says HEAD moved during the review, tell the user, and stop. If it says the working tree changed, and the reviewer's checks wrote the files it lists, remove them and run `sy put` again. Otherwise tell the user, and stop.
+3. If `sy put` says HEAD moved during the review, tell the user, and stop.
+4. If it says the working tree changed, look at each file that it lists. If every one is output of a check's `cmd` (a build, cache, coverage or snapshot file), restore the tracked files with `git checkout -- <file>`, delete the untracked ones, and run `sy put` again. If any is a source edit, tell the user, and stop.
+5. For any other rejection, send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Keep going while each answer gets past the last error. When an answer is rejected by a check that rejected an earlier answer in this loop, even with different details, tell the user the error, and stop.
 
 Stop here: the findings are for the user to act on. Tell the user the verdict, the number of blocking and should-fix findings, the questions, and where the report is.
