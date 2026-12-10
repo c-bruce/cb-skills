@@ -26,7 +26,24 @@ Read `grilling.md` in this skill's folder, and grill the user as it says. The is
 
 - **Required branches.** The tree must settle every field of `sy template grill`: the outcome, each decision, each acceptance criterion with the test that proves it, what is out of scope, and the risks. The frontier is not empty while any of them is open.
 - **Rejected alternatives.** When the user chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the rationale for the choice.
-- **Confirmation.** When the frontier is empty, show a summary: the outcome, then each decision, criterion, out-of-scope item and risk on one line. A correction reopens its branch of the tree. Go on only when the user confirms the summary without changes.
+- **Confirmation.** When the frontier is empty, show this summary in a code block, one line for each item, then ask the user to confirm it or say what to change:
+
+  ```text
+  Grill for #12: <issue title>
+
+  Outcome  <one sentence>
+
+  Decisions
+    D1   <decision>  (rejected: <alternative>)
+  Criteria
+    AC1  <criterion>  test: <test>
+  Out of scope
+    - <item>
+  Risks
+    - <risk>
+  ```
+
+  A correction reopens its branch of the tree. Go on only when the user confirms the summary without changes.
 
 ## 4. Store the grill
 
@@ -46,7 +63,19 @@ Done when every decision is on each commit that implements part of it, every cri
 
 ## 6. Approval (optional)
 
-Do this step only if the user asked to approve the plan. Show the commits as a short list: ID, title, decisions, criteria. Change the plan until the user approves it. Each time you show the plan is one round, including the one the user approves. If a change that the user asks for alters a decision or criterion, reopen that branch as **Grill** says, run **Store the grill** again, and plan again from **Plan the commits**.
+Do this step only if the user asked to approve the plan. Show the plan in a code block, then ask the user to approve it or say what to change:
+
+```text
+Plan for #12: <issue title>, 4 commits
+
+C1  <title>
+    files   src/a.ts, src/b.ts · ~80 lines · tdd expected
+    covers  D1 · AC1
+C2  <title>
+    ...
+```
+
+Change the plan until the user approves it. Each time you show the plan is one round, including the one the user approves. If a change that the user asks for alters a decision or criterion, reopen that branch as **Grill** says, run **Store the grill** again, and plan again from **Plan the commits**.
 
 ## 7. Store the plan
 
