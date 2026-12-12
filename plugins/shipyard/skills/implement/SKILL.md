@@ -7,15 +7,15 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
 ## 1. Begin
 
-If `.shipyard/<n>/plan.json` does not exist, tell the user to run the plan skill, and end.
+If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end.
 
-Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that the plan no longer matches the grill and that the plan skill must run again, and end.
+Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that `plan.json` is stale: `grill.json` changed after it was made. End.
 
 Run `sy progress --issue <n>`. It matches the commits on the branch to the plan by their trailers. If it reports errors, tell the user, and end.
 
@@ -32,7 +32,7 @@ For each commit in the plan, in sequence:
 
 1. Read the plan entry for <C> (`files`, `decisions`, `acceptance`) and the text of those decisions and criteria in `grill.json`. Then read the files it names.
 2. If `tdd` is `expected`: write the test that each of the entry's criteria names (with no criteria, a test of the change), run it, and see it fail for the correct reason. Then write the code. If the test passes before the code exists, add a minor deviation that says so, and its `TDD:` is `n/a: test passed before the change`.
-3. **Refactor.** This is the refactor step of red-green-refactor. Keep the tests *green*, and make the code that this commit adds or changes simple to read for someone who meets it cold, as the reviewer will. When `tdd` is `n/a`, there is no new test yet, so the checks in step 4 prove that the behaviour is unchanged. Take the diff through these passes, in order:
+3. **Refactor.** This is the refactor step of red-green-refactor. Keep the tests *green*, and make the code that this commit adds or changes simple to read for someone who meets it cold. When `tdd` is `n/a`, there is no new test yet, so the checks in step 4 prove that the behaviour is unchanged. Take the diff through these passes, in order:
    1. **Delete** what the change does not need now: unused code, parameters and imports, options that no criterion asks for, and comments that repeat the code.
    2. **Reuse:** where the repo already has a helper, replace the new code with it.
    3. **Inline** each function, class or layer that the change added if it has one caller and only passes work to other code.

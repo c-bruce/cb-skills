@@ -7,7 +7,7 @@ description: "Shipyard: grill the user about a GitHub issue, then plan its commi
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Output:** `grill.json` and `plan.json`.
+**Input:** an issue number, for example `/shipyard:plan #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `grill.json` and `plan.json`.
 
 ## 1. Setup
 
@@ -49,7 +49,7 @@ Read `grilling.md` in this skill's folder, and grill the user as it says. The is
 
 Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.draft.json`. Run `sy put grill .shipyard/<n>/grill.draft.json --issue <n>`. If the script rejects the draft's format, fix the draft and run the command again. If it asks for content that the grill did not settle, reopen that branch as **Grill** says, then store the grill again.
 
-If the user asked only for a grill, tell them that the next step is `/shipyard:plan #<n>`, and stop.
+If the user asked only for a grill, tell them that the grill is stored, and stop.
 
 ## 5. Plan the commits
 

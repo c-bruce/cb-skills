@@ -412,7 +412,7 @@ def cmd_packet(a):
         prog = progress(d)
         if plan:
             if load(d, "stop"):
-                die("the implementation is stopped; run the implement skill first")
+                die(f"the implementation is stopped: {load(d, 'stop')['reason']}")
             if prog["errors"]:
                 die("the commit trailers have problems; run sy progress to see them")
             if prog["next"]:

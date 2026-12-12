@@ -7,7 +7,7 @@ description: "Shipyard: review a GitHub issue branch against the issue's grill a
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Output:** `review.json`.
+**Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** commits on the issue branch. If `plan.json` exists, every plan entry has its commit and nothing is stopped (`sy packet` checks this). **Output:** `review.json`.
 
 ## 1. Setup
 
