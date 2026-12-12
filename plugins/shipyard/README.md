@@ -25,7 +25,7 @@ Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale 
 
 Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:` and `Reviewed-by:` trailers are the record. `sy progress` matches them to the plan and prints the next commit.
 
-Run `python3 scripts/shipyard.py template <grill|plan|review>` to see a format.
+Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 
 ## Repo config (optional)
 
@@ -41,9 +41,10 @@ Run `python3 scripts/shipyard.py template <grill|plan|review>` to see a format.
 
 ## Maintenance
 
-- Skills never write stage files or HTML. All changes go through `scripts/shipyard.py`.
+- Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
 - The report layout is only in `render()`.
 - To change a format, increase the schema version (`@2`). The script refuses versions that it does not know.
 - Tests: `python3 -m unittest discover -s tests`.
+  - `test_schemas.py` and `test_status.py` are fast unit tests of the pure modules `scripts/shipyard/schemas.py` and `scripts/shipyard/status.py`.
   - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
   - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.

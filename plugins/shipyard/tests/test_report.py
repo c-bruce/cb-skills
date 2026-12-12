@@ -3,7 +3,7 @@ import json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
-import shipyard  # noqa: E402
+import sy  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "reports")
 GOLDEN = os.path.join(HERE, "golden")
@@ -13,7 +13,7 @@ def render(name):
     """Render a fixture. Its progress.json stands in for `sy progress`, which needs a git repo."""
     d = os.path.join(FIXTURES, name)
     with open(os.path.join(d, "progress.json"), encoding="utf-8") as f:
-        return shipyard.render(d, json.load(f))
+        return sy.render(d, json.load(f))
 
 
 class Report(unittest.TestCase):
@@ -43,7 +43,7 @@ class Report(unittest.TestCase):
 
     def test_unknown_schema_is_refused(self):
         with self.assertRaises(SystemExit):
-            shipyard.load(os.path.join(HERE, "fixtures", "bad-schema"), "work")
+            sy.load(os.path.join(HERE, "fixtures", "bad-schema"), "work")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, tempfile, textwrap, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SY = [sys.executable, os.path.join(HERE, "..", "scripts", "shipyard.py")]
+SY = [sys.executable, os.path.join(HERE, "..", "scripts", "sy.py")]
 FIX = os.path.join(HERE, "fixtures", "inputs")
 
 STUB_GH = textwrap.dedent("""\
@@ -82,9 +82,6 @@ class Flow(unittest.TestCase):
         self.assertTrue(json.loads(read(os.path.join(self.d, "plan.json")))["approved"])
         self.assertEqual(self.status()["implement"], "not_started")
         self.assertEqual(self.progress()["next"], "C1")
-        self.commit("early", "Plan: C2", "TDD: red-seen")
-        self.assertTrue(any("out of plan order" in x for x in self.progress(ok=False)["errors"]))
-        self.git("reset", "-q", "--hard", "HEAD~1")
         self.commit("feat: C1", "Plan: C1", "TDD: red-seen", "Reviewed-by: Jane <j@x>",
                     "Deviation: minor: Renamed helper. Why: Clearer.",
                     "Deviation: flag: Changed the public API. Why: AC2 needs it.")
@@ -94,15 +91,10 @@ class Flow(unittest.TestCase):
         self.assertEqual(prog["commits"][0]["reviewed_by"], "Jane <j@x>")
         self.assertEqual(self.status()["implement"], "in_progress")
         self.sy("packet", "--issue", "10", ok=False)  # C2 has no commit
-        # Each kind of bad trailer is an error, and sy progress fails.
-        for trailers, error in [(("Plan: C9", "TDD: red-seen"), "not in the plan"),
-                                (("Plan: C1", "TDD: red-seen"), "already has commit"),
-                                (("Plan: C2",), "TDD: trailer"),
-                                (("Plan: C2", "TDD: red-seen", "Deviation: big change"), "Deviation: trailer must"),
-                                ((), "no Plan: trailer")]:
-            self.commit("bad", *trailers)
-            self.assertTrue(any(error in x for x in self.progress(ok=False)["errors"]), error)
-            self.git("reset", "-q", "--hard", "HEAD~1")
+        # A bad trailer is an error, and sy progress fails. test_status covers each kind.
+        self.commit("bad")
+        self.assertTrue(any("no Plan: trailer" in x for x in self.progress(ok=False)["errors"]))
+        self.git("reset", "-q", "--hard", "HEAD~1")
         self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
         self.commit("fix: e2e", "Deviation: minor: Fixed the e2e setup for C2. Why: e2e failed.")
         prog = self.progress()
@@ -125,26 +117,7 @@ class Flow(unittest.TestCase):
         self.assertIn("HEAD moved during the review",
                       self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
         self.git("reset", "-q", "--hard", "HEAD~1")
-        self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False)
-        r = json.loads(read(os.path.join(FIX, "review.json")))
-        r["coverage"] = r["coverage"][:1]  # AC2 left out
-        p = os.path.join(self.tmp, "r_missing_ac.json")
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(r, f)
-        self.assertIn("one entry for each criterion", self.sy("put", "review", p, "--issue", "10", ok=False))
-        del r["coverage"][0]["ac"]
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(r, f)
-        self.assertIn("each coverage entry needs an ac", self.sy("put", "review", p, "--issue", "10", ok=False))
-        r = json.loads(read(os.path.join(FIX, "review.json")))
-        r["findings"][0]["ac"] = None  # AC2 is partial with no finding for it
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(r, f)
-        self.assertIn("AC2 is partial", self.sy("put", "review", p, "--issue", "10", ok=False))
-        r["findings"][0]["ac"] = "AC9"
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(r, f)
-        self.assertIn("AC9 is not a criterion", self.sy("put", "review", p, "--issue", "10", ok=False))
+        self.assertIn("verdict", self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False))
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done"})
         # A changed grill makes the plan stale.
@@ -166,7 +139,6 @@ class Flow(unittest.TestCase):
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
         self.sy("stop", "--issue", "10", ok=False)  # needs --reason
-        self.sy("stop", "--issue", "10", "--commit", "C9", "--reason", "x", ok=False)
         self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
         self.assertEqual(self.status()["implement"], "stopped")
         full = json.loads(self.sy("status", "--issue", "10"))

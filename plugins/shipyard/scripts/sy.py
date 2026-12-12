@@ -1,46 +1,15 @@
 #!/usr/bin/env python3
-"""shipyard: stage files, report and GitHub helper for the shipyard plugin.
+"""sy: the command line of the shipyard plugin: stage files, report and GitHub helper.
 Stdlib only. Runs git and gh with argument lists, never a shell."""
-import argparse, fcntl, hashlib, html, json, os, re, subprocess, sys
+import argparse, fcntl, hashlib, html, json, os, subprocess, sys
 from contextlib import contextmanager
 
-VERSION = "1.3.0"
-CONFIG = ".shipyard.json"
+from shipyard import VERSION, ShipyardError, status
+from shipyard.schemas import (CONFIG, RE_REPO, SCHEMA, SEV_ORDER, TEMPLATES, parse_checks, safe_url, slug,
+                              validate_config, validate_grill, validate_plan, validate_review)
+from shipyard.status import match_progress
+
 FOLDER = ".shipyard"
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
-SEV_ORDER = {"blocking": 0, "should": 1, "nit": 2}
-VERDICTS = ("approve", "approve_with_comments", "changes_requested")
-
-RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-RE_SHA = re.compile(r"^[0-9a-f]{7,40}$")
-RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
-RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R")}
-RE_CHECK = re.compile(r"^[\w-]+$")
-RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
-
-TEMPLATES = {
-    "grill": {
-        "outcome": "One sentence: what is true when the issue is complete.",
-        "decisions": [{"id": "D1", "decision": "...", "rationale": "...", "rejected": "Alternatives not accepted, or null"}],
-        "acceptance": [{"id": "AC1", "criterion": "...", "test": "The test that proves it, e.g. file > test name"}],
-        "out_of_scope": ["..."],
-        "risks": ["..."],
-    },
-    "plan": {"commits": [{"id": "C1", "title": "...", "why": "...", "files": ["path"], "decisions": ["D1"],
-                          "acceptance": ["AC1"], "tdd": "expected | n/a: <reason>"}]},
-    "review": {
-        "verdict": "approve | approve_with_comments | changes_requested",
-        "summary": "Two or three sentences.",
-        "plan_fidelity": "One or two sentences, or null if there is no plan.",
-        "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
-        "findings": [{"id": "R1", "severity": "blocking | should | nit",
-                      "category": "correctness | decision | scope | tests | health | security | other",
-                      "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
-                      "finding": "...", "evidence": "...",
-                      "suggestion": "..."}],
-        "questions": ["Decisions that only the user can make."],
-    },
-}
 
 
 # ---------- basics ----------
@@ -74,15 +43,6 @@ def tree_clean():
 
 def changed_files():
     return [x.split(None, 1)[1] for x in run(["git", "status", "--porcelain"]).splitlines() if x.strip()]
-
-
-def safe_url(u):
-    return u if isinstance(u, str) and RE_URL.match(u) else None
-
-
-def slug(title):
-    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
-    return s or "issue"
 
 
 def file_hash(d, kind):
@@ -140,116 +100,13 @@ def save(d, kind, data, inputs=None):
     write_report(d)
 
 
-def need(obj, keys, where):
-    if not isinstance(obj, dict):
-        die(f"{where} must be an object")
-    missing = [k for k in keys if k not in obj]
-    if missing:
-        die(f"{where} is missing: {', '.join(missing)}")
-
-
-def check_ids(items, prefix, where):
-    if not isinstance(items, list):
-        die(f"{where} must be a list")
-    seen = set()
-    for it in items:
-        i = it.get("id") if isinstance(it, dict) else None
-        if not isinstance(i, str) or not RE_ID[prefix].match(i) or i in seen:
-            die(f"{where}: bad or duplicate id {i!r} (use {prefix}1, {prefix}2, ...)")
-        seen.add(i)
-    return seen
-
-
-# ---------- validation ----------
-
-def validate_grill(g):
-    need(g, ["outcome", "decisions", "acceptance", "out_of_scope", "risks"], "grill (the grill must cover all)")
-    if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
-        die("grill needs an outcome, one or more decisions and one or more criteria")
-    check_ids(g["decisions"], "D", "decisions")
-    check_ids(g["acceptance"], "AC", "acceptance")
-    for x in g["decisions"]:
-        need(x, ["decision", "rationale", "rejected"], f"decision {x['id']}")
-    for x in g["acceptance"]:
-        need(x, ["criterion", "test"], f"criterion {x['id']}")
-
-
-def validate_plan(p, g):
-    need(p, ["commits"], "plan")
-    if not p["commits"]:
-        die("plan needs one or more commits")
-    check_ids(p["commits"], "C", "commits")
-    d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
-    for c in p["commits"]:
-        need(c, ["title", "why", "files", "decisions", "acceptance", "tdd"], f"commit {c['id']}")
-        if not (c["tdd"] == "expected" or str(c["tdd"]).startswith("n/a:")):
-            die(f"commit {c['id']}: tdd must be expected or 'n/a: <reason>'")
-        bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
-        if bad:
-            die(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
-    covered = {x for c in p["commits"] for x in c["decisions"] + c["acceptance"]}
-    if (d_ids | a_ids) - covered:
-        die(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
-
-
-def validate_review(r, plan, grill):
-    need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "questions"], "review")
-    if r["verdict"] not in VERDICTS:
-        die(f"verdict must be one of {', '.join(VERDICTS)}")
-    check_ids(r["findings"], "R", "findings")
-    c_ids = {c["id"] for c in plan["commits"]} if plan else set()
-    for f in r["findings"]:
-        need(f, ["severity", "finding"], f"finding {f['id']}")
-        if f["severity"] not in SEV_ORDER:
-            die(f"finding {f['id']}: severity must be blocking, should or nit")
-        if f.get("commit") and f["commit"] not in c_ids:
-            die(f"finding {f['id']}: commit {f['commit']} is not in the plan")
-    for c in r["coverage"]:
-        if not isinstance(c.get("ac"), str):
-            die("each coverage entry needs an ac, for example AC1")
-        if c.get("met") not in ("yes", "partial", "no"):
-            die(f"coverage {c.get('ac')}: met must be yes, partial or no")
-    if grill:
-        want, got = [x["id"] for x in grill["acceptance"]], [c.get("ac") for c in r["coverage"]]
-        if sorted(got) != sorted(want):
-            die(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(map(str, got)) or 'none'}")
-        for f in r["findings"]:
-            if f.get("ac") and f["ac"] not in want:
-                die(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
-        for c in r["coverage"]:
-            sevs = {f["severity"] for f in r["findings"] if f.get("ac") == c["ac"]}
-            if c["met"] == "no" and "blocking" not in sevs:
-                die(f'coverage {c["ac"]} is not met, so it needs a blocking finding with "ac": "{c["ac"]}"')
-            if c["met"] == "partial" and not sevs & {"blocking", "should"}:
-                die(f'coverage {c["ac"]} is partial, so it needs a blocking or should finding with "ac": "{c["ac"]}"')
-    if any(f["severity"] == "blocking" for f in r["findings"]) and r["verdict"] != "changes_requested":
-        die("a blocking finding needs verdict changes_requested")
-
-
 # ---------- commands ----------
-
-def parse_checks(items, when):
-    out = []
-    for c in items or []:
-        name, sep, cmd = c.partition("=")
-        if not sep or not RE_CHECK.match(name) or not cmd.strip():
-            die(f"a check must be NAME=COMMAND, got {c!r}")
-        out.append({"name": name, "cmd": cmd.strip(), "when": when})
-    return out
-
 
 def config_checks(root):
     p = os.path.join(root, CONFIG)
     if not os.path.exists(p):
         return []
-    cfg = read_json(p)
-    if not isinstance(cfg, dict) or set(cfg) - {"checks"}:
-        die(f"{CONFIG} may only have the key checks")
-    for c in cfg.get("checks", []):
-        if not (isinstance(c, dict) and RE_CHECK.match(str(c.get("name"))) and isinstance(c.get("cmd"), str)
-                and c.get("when", "commit") in ("commit", "final")):
-            die(f"{CONFIG}: each check needs name, cmd and an optional when (commit or final)")
-    return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
+    return validate_config(read_json(p))
 
 
 def cmd_init(a):
@@ -333,47 +190,8 @@ def git_commits(base):
 
 
 def progress(d):
-    """Match the commits on the branch to the plan through their Plan:, TDD:, Deviation: and Reviewed-by: trailers."""
     work, plan = load(d, "work", required=True), load(d, "plan")
-    out = {"head": head(), "next": None, "commits": [], "extra": [], "errors": []}
-    if not plan:
-        return out
-    order = [c["id"] for c in plan["commits"]]
-    got, errors = {}, out["errors"]
-    for c in git_commits(work["base_sha"]):
-        t, at = c["trailers"], f"{c['sha'][:7]} {c['subject']!r}"
-        devs = []
-        for v in t.get("deviation", []):
-            m = RE_DEV.match(v)
-            if m:
-                devs.append({"impact": m[1], "what": m[2], "why": m[3]})
-            else:
-                errors.append(f"{at}: a Deviation: trailer must be '<minor|flag>: <what> Why: <why>', not {v!r}")
-        ids = t.get("plan", [])
-        if not ids:
-            if not devs:
-                errors.append(f"{at} has no Plan: trailer, so it needs a Deviation: trailer that says why it exists")
-            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "deviations": devs})
-            continue
-        cid, want = ids[0], order[len(got)] if len(got) < len(order) else None
-        if len(ids) > 1:
-            errors.append(f"{at} has more than one Plan: trailer")
-        if cid not in order:
-            errors.append(f"{at}: Plan: {cid} is not in the plan")
-            continue
-        if cid in got:
-            errors.append(f"{at}: {cid} already has commit {got[cid]['sha'][:7]}")
-            continue
-        if cid != want:
-            errors.append(f"{at}: Plan: {cid} is out of plan order; the next commit in the plan is {want}")
-        tdd = (t.get("tdd") or [""])[0]
-        if not (tdd == "red-seen" or (tdd.startswith("n/a:") and len(tdd) > 5)):
-            errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")
-        got[cid] = {"id": cid, "sha": c["sha"], "subject": c["subject"], "tdd": tdd or None, "deviations": devs,
-                    "reviewed_by": (t.get("reviewed-by") or [None])[0]}
-    out["commits"] = [got.get(cid, {"id": cid, "sha": None}) for cid in order]
-    out["next"] = next((c["id"] for c in out["commits"] if not c["sha"]), None)
-    return out
+    return match_progress(plan, git_commits(work["base_sha"]) if plan else [], head())
 
 
 def cmd_progress(a):
@@ -465,18 +283,7 @@ def changed_inputs(d, data):
 
 def stages(d, prog):
     g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
-    out = [("grill", "Grill", "done" if g else "not_started", f"{len(g['decisions'])} decisions" if g else "")]
-    out.append(("plan", "Plan", ("stale" if changed_inputs(d, plan) else "done") if plan else "not_started",
-                f"{len(plan['commits'])} commits" + (", approved" if plan.get("approved") else "") if plan else ""))
-    n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
-    st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
-    out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))
-    if rv:
-        out.append(("review", "Review", "stale" if rv["range"]["head_sha"] != prog["head"] else "done",
-                    rv["verdict"].replace("_", " ")))
-    else:
-        out.append(("review", "Review", "not_started", ""))
-    return out
+    return status.stages(g, plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)
 
 
 CSS = """
@@ -699,7 +506,10 @@ def main():
     sub("template", cmd_template, "print the JSON format for a file", issue=False).add_argument(
         "kind", choices=list(TEMPLATES))
     a = ap.parse_args()
-    a.fn(a)
+    try:
+        a.fn(a)
+    except ShipyardError as ex:
+        die(str(ex))
 
 
 if __name__ == "__main__":

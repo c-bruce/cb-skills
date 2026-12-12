@@ -24,7 +24,8 @@
       "commit": "C2",
       "finding": "The test does not assert the 0-byte count. <img src=x onerror=alert(1)>",
       "evidence": "Only the warning is checked",
-      "suggestion": "Assert the total."
+      "suggestion": "Assert the total.",
+      "ac": "AC2"
     },
     {
       "id": "R2",

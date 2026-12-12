@@ -3,7 +3,7 @@
 A Claude Code marketplace with two plugins:
 
 - `cb-skills`: the repo root. Each skill is a folder under `skills/` with a `SKILL.md`.
-- `shipyard`: `plugins/shipyard/`. Its skills share `references/` and `scripts/shipyard.py`. See its README for
+- `shipyard`: `plugins/shipyard/`. Its skills share `references/` and `scripts/sy.py`. See its README for
   maintenance notes.
 
 - Bump `version` in the `.claude-plugin/plugin.json` of each plugin you change. Installed copies update only

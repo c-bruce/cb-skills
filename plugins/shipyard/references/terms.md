@@ -16,7 +16,7 @@ Use each term only with the meaning given here.
 - **finding** (R1, ...): one problem that the reviewer found.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner.
 - **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: that path.
-- **sy**: `python3 <plugin root>/scripts/shipyard.py`.
+- **sy**: `python3 <plugin root>/scripts/sy.py`.
 
 ## Rules for all skills
 
