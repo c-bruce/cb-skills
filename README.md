@@ -29,4 +29,3 @@ Update with `claude plugin marketplace update cb-skills`, then `claude plugin up
 | [`/shipyard:implement`](plugins/shipyard/skills/implement/SKILL.md) | Make each planned commit, with TDD where it applies. |
 | [`/shipyard:review`](plugins/shipyard/skills/review/SKILL.md) | Review the branch with a separate agent that has a fresh context. |
 | [`/shipyard:draft-pr`](plugins/shipyard/skills/draft-pr/SKILL.md) | Push the branch and open or update a draft PR. |
-| [`/shipyard:launch`](plugins/shipyard/skills/launch/SKILL.md) | Run plan, implement, review and draft-pr in sequence. |

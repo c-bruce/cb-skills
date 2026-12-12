@@ -521,8 +521,8 @@ def cmd_status(a):
     d = issue_dir(a.issue)
     files = {"grill": "grill", "plan": "plan", "implement": "implementation", "review": "review", "pr": "pr"}
     out = {}
-    for k, _, st, det in stages(d):
-        out[k] = {"state": st, "detail": det}
+    for k, _, st, _ in stages(d):
+        out[k] = {"state": st}
         data = load(d, files[k])
         if st == "stale" and (changed := changed_inputs(d, data)):
             out[k]["changed"] = changed

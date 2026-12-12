@@ -8,9 +8,8 @@ A Claude Code plugin that takes a GitHub issue from a grill to a draft PR.
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. Autonomous, or user-review per commit. | `implementation.json` |
 | `/shipyard:review` | A separate agent with a new context reviews the branch. | `review.json` |
 | `/shipyard:draft-pr` | Pushes and opens or updates a draft PR. | `pr.json` |
-| `/shipyard:launch` | Runs plan, implement, review and draft-pr in sequence. | all |
 
-Typical use: `/shipyard:launch #1234`. Plan grills the user first, unless the issue already has a grill from an earlier run.
+Typical use: `/shipyard:plan #1234`, then `/shipyard:implement`, `/shipyard:review` and `/shipyard:draft-pr` on the issue branch. Plan grills the user first.
 
 The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
 
