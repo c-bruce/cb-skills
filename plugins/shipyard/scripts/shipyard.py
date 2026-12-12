@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 VERSION = "1.3.0"
 CONFIG = ".shipyard.json"
 FOLDER = ".shipyard"
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implementation", "review", "pr")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implementation", "review")}
 SEV_ORDER = {"blocking": 0, "should": 1, "nit": 2}
 VERDICTS = ("approve", "approve_with_comments", "changes_requested")
 
@@ -459,44 +459,6 @@ def strip(x):
     return None if x is None else {k: v for k, v in x.items() if k not in ("schema", "inputs")}
 
 
-def cmd_draft(a):
-    d = issue_dir(a.issue)
-    with locked(d):
-        work = load(d, "work", required=True)
-        rv, im = load(d, "review"), load(d, "implementation")
-        if not tree_clean():
-            die("the working tree is not clean")
-        h = head()
-        if im and im["state"] != "complete":
-            die(f"implementation is {im['state']}")
-        if rv and rv["range"]["head_sha"] != h:
-            die("HEAD moved after the review, so no PR was made; ask the user whether to review again or to draft without a review")
-        body = pr_body(d, a.summary) if not a.body else open(a.body, encoding="utf-8").read()
-        body = md_safe(body)
-        n = work["issue"]["number"]
-        if f"Closes #{n}" not in body:
-            body = f"Closes #{n}\n\n{body}"
-        bp = os.path.join(d, "pr.md")
-        with open(bp, "w", encoding="utf-8") as f:
-            f.write(body)
-        run(["git", "push", "-u", "origin", f"HEAD:refs/heads/{work['branch']}"])
-        found = json.loads(run(["gh", "pr", "list", "--head", work["branch"], "--state", "open", "--json", "number,url"]) or "[]")
-        if found:
-            url = found[0]["url"]
-            run(["gh", "pr", "edit", str(found[0]["number"]), "--body-file", bp])
-        else:
-            out = run(["gh", "pr", "create", "--draft", "--base", work["base"], "--head", work["branch"],
-                       "--title", work["issue"]["title"], "--body-file", bp])
-            url = next((x for x in out.splitlines() if "/pull/" in x), "").strip()
-        m = re.search(r"/pull/(\d+)$", url or "")
-        if not safe_url(url) or not m:
-            die(f"cannot read the PR URL from gh: {url!r}")
-        save(d, "pr", {"number": int(m.group(1)), "url": url, "draft": True, "head_sha": h, "summary": a.summary,
-                       "reviewed": rv is not None, "body_file": "pr.md"},
-             f"Draft PR #{m.group(1)}", "draft-pr", inputs=["review", "implementation"])
-    print(url)
-
-
 def cmd_report_url(a):
     d = issue_dir(a.issue)
     if not a.url.startswith("https://"):
@@ -507,19 +469,9 @@ def cmd_report_url(a):
         save(d, "work", w, "Report link recorded", "setup")
 
 
-def cmd_drop_review(a):
-    d = issue_dir(a.issue)
-    with locked(d):
-        p = os.path.join(d, "review.json")
-        if not os.path.exists(p):
-            die("there is no review.json to drop")
-        os.remove(p)
-        log(d, "draft-pr", "Review dropped: the user chose to draft without a review")
-
-
 def cmd_status(a):
     d = issue_dir(a.issue)
-    files = {"grill": "grill", "plan": "plan", "implement": "implementation", "review": "review", "pr": "pr"}
+    files = {"grill": "grill", "plan": "plan", "implement": "implementation", "review": "review"}
     out = {}
     for k, _, st, _ in stages(d):
         out[k] = {"state": st}
@@ -541,41 +493,9 @@ def cmd_template(a):
     print(json.dumps(TEMPLATES[a.kind], indent=2))
 
 
-# ---------- PR body ----------
-
-def md_safe(t):
-    t = re.sub(r"<!--.*?-->", "", t, flags=re.S)
-    t = t.replace("<", "&lt;").replace("![", "!\\[")
-    return re.sub(r"@(?=[A-Za-z0-9])", "@​", t)
-
-
-def pr_body(d, summary):
-    work, g, plan, im, rv = (load(d, k) for k in ("work", "grill", "plan", "implementation", "review"))
-    L = [f"Closes #{work['issue']['number']}", "", summary, ""]
-    if g:
-        L += ["## Decisions", ""] + [f"- **{x['id']}** {x['decision']}" for x in g["decisions"]] + [""]
-    if im:
-        titles = {c["id"]: c["title"] for c in plan["commits"]} if plan else {}
-        L += ["## Commits", ""] + [f"- **{c['id']}** {titles.get(c['id'], '')} ({(c['sha'] or 'not committed')[:7]})"
-                                   for c in im["commits"]] + [""]
-        devs = [(c["id"], x) for c in im["commits"] for x in c["deviations"]]
-        if devs:
-            L += ["## Deviations from plan", ""] + [f"- **{i}** ({x['source']}) {x['what']} Why: {x['why']}" for i, x in devs] + [""]
-    L += ["## Agent review", ""]
-    if rv:
-        n = {k: sum(1 for f in rv["findings"] if f["severity"] == k) for k in SEV_ORDER}
-        L += [f"Verdict: **{rv['verdict'].replace('_', ' ')}**. {n['blocking']} blocking, {n['should']} should fix, "
-              f"{n['nit']} nit{'' if n['nit'] == 1 else 's'}.", "", rv["summary"], ""]
-        L += [f"- [ ] **{f['id']}** ({f['severity']}) {f['finding']} `{f.get('file') or ''}`"
-              for f in sorted(rv["findings"], key=lambda f: SEV_ORDER[f["severity"]]) if f["severity"] != "nit"]
-    else:
-        L.append("Not reviewed.")
-    return "\n".join(L) + "\n"
-
-
 # ---------- report ----------
 
-STAGES = [("grill", "Grill"), ("plan", "Plan"), ("implement", "Implement"), ("review", "Review"), ("pr", "Draft PR")]
+STAGES = [("grill", "Grill"), ("plan", "Plan"), ("implement", "Implement"), ("review", "Review")]
 
 
 def changed_inputs(d, data):
@@ -587,7 +507,7 @@ def stale(d, data):
 
 
 def stages(d):
-    g, plan, im, rv, pr = (load(d, k) for k in ("grill", "plan", "implementation", "review", "pr"))
+    g, plan, im, rv = (load(d, k) for k in ("grill", "plan", "implementation", "review"))
     out = []
     out.append(("grill", "Grill", "done" if g else "not_started",
                 f"{len(g['decisions'])} decisions" if g else ""))
@@ -605,8 +525,6 @@ def stages(d):
         out.append(("review", "Review", "stale" if moved or stale(d, rv) else "done", rv["verdict"].replace("_", " ")))
     else:
         out.append(("review", "Review", "not_started", ""))
-    out.append(("pr", "Draft PR", ("stale" if stale(d, pr) else "done") if pr else "not_started",
-                f"#{pr['number']}" + ("" if pr["reviewed"] else " · not reviewed") if pr else ""))
     return out
 
 
@@ -678,7 +596,7 @@ def not_yet(what):
 
 def render(d):
     work = load(d, "work", required=True)
-    g, plan, im, rv, pr = (load(d, k) for k in ("grill", "plan", "implementation", "review", "pr"))
+    g, plan, im, rv = (load(d, k) for k in ("grill", "plan", "implementation", "review"))
     events = []
     p = os.path.join(d, "events.jsonl")
     if os.path.exists(p):
@@ -699,12 +617,9 @@ def render(d):
          f'<div class="meta">Shipyard · {e(repo)}</div>',
          f'<h1>{link(iss.get("url"), "#" + str(iss["number"]))} {e(iss["title"])}</h1>',
          f'<div class="meta">{e(events[-1]["at"] if events else "")} · branch <code>{e(work["branch"])}</code> from '
-         f'<code>{e(work["base"])}</code> @ {e(work["base_sha"][:7])}'
-         + (f' · {link(pr["url"], "draft PR #" + str(pr["number"]))}' if pr else "") + "</div>"]
+         f'<code>{e(work["base"])}</code> @ {e(work["base_sha"][:7])}</div>']
     if im and im["state"] == "stopped":
         o.append(f'<div class="card alert"><b>Stopped.</b> {e(im["stop"]["reason"])}</div>')
-    if pr and pr.get("summary"):
-        o.append(f'<div class="card">{e(pr["summary"])}</div>')
     o.append('<ol class="steps">' + "".join(
         f'<li class="{s}"><b>{i + 1}. {e(label)}</b><span class="mute">{STATE_LABEL[s]}{" · " + e(det) if det else ""}</span></li>'
         for i, (_, label, s, det) in enumerate(st)) + "</ol>")
@@ -724,8 +639,6 @@ def render(d):
     attn += [f"{pill('Deviation', 's-cross')} <span class='sid'>{e(i)}</span> {e(x['what'])}"
              for i, x in devs if x["impact"] == "flag"]
     attn += [f"{pill('Question', 's-progress')} {e(q)}" for q in (rv["questions"] if rv else [])]
-    if pr and not pr["reviewed"]:
-        attn.append(f"{pill('Not reviewed', 's-cross')} The draft PR has no agent review.")
     if attn:
         o.append("<h2>Needs your attention</h2><div class='card'><ul class='tight'>" + "".join(f"<li>{x}</li>" for x in attn) + "</ul></div>")
 
@@ -851,10 +764,6 @@ def main():
     p.add_argument("--commit")
     sub("finish", cmd_finish, "mark the implementation complete after the final checks pass")
     sub("packet", cmd_packet, "write review-packet.json for the reviewer")
-    p = sub("draft", cmd_draft, "push and open or update the draft PR")
-    p.add_argument("--summary", required=True)
-    p.add_argument("--body", help="PR body file, for a repo PR template")
-    sub("drop-review", cmd_drop_review, "delete review.json, to draft without a review")
     sub("report-url", cmd_report_url, "record the published report link").add_argument("url")
     sub("status", cmd_status, "print the state of each stage as JSON")
     sub("render", cmd_render, "render report.html again")

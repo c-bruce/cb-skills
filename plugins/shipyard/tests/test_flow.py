@@ -10,17 +10,11 @@ STUB_GH = textwrap.dedent("""\
     import json, os, sys
     a, state = sys.argv[1:], os.environ["STUB_STATE"]
     open(os.path.join(state, "gh.log"), "a").write(json.dumps(a) + "\\n")
-    prs = os.path.join(state, "prs.json")
     if a[:2] == ["issue", "view"]:
         print(json.dumps({"number": 10, "title": "Tracker throws $(touch PWNED) on @octocat formats",
                           "url": "https://github.com/o/demo/issues/10"}))
     elif a[:2] == ["repo", "view"]:
         print(json.dumps({"nameWithOwner": "o/demo", "defaultBranchRef": {"name": "main"}}))
-    elif a[:2] == ["pr", "list"]:
-        print(open(prs).read() if os.path.exists(prs) else "[]")
-    elif a[:2] == ["pr", "create"]:
-        open(prs, "w").write(json.dumps([{"number": 21, "url": "https://github.com/o/demo/pull/21"}]))
-        print("https://github.com/o/demo/pull/21")
 """)
 
 
@@ -137,19 +131,7 @@ class Flow(unittest.TestCase):
             json.dump(r, f)
         self.assertIn("AC9 is not a criterion", self.sy("put", "review", p, "--issue", "10", ok=False))
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
-        self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done", "pr": "not_started"})
-        url = self.sy("draft", "--issue", "10", "--summary", "Done. Ping @octocat ![x](https://e.x/t.png)")
-        self.assertIn("/pull/21", url)
-        body = read(os.path.join(self.d, "pr.md"))
-        self.assertIn("Closes #10", body)
-        self.assertNotIn("@octocat", body)
-        self.assertNotIn("![", body)
-        log = read(os.path.join(self.tmp, "gh.log")).splitlines()
-        create = [json.loads(x) for x in log if '"create"' in x][0]
-        self.assertIn("Tracker throws $(touch PWNED) on @octocat formats", create)
-        self.sy("draft", "--issue", "10", "--summary", "Again")  # edits the existing PR
-        self.assertIn('"edit"', read(os.path.join(self.tmp, "gh.log")))
-        self.assertEqual(self.status()["pr"], "done")
+        self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done"})
         # A changed grill makes the plan, and everything after it, stale.
         g = json.loads(read(os.path.join(FIX, "grill.json")))
         g["outcome"] = "Changed."
@@ -168,11 +150,6 @@ class Flow(unittest.TestCase):
         self.sy("put", "grill", p, "--issue", "10")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.assertEqual(self.status()["review"], "stale")
-        # Drafting without a review drops it, and the timeline says so.
-        self.sy("drop-review", "--issue", "10")
-        self.assertEqual(self.status()["review"], "not_started")
-        self.assertIn("Review dropped", read(os.path.join(self.d, "report.html")))
-        self.assertIn("no review.json", self.sy("drop-review", "--issue", "10", ok=False))
 
     def test_stop_and_review_only(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
@@ -184,7 +161,6 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.status()["implement"], "stopped")
         full = json.loads(self.sy("status", "--issue", "10"))
         self.assertEqual(full["implement"]["reason"], "C1 would change D2.")
-        self.sy("draft", "--issue", "10", "--summary", "x", ok=False)
         # Review-only: a fresh issue folder with no plan or implementation.
         self.sy("init", "--issue", "10", "--check", "test=make test", "--force")
         for k in ("grill", "plan", "implementation"):
@@ -194,7 +170,6 @@ class Flow(unittest.TestCase):
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertIsNone(pkt["plan"])
         self.sy("put", "review", os.path.join(FIX, "review_no_plan.json"), "--issue", "10")
-        self.sy("draft", "--issue", "10", "--summary", "Review only.")
         self.assertEqual(self.status()["review"], "done")
 
     def test_bad_config_and_dirty_tree(self):

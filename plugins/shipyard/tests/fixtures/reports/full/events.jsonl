@@ -11,4 +11,3 @@
 {"at": "2026-12-08 10:10 UTC", "skill": "implement", "event": "Implementation complete"}
 {"at": "2026-12-08 10:11 UTC", "skill": "review", "event": "Review packet for 5f8ef6c..bfc5c42"}
 {"at": "2026-12-08 10:12 UTC", "skill": "review", "event": "Review: approve_with_comments, 2 findings"}
-{"at": "2026-12-08 10:13 UTC", "skill": "draft-pr", "event": "Draft PR #21"}

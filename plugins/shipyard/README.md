@@ -1,15 +1,14 @@
 # Shipyard
 
-A Claude Code plugin that takes a GitHub issue from a grill to a draft PR.
+A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch.
 
 | Skill | Does | Writes |
 |---|---|---|
 | `/shipyard:plan` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Optional user approval. | `grill.json`, `plan.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. Autonomous, or user-review per commit. | `implementation.json` |
 | `/shipyard:review` | A separate agent with a new context reviews the branch. | `review.json` |
-| `/shipyard:draft-pr` | Pushes and opens or updates a draft PR. | `pr.json` |
 
-Typical use: `/shipyard:plan #1234`, then `/shipyard:implement`, `/shipyard:review` and `/shipyard:draft-pr` on the issue branch. Plan grills the user first.
+Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first.
 
 The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
 

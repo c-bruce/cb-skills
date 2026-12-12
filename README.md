@@ -3,7 +3,7 @@
 A Claude Code marketplace with two plugins:
 
 - **cb-skills**: generic skills for Claude Code.
-- **shipyard**: takes a GitHub issue from a grill to a draft PR. See its [README](plugins/shipyard/README.md).
+- **shipyard**: takes a GitHub issue from a grill to a reviewed branch. See its [README](plugins/shipyard/README.md).
 
 ## Install
 
@@ -28,4 +28,3 @@ Update with `claude plugin marketplace update cb-skills`, then `claude plugin up
 | [`/shipyard:plan`](plugins/shipyard/skills/plan/SKILL.md) | Grill the human about an issue until the specification is settled, then plan small, reviewable commits. |
 | [`/shipyard:implement`](plugins/shipyard/skills/implement/SKILL.md) | Make each planned commit, with TDD where it applies. |
 | [`/shipyard:review`](plugins/shipyard/skills/review/SKILL.md) | Review the branch with a separate agent that has a fresh context. |
-| [`/shipyard:draft-pr`](plugins/shipyard/skills/draft-pr/SKILL.md) | Push the branch and open or update a draft PR. |
