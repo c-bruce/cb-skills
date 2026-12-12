@@ -2,7 +2,7 @@
 import fcntl, hashlib, json, os
 from contextlib import contextmanager
 
-from . import VERSION, ShipyardError, git
+from . import VERSION, ShipyardError, git, status
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
@@ -98,3 +98,15 @@ def exclude_folder():
     if f"{FOLDER}/" not in lines:
         with open(excl, "a", encoding="utf-8") as f:
             f.write(f"\n{FOLDER}/\n")
+
+
+def progress(d):
+    """`sy progress` for the issue: its commits matched to its plan."""
+    work, plan = load(d, "work", required=True), load(d, "plan")
+    return status.match_progress(plan, git.commits(work["base_sha"]) if plan else [], git.head())
+
+
+def stages(d, prog):
+    """The state of each stage of the issue."""
+    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
+    return status.stages(g, plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)

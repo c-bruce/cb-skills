@@ -3,8 +3,7 @@ import json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
-import sy  # noqa: E402
-from shipyard import ShipyardError, store  # noqa: E402
+from shipyard import ShipyardError, report, store  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "reports")
 GOLDEN = os.path.join(HERE, "golden")
@@ -14,7 +13,7 @@ def render(name):
     """Render a fixture. Its progress.json stands in for `sy progress`, which needs a git repo."""
     d = os.path.join(FIXTURES, name)
     with open(os.path.join(d, "progress.json"), encoding="utf-8") as f:
-        return sy.render(d, json.load(f))
+        return report.render(d, json.load(f))
 
 
 class Report(unittest.TestCase):
