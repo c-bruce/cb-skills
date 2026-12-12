@@ -3,6 +3,7 @@ import json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+from shipyard.git import parse_log  # noqa: E402
 from shipyard.status import match_progress, stages  # noqa: E402
 
 with open(os.path.join(HERE, "fixtures", "inputs", "plan.json"), encoding="utf-8") as f:
@@ -55,6 +56,20 @@ class Progress(unittest.TestCase):
                                ([commit(1)], "no Plan: trailer")]:
             errors = match_progress(PLAN, commits, "h")["errors"]
             self.assertTrue(any(error in x for x in errors), (error, errors))
+
+
+class Log(unittest.TestCase):
+    def test_parse_log(self):
+        text = ("a" * 40 + "\x1ffeat: C1\x1fPlan: C1\nTDD: red-seen\nDeviation: minor: x Why: y\n\x1e\n"
+                + "b" * 40 + "\x1ffix: e2e\x1f\x1e")
+        self.assertEqual(parse_log(text), [
+            {"sha": "a" * 40, "subject": "feat: C1",
+             "trailers": {"plan": ["C1"], "tdd": ["red-seen"], "deviation": ["minor: x Why: y"]}},
+            {"sha": "b" * 40, "subject": "fix: e2e", "trailers": {}}])
+
+    def test_trailer_keys_ignore_case(self):
+        self.assertEqual(parse_log("c" * 40 + "\x1fs\x1fREVIEWED-BY: Jane <j@x>\x1e")[0]["trailers"],
+                         {"reviewed-by": ["Jane <j@x>"]})
 
 
 GRILL = {"decisions": [{}], "acceptance": []}

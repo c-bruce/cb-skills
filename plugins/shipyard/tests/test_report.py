@@ -4,6 +4,7 @@ import json, os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import sy  # noqa: E402
+from shipyard import ShipyardError, store  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "reports")
 GOLDEN = os.path.join(HERE, "golden")
@@ -42,8 +43,8 @@ class Report(unittest.TestCase):
         self.assertNotIn("<img src=x", html)
 
     def test_unknown_schema_is_refused(self):
-        with self.assertRaises(SystemExit):
-            sy.load(os.path.join(HERE, "fixtures", "bad-schema"), "work")
+        with self.assertRaises(ShipyardError):
+            store.load(os.path.join(HERE, "fixtures", "bad-schema"), "work")
 
 
 if __name__ == "__main__":

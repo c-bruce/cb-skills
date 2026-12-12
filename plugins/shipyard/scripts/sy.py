@@ -1,142 +1,56 @@
 #!/usr/bin/env python3
 """sy: the command line of the shipyard plugin: stage files, report and GitHub helper.
 Stdlib only. Runs git and gh with argument lists, never a shell."""
-import argparse, fcntl, hashlib, html, json, os, subprocess, sys
-from contextlib import contextmanager
+import argparse, html, json, os, sys
 
-from shipyard import VERSION, ShipyardError, status
-from shipyard.schemas import (CONFIG, RE_REPO, SCHEMA, SEV_ORDER, TEMPLATES, parse_checks, safe_url, slug,
-                              validate_config, validate_grill, validate_plan, validate_review)
+from shipyard import VERSION, ShipyardError, git, status, store
+from shipyard.schemas import (CONFIG, RE_REPO, SEV_ORDER, TEMPLATES, parse_checks, safe_url, slug, validate_grill,
+                              validate_plan, validate_review)
 from shipyard.status import match_progress
+from shipyard.store import changed_inputs, issue_dir, load, locked, read_json, write_json
 
-FOLDER = ".shipyard"
-
-
-# ---------- basics ----------
 
 def die(msg):
     sys.exit(f"shipyard: {msg}")
 
 
-def run(args, check=True):
-    p = subprocess.run(args, capture_output=True, text=True)
-    if check and p.returncode != 0:
-        die(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
-    return p.stdout.strip()
-
-
-def repo_root():
-    return run(["git", "rev-parse", "--show-toplevel"])
-
-
-def issue_dir(n):
-    return os.path.join(repo_root(), FOLDER, str(n))
-
-
-def head():
-    return run(["git", "rev-parse", "HEAD"])
-
-
-def tree_clean():
-    return run(["git", "status", "--porcelain"]) == ""
-
-
-def changed_files():
-    return [x.split(None, 1)[1] for x in run(["git", "status", "--porcelain"]).splitlines() if x.strip()]
-
-
-def file_hash(d, kind):
-    p = os.path.join(d, f"{kind}.json")
-    if not os.path.exists(p):
-        return None
-    with open(p, "rb") as f:
-        return "sha256:" + hashlib.sha256(f.read()).hexdigest()
-
-
-@contextmanager
-def locked(d):
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, ".lock"), "w") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(f, fcntl.LOCK_UN)
-
-
-def read_json(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError) as ex:
-        die(f"cannot read {path}: {ex}")
-
-
-def load(d, kind, required=False):
-    p = os.path.join(d, f"{kind}.json")
-    if not os.path.exists(p):
-        if required:
-            die(f"{kind}.json does not exist; run the earlier stage first")
-        return None
-    data = read_json(p)
-    if data.get("schema") != SCHEMA[kind]:
-        die(f"{kind}.json has schema {data.get('schema')!r}; this version (shipyard {VERSION}) reads {SCHEMA[kind]}")
-    return data
-
-
-def input_hashes(d, kinds):
-    return {f"{k}.json": h for k in kinds if (h := file_hash(d, k))}
+def fail(msg):
+    raise ShipyardError(msg)
 
 
 def save(d, kind, data, inputs=None):
-    """Write a stage file atomically and render the report. inputs: the stage kinds it was made from."""
-    data = {"schema": SCHEMA[kind], **{k: v for k, v in data.items() if k != "schema"}}
-    if inputs is not None:
-        data["inputs"] = input_hashes(d, inputs)
-    tmp = os.path.join(d, f"{kind}.json.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-    os.replace(tmp, os.path.join(d, f"{kind}.json"))
+    store.save(d, kind, data, inputs)
     write_report(d)
+
+
+def progress(d):
+    work, plan = load(d, "work", required=True), load(d, "plan")
+    return match_progress(plan, git.commits(work["base_sha"]) if plan else [], git.head())
 
 
 # ---------- commands ----------
 
-def config_checks(root):
-    p = os.path.join(root, CONFIG)
-    if not os.path.exists(p):
-        return []
-    return validate_config(read_json(p))
-
-
 def cmd_init(a):
-    root, d = repo_root(), issue_dir(a.issue)
+    root, d = git.repo_root(), issue_dir(a.issue)
     if os.path.exists(os.path.join(d, "work.json")) and not a.force:
         print(os.path.join(d, "work.json"))
         return
-    run(["gh", "auth", "status"])
-    if not tree_clean():
-        die("the working tree is not clean; commit or stash first")
-    iss = json.loads(run(["gh", "issue", "view", str(a.issue), "--json", "number,title,url"]))
-    rv = json.loads(run(["gh", "repo", "view", "--json", "nameWithOwner,defaultBranchRef"]))
-    repo, base = rv["nameWithOwner"], rv["defaultBranchRef"]["name"]
+    git.gh_auth()
+    if not git.tree_clean():
+        fail("the working tree is not clean; commit or stash first")
+    iss = git.gh_issue(a.issue)
+    repo, base = git.gh_repo()
     if not RE_REPO.match(repo):
-        die(f"unexpected repo name {repo!r}")
-    checks = {c["name"]: c for c in config_checks(root) + parse_checks(a.check, "commit") + parse_checks(a.final_check, "final")}
+        fail(f"unexpected repo name {repo!r}")
+    checks = {c["name"]: c for c in store.config_checks(root) + parse_checks(a.check, "commit") + parse_checks(a.final_check, "final")}
     if not any(c["when"] == "commit" for c in checks.values()):
-        die(f"give one or more --check NAME=COMMAND, or add checks to {CONFIG}")
-    branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"])
+        fail(f"give one or more --check NAME=COMMAND, or add checks to {CONFIG}")
+    branch = git.branch()
     if branch == base:
         branch = f"{a.issue}-{slug(iss['title'])}"
-        run(["git", "switch", "-c", branch])
-    run(["git", "fetch", "origin", base], check=False)
-    base_sha = run(["git", "merge-base", "HEAD", f"origin/{base}"], check=False) or run(["git", "merge-base", "HEAD", base])
-    excl = os.path.abspath(run(["git", "rev-parse", "--git-path", "info/exclude"]))
-    os.makedirs(os.path.dirname(excl), exist_ok=True)
-    lines = open(excl, encoding="utf-8").read().splitlines() if os.path.exists(excl) else []
-    if f"{FOLDER}/" not in lines:
-        with open(excl, "a", encoding="utf-8") as f:
-            f.write(f"\n{FOLDER}/\n")
+        git.switch_new(branch)
+    base_sha = git.merge_base(base)
+    store.exclude_folder()
     with locked(d):
         save(d, "work", {"issue": {"number": iss["number"], "title": iss["title"], "url": safe_url(iss["url"]), "repo": repo},
                          "base": base, "base_sha": base_sha, "branch": branch, "checks": list(checks.values())})
@@ -158,40 +72,19 @@ def cmd_put(a):
             save(d, "plan", {"commits": data["commits"], "approved": a.approved}, inputs=["grill"])
         else:
             pkt = read_json(os.path.join(d, "review-packet.json"))
-            if head() != pkt["range"]["head_sha"]:
-                die(f"HEAD moved during the review: the packet is for {pkt['range']['head_sha'][:7]}, HEAD is now "
-                    f"{head()[:7]}. The review does not cover the new commits; tell the user")
-            if not tree_clean():
-                files = changed_files()
-                die(f"the working tree changed during the review: {', '.join(files[:10])}"
-                    + (f" and {len(files) - 10} more" if len(files) > 10 else "")
-                    + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
+            h = git.head()
+            if h != pkt["range"]["head_sha"]:
+                fail(f"HEAD moved during the review: the packet is for {pkt['range']['head_sha'][:7]}, HEAD is now "
+                     f"{h[:7]}. The review does not cover the new commits; tell the user")
+            if not git.tree_clean():
+                files = git.changed_files()
+                fail(f"the working tree changed during the review: {', '.join(files[:10])}"
+                     + (f" and {len(files) - 10} more" if len(files) > 10 else "")
+                     + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
             validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
             save(d, "review", {"range": pkt["range"], **keep})
     print(os.path.join(d, f"{a.kind}.json"))
-
-
-def git_commits(base):
-    """Each commit after base, oldest first, with its subject and trailers (keys in lower case)."""
-    out = run(["git", "log", "--reverse", "--format=%H%x1f%s%x1f%(trailers:only,unfold)%x1e", f"{base}..HEAD"])
-    commits = []
-    for rec in out.split("\x1e"):
-        if not rec.strip():
-            continue
-        sha, subject, tr = rec.strip("\n").split("\x1f")
-        trailers = {}
-        for line in tr.splitlines():
-            k, sep, v = line.partition(":")
-            if sep:
-                trailers.setdefault(k.strip().lower(), []).append(v.strip())
-        commits.append({"sha": sha, "subject": subject, "trailers": trailers})
-    return commits
-
-
-def progress(d):
-    work, plan = load(d, "work", required=True), load(d, "plan")
-    return match_progress(plan, git_commits(work["base_sha"]) if plan else [], head())
 
 
 def cmd_progress(a):
@@ -201,40 +94,38 @@ def cmd_progress(a):
         write_report(d, prog)
     print(json.dumps(prog, indent=2))
     if prog["errors"]:
-        die(f"{len(prog['errors'])} problem(s) in the commit trailers; see errors")
+        fail(f"{len(prog['errors'])} problem(s) in the commit trailers; see errors")
 
 
 def cmd_stop(a):
     d = issue_dir(a.issue)
     with locked(d):
         plan = load(d, "plan", required=True)
-        p = os.path.join(d, "stop.json")
         if a.clear:
-            if os.path.exists(p):
-                os.remove(p)
+            if store.remove(d, "stop"):
                 write_report(d)
             return
         if not a.reason:
-            die("give --reason, or --clear")
+            fail("give --reason, or --clear")
         if a.commit and a.commit not in {c["id"] for c in plan["commits"]}:
-            die(f"no commit {a.commit} in the plan")
-        save(d, "stop", {"commit": a.commit, "reason": a.reason, "head_sha": head()})
+            fail(f"no commit {a.commit} in the plan")
+        save(d, "stop", {"commit": a.commit, "reason": a.reason, "head_sha": git.head()})
 
 
 def cmd_packet(a):
     d = issue_dir(a.issue)
     with locked(d):
-        work, plan = load(d, "work", required=True), load(d, "plan")
-        if not tree_clean():
-            die("the working tree is not clean")
+        work, plan, stop = load(d, "work", required=True), load(d, "plan"), load(d, "stop")
+        if not git.tree_clean():
+            fail("the working tree is not clean")
         prog = progress(d)
         if plan:
-            if load(d, "stop"):
-                die(f"the implementation is stopped: {load(d, 'stop')['reason']}")
+            if stop:
+                fail(f"the implementation is stopped: {stop['reason']}")
             if prog["errors"]:
-                die("the commit trailers have problems; run sy progress to see them")
+                fail("the commit trailers have problems; run sy progress to see them")
             if prog["next"]:
-                die(f"the implementation is not done: {prog['next']} has no commit")
+                fail(f"the implementation is not done: {prog['next']} has no commit")
         titles = {c["id"]: c["title"] for c in plan["commits"]} if plan else {}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": work["base_sha"], "head_sha": prog["head"]},
@@ -243,8 +134,7 @@ def cmd_packet(a):
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
                                 "title": titles[c["id"]]} for c in prog["commits"]],
                    "extra": prog["extra"]}}
-        with open(os.path.join(d, "review-packet.json"), "w", encoding="utf-8") as f:
-            json.dump(pkt, f, indent=2)
+        write_json(os.path.join(d, "review-packet.json"), pkt)
     print(os.path.join(d, "review-packet.json"))
 
 
@@ -276,10 +166,6 @@ def cmd_template(a):
 
 
 # ---------- report ----------
-
-def changed_inputs(d, data):
-    return [name for name, h in (data.get("inputs") or {}).items() if file_hash(d, name[:-5]) != h]
-
 
 def stages(d, prog):
     g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
