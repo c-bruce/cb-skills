@@ -42,7 +42,11 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 ## Maintenance
 
 - Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
-- The report layout is only in `render()`.
+- `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package:
+  - `schemas.py` and `status.py`: pure. The stage file formats and their validation, and the state of each stage.
+  - `store.py` and `git.py`: file, git and gh input/output.
+  - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
+  - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
 - To change a format, increase the schema version (`@2`). The script refuses versions that it does not know.
 - Tests: `python3 -m unittest discover -s tests`.
   - `test_schemas.py` and `test_status.py` are fast unit tests of the pure modules `scripts/shipyard/schemas.py` and `scripts/shipyard/status.py`.
