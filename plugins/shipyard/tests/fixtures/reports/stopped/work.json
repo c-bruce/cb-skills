@@ -15,7 +15,5 @@
       "cmd": "make test",
       "when": "commit"
     }
-  ],
-  "report_url": null,
-  "inputs": {}
+  ]
 }

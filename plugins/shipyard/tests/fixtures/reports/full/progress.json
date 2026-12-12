@@ -1,0 +1,36 @@
+{
+  "head": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf",
+  "next": null,
+  "commits": [
+    {
+      "id": "C1",
+      "sha": "e524eb63698b7a3e9582dbb077a96afe2f6ea50c",
+      "subject": "Add the texel size table",
+      "tdd": "red-seen",
+      "deviations": [
+        {
+          "impact": "minor",
+          "what": "Split the table into its own module.",
+          "why": "The file was too long."
+        }
+      ],
+      "reviewed_by": "Jane Doe <jane@example.com>"
+    },
+    {
+      "id": "C2",
+      "sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf",
+      "subject": "Warn once on unknown formats",
+      "tdd": "n/a: glue code",
+      "deviations": [
+        {
+          "impact": "flag",
+          "what": "Changed the public warn() signature.",
+          "why": "AC2 needs the format name."
+        }
+      ],
+      "reviewed_by": "Jane Doe <jane@example.com>"
+    }
+  ],
+  "extra": [],
+  "errors": []
+}

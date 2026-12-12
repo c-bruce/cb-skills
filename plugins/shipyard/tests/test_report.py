@@ -1,5 +1,5 @@
 """Golden tests: each fixture folder must render to its saved HTML. Set UPDATE_GOLDEN=1 to save new HTML."""
-import os, sys, unittest
+import json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -9,9 +9,16 @@ FIXTURES = os.path.join(HERE, "fixtures", "reports")
 GOLDEN = os.path.join(HERE, "golden")
 
 
+def render(name):
+    """Render a fixture. Its progress.json stands in for `sy progress`, which needs a git repo."""
+    d = os.path.join(FIXTURES, name)
+    with open(os.path.join(d, "progress.json"), encoding="utf-8") as f:
+        return shipyard.render(d, json.load(f))
+
+
 class Report(unittest.TestCase):
     def check(self, name):
-        html = shipyard.render(os.path.join(FIXTURES, name))
+        html = render(name)
         path = os.path.join(GOLDEN, f"{name}.html")
         if os.environ.get("UPDATE_GOLDEN"):
             os.makedirs(GOLDEN, exist_ok=True)
@@ -30,7 +37,7 @@ class Report(unittest.TestCase):
         self.check("review-only")
 
     def test_escapes_untrusted_text(self):
-        html = shipyard.render(os.path.join(FIXTURES, "full"))
+        html = render("full")
         self.assertNotIn("<script>alert", html)
         self.assertNotIn("<img src=x", html)
 

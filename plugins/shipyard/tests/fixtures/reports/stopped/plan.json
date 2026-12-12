@@ -32,8 +32,8 @@
       "tdd": "n/a: glue code"
     }
   ],
-  "approval": null,
+  "approved": false,
   "inputs": {
-    "grill.json": "sha256:a42575844f5917d62341c7306cbf08635913202664339eb8e06d25c7d3441714"
+    "grill.json": "sha256:757f3b9bffa137b15109f3b077cc2dd071dbf8fcd5b94d574ae71292e8ed6f5a"
   }
 }

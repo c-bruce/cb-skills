@@ -13,7 +13,7 @@ You review the changes on a branch. You did not write them.
 - `issue`, `checks`, and `range` (`base_sha`, `head_sha`).
 - `grill` (or null): `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
 - `plan` (or null): the commits (C1...) that were planned.
-- `implementation` (or null): each commit with its SHA, TDD record, deviations and user review.
+- `implementation` (or null): each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each commit outside the plan, with its deviations.
 
 ## Procedure
 

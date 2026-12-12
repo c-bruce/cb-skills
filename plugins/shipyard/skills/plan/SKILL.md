@@ -75,10 +75,10 @@ C2  <title>
     ...
 ```
 
-Change the plan until the user approves it. Each time you show the plan is one round, including the one the user approves. If a change that the user asks for alters a decision or criterion, reopen that branch as **Grill** says, run **Store the grill** again, and plan again from **Plan the commits**.
+Change the plan until the user approves it. If a change that the user asks for alters a decision or criterion, reopen that branch as **Grill** says, run **Store the grill** again, and plan again from **Plan the commits**.
 
 ## 7. Store the plan
 
-Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved-rounds <count>` if **Approval** occurred. If the script rejects the draft, correct it and run the command again. If a correction changes a plan that the user approved, show it again as a new round.
+Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved` if the user approved the plan in **Approval**. If the script rejects the draft, correct it and run the command again. If a correction changes a plan that the user approved, show it again for approval.
 
 Tell the user the number of commits and where the report is.

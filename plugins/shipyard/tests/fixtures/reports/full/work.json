@@ -20,7 +20,5 @@
       "cmd": "make e2e",
       "when": "final"
     }
-  ],
-  "report_url": null,
-  "inputs": {}
+  ]
 }

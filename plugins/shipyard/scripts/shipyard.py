@@ -3,12 +3,11 @@
 Stdlib only. Runs git and gh with argument lists, never a shell."""
 import argparse, fcntl, hashlib, html, json, os, re, subprocess, sys
 from contextlib import contextmanager
-from datetime import datetime, timezone
 
 VERSION = "1.3.0"
 CONFIG = ".shipyard.json"
 FOLDER = ".shipyard"
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implementation", "review")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
 SEV_ORDER = {"blocking": 0, "should": 1, "nit": 2}
 VERDICTS = ("approve", "approve_with_comments", "changes_requested")
 
@@ -17,6 +16,7 @@ RE_SHA = re.compile(r"^[0-9a-f]{7,40}$")
 RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
 RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R")}
 RE_CHECK = re.compile(r"^[\w-]+$")
+RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
 TEMPLATES = {
     "grill": {
@@ -54,10 +54,6 @@ def run(args, check=True):
     if check and p.returncode != 0:
         die(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
     return p.stdout.strip()
-
-
-def now():
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
 def repo_root():
@@ -132,22 +128,15 @@ def input_hashes(d, kinds):
     return {f"{k}.json": h for k in kinds if (h := file_hash(d, k))}
 
 
-def save(d, kind, data, event, skill, inputs=None):
-    """Write a stage file atomically, log the event and render the report.
-    inputs: the stage kinds it was made from, hashed now, or a dict of hashes taken earlier."""
+def save(d, kind, data, inputs=None):
+    """Write a stage file atomically and render the report. inputs: the stage kinds it was made from."""
     data = {"schema": SCHEMA[kind], **{k: v for k, v in data.items() if k != "schema"}}
     if inputs is not None:
-        data["inputs"] = inputs if isinstance(inputs, dict) else input_hashes(d, inputs)
+        data["inputs"] = input_hashes(d, inputs)
     tmp = os.path.join(d, f"{kind}.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     os.replace(tmp, os.path.join(d, f"{kind}.json"))
-    log(d, skill, event)
-
-
-def log(d, skill, event):
-    with open(os.path.join(d, "events.jsonl"), "a", encoding="utf-8") as f:
-        f.write(json.dumps({"at": now(), "skill": skill, "event": event}) + "\n")
     write_report(d)
 
 
@@ -293,9 +282,7 @@ def cmd_init(a):
             f.write(f"\n{FOLDER}/\n")
     with locked(d):
         save(d, "work", {"issue": {"number": iss["number"], "title": iss["title"], "url": safe_url(iss["url"]), "repo": repo},
-                         "base": base, "base_sha": base_sha, "branch": branch, "checks": list(checks.values()),
-                         "report_url": None},
-             f"Set up branch {branch} from {base} @ {base_sha[:7]}", "setup", inputs=[])
+                         "base": base, "base_sha": base_sha, "branch": branch, "checks": list(checks.values())})
     print(os.path.join(d, "work.json"))
 
 
@@ -307,17 +294,11 @@ def cmd_put(a):
         if a.kind == "grill":
             validate_grill(data)
             keep = {k: data[k] for k in TEMPLATES["grill"]}
-            save(d, "grill", keep, f"Grill captured: {len(data['decisions'])} decisions, {len(data['acceptance'])} criteria",
-                 "plan", inputs=[])
+            save(d, "grill", keep)
         elif a.kind == "plan":
             g = load(d, "grill", required=True)
             validate_plan(data, g)
-            if a.approved_rounds is not None and a.approved_rounds < 1:
-                die("--approved-rounds counts each time the user saw the plan, so it is 1 or more")
-            approval = {"by": "user", "rounds": a.approved_rounds} if a.approved_rounds is not None else None
-            save(d, "plan", {"commits": data["commits"], "approval": approval},
-                 f"Plan: {len(data['commits'])} commits" + (f", approved after {a.approved_rounds} rounds" if approval else ""),
-                 "plan", inputs=["grill"])
+            save(d, "plan", {"commits": data["commits"], "approved": a.approved}, inputs=["grill"])
         else:
             pkt = read_json(os.path.join(d, "review-packet.json"))
             if head() != pkt["range"]["head_sha"]:
@@ -330,128 +311,122 @@ def cmd_put(a):
                     + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
             validate_review(data, pkt.get("plan"), pkt.get("grill"))
             keep = {k: data[k] for k in TEMPLATES["review"]}
-            save(d, "review", {"range": pkt["range"], **keep}, f"Review: {data['verdict']}, {len(data['findings'])} findings",
-                 "review", inputs=pkt["inputs"])
+            save(d, "review", {"range": pkt["range"], **keep})
     print(os.path.join(d, f"{a.kind}.json"))
 
 
-def impl_cmd(fn):
-    def wrapper(a):
-        d = issue_dir(a.issue)
-        with locked(d):
-            im = load(d, "implementation", required=True)
-            if im["state"] != "in_progress":
-                die(f"implementation is {im['state']}")
-            event = fn(a, d, im)
-            save(d, "implementation", im, event, "implement")
-    return wrapper
+def git_commits(base):
+    """Each commit after base, oldest first, with its subject and trailers (keys in lower case)."""
+    out = run(["git", "log", "--reverse", "--format=%H%x1f%s%x1f%(trailers:only,unfold)%x1e", f"{base}..HEAD"])
+    commits = []
+    for rec in out.split("\x1e"):
+        if not rec.strip():
+            continue
+        sha, subject, tr = rec.strip("\n").split("\x1f")
+        trailers = {}
+        for line in tr.splitlines():
+            k, sep, v = line.partition(":")
+            if sep:
+                trailers.setdefault(k.strip().lower(), []).append(v.strip())
+        commits.append({"sha": sha, "subject": subject, "trailers": trailers})
+    return commits
 
 
-def cmd_begin(a):
+def progress(d):
+    """Match the commits on the branch to the plan through their Plan:, TDD:, Deviation: and Reviewed-by: trailers."""
+    work, plan = load(d, "work", required=True), load(d, "plan")
+    out = {"head": head(), "next": None, "commits": [], "extra": [], "errors": []}
+    if not plan:
+        return out
+    order = [c["id"] for c in plan["commits"]]
+    got, errors = {}, out["errors"]
+    for c in git_commits(work["base_sha"]):
+        t, at = c["trailers"], f"{c['sha'][:7]} {c['subject']!r}"
+        devs = []
+        for v in t.get("deviation", []):
+            m = RE_DEV.match(v)
+            if m:
+                devs.append({"impact": m[1], "what": m[2], "why": m[3]})
+            else:
+                errors.append(f"{at}: a Deviation: trailer must be '<minor|flag>: <what> Why: <why>', not {v!r}")
+        ids = t.get("plan", [])
+        if not ids:
+            if not devs:
+                errors.append(f"{at} has no Plan: trailer, so it needs a Deviation: trailer that says why it exists")
+            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "deviations": devs})
+            continue
+        cid, want = ids[0], order[len(got)] if len(got) < len(order) else None
+        if len(ids) > 1:
+            errors.append(f"{at} has more than one Plan: trailer")
+        if cid not in order:
+            errors.append(f"{at}: Plan: {cid} is not in the plan")
+            continue
+        if cid in got:
+            errors.append(f"{at}: {cid} already has commit {got[cid]['sha'][:7]}")
+            continue
+        if cid != want:
+            errors.append(f"{at}: Plan: {cid} is out of plan order; the next commit in the plan is {want}")
+        tdd = (t.get("tdd") or [""])[0]
+        if not (tdd == "red-seen" or (tdd.startswith("n/a:") and len(tdd) > 5)):
+            errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")
+        got[cid] = {"id": cid, "sha": c["sha"], "subject": c["subject"], "tdd": tdd or None, "deviations": devs,
+                    "reviewed_by": (t.get("reviewed-by") or [None])[0]}
+    out["commits"] = [got.get(cid, {"id": cid, "sha": None}) for cid in order]
+    out["next"] = next((c["id"] for c in out["commits"] if not c["sha"]), None)
+    return out
+
+
+def cmd_progress(a):
     d = issue_dir(a.issue)
     with locked(d):
-        load(d, "work", required=True)
+        prog = progress(d)
+        write_report(d, prog)
+    print(json.dumps(prog, indent=2))
+    if prog["errors"]:
+        die(f"{len(prog['errors'])} problem(s) in the commit trailers; see errors")
+
+
+def cmd_stop(a):
+    d = issue_dir(a.issue)
+    with locked(d):
         plan = load(d, "plan", required=True)
-        im = load(d, "implementation")
-        if im and im["state"] == "in_progress" and not a.force:
-            die("an implementation is in progress; use --force to start again")
-        commits = [{"id": c["id"], "state": "planned", "sha": None, "checks": {}, "tdd": None,
-                    "user_review": None, "deviations": []} for c in plan["commits"]]
-        save(d, "implementation", {"mode": a.mode, "state": "in_progress", "head_sha": None, "final_checks": {},
-                                   "stop": None, "commits": commits},
-             f"Implementation started ({a.mode})", "implement", inputs=["plan"])
-
-
-def find(im, cid):
-    for c in im["commits"]:
-        if c["id"] == cid:
-            return c
-    die(f"no commit {cid} in the plan")
-
-
-@impl_cmd
-def cmd_start(a, d, im):
-    nxt = next((c for c in im["commits"] if c["state"] != "done"), None)
-    if not nxt or nxt["id"] != a.commit:
-        die(f"the next commit is {nxt['id'] if nxt else 'none'}, not {a.commit}")
-    nxt["state"] = "in_progress"
-    return f"{a.commit} started"
-
-
-@impl_cmd
-def cmd_done(a, d, im):
-    c = find(im, a.commit)
-    if c["state"] != "in_progress":
-        die(f"{a.commit} is not in progress")
-    if not (a.tdd == "red-seen" or (a.tdd.startswith("n/a:") and len(a.tdd) > 5)):
-        die("--tdd must be red-seen or 'n/a: <reason>'")
-    if im["mode"] == "user-review" and not a.user_outcome:
-        die("user-review mode needs --user-rounds and --user-outcome")
-    if not tree_clean():
-        die("the working tree is not clean; commit all files of this commit first")
-    sha = head()
-    work = load(d, "work")
-    if sha == work["base_sha"] or sha in {x["sha"] for x in im["commits"]}:
-        die("HEAD is not a new commit")
-    if f"Plan: {a.commit}" not in run(["git", "log", "-1", "--format=%B"]).splitlines():
-        die(f"the HEAD commit message has no 'Plan: {a.commit}' line")
-    c.update(state="done", sha=sha, tdd=a.tdd,
-             checks={k["name"]: "pass" for k in work["checks"] if k["when"] == "commit"})
-    if a.user_outcome:
-        c["user_review"] = {"rounds": a.user_rounds or 1, "outcome": a.user_outcome}
-    im["head_sha"] = sha
-    return f"{a.commit} committed {sha[:7]}"
-
-
-@impl_cmd
-def cmd_deviate(a, d, im):
-    find(im, a.commit)["deviations"].append({"what": a.what, "why": a.why, "impact": a.impact, "source": a.source})
-    return f"{a.commit} deviation ({a.impact}, {a.source})"
-
-
-@impl_cmd
-def cmd_stop(a, d, im):
-    if a.commit:
-        find(im, a.commit)["state"] = "failed"
-    im["state"] = "stopped"
-    im["stop"] = {"commit": a.commit, "reason": a.reason}
-    return f"Stopped: {a.reason}"
-
-
-@impl_cmd
-def cmd_finish(a, d, im):
-    left = [c["id"] for c in im["commits"] if c["state"] != "done"]
-    if left:
-        die(f"commits not done: {', '.join(left)}")
-    if not tree_clean():
-        die("the working tree is not clean")
-    im["final_checks"] = {k["name"]: "pass" for k in load(d, "work")["checks"] if k["when"] == "final"}
-    im["state"] = "complete"
-    im["head_sha"] = head()
-    return "Implementation complete"
+        p = os.path.join(d, "stop.json")
+        if a.clear:
+            if os.path.exists(p):
+                os.remove(p)
+                write_report(d)
+            return
+        if not a.reason:
+            die("give --reason, or --clear")
+        if a.commit and a.commit not in {c["id"] for c in plan["commits"]}:
+            die(f"no commit {a.commit} in the plan")
+        save(d, "stop", {"commit": a.commit, "reason": a.reason, "head_sha": head()})
 
 
 def cmd_packet(a):
     d = issue_dir(a.issue)
     with locked(d):
-        work = load(d, "work", required=True)
-        im = load(d, "implementation")
-        if im and im["state"] != "complete":
-            die(f"implementation is {im['state']}; finish it first")
+        work, plan = load(d, "work", required=True), load(d, "plan")
         if not tree_clean():
             die("the working tree is not clean")
-        plan = load(d, "plan")
-        titles = {c["id"]: c for c in plan["commits"]} if plan else {}
+        prog = progress(d)
+        if plan:
+            if load(d, "stop"):
+                die("the implementation is stopped; run the implement skill first")
+            if prog["errors"]:
+                die("the commit trailers have problems; run sy progress to see them")
+            if prog["next"]:
+                die(f"the implementation is not done: {prog['next']} has no commit")
+        titles = {c["id"]: c["title"] for c in plan["commits"]} if plan else {}
         pkt = {"issue": work["issue"], "checks": work["checks"],
-               "range": {"base_sha": work["base_sha"], "head_sha": head()},
+               "range": {"base_sha": work["base_sha"], "head_sha": prog["head"]},
                "grill": strip(load(d, "grill")), "plan": strip(plan),
-               "implementation": None if not im else {"mode": im["mode"], "commits": [
-                   {**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "user_review")},
-                    "title": titles.get(c["id"], {}).get("title")} for c in im["commits"]]},
-               "inputs": input_hashes(d, ("grill", "plan", "implementation"))}
+               "implementation": None if not plan else {
+                   "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
+                                "title": titles[c["id"]]} for c in prog["commits"]],
+                   "extra": prog["extra"]}}
         with open(os.path.join(d, "review-packet.json"), "w", encoding="utf-8") as f:
             json.dump(pkt, f, indent=2)
-        log(d, "review", f"Review packet for {work['base_sha'][:7]}..{pkt['range']['head_sha'][:7]}")
     print(os.path.join(d, "review-packet.json"))
 
 
@@ -459,27 +434,16 @@ def strip(x):
     return None if x is None else {k: v for k, v in x.items() if k not in ("schema", "inputs")}
 
 
-def cmd_report_url(a):
-    d = issue_dir(a.issue)
-    if not a.url.startswith("https://"):
-        die("the report URL must use https")
-    with locked(d):
-        w = load(d, "work", required=True)
-        w["report_url"] = a.url
-        save(d, "work", w, "Report link recorded", "setup")
-
-
 def cmd_status(a):
     d = issue_dir(a.issue)
-    files = {"grill": "grill", "plan": "plan", "implement": "implementation", "review": "review"}
+    plan, stop = load(d, "plan"), load(d, "stop")
     out = {}
-    for k, _, st, _ in stages(d):
+    for k, _, st, _ in stages(d, progress(d)):
         out[k] = {"state": st}
-        data = load(d, files[k])
-        if st == "stale" and (changed := changed_inputs(d, data)):
-            out[k]["changed"] = changed
-        if st == "stopped":
-            out[k]["reason"] = data["stop"]["reason"]
+    if out["plan"]["state"] == "stale":
+        out["plan"]["changed"] = changed_inputs(d, plan)
+    if stop:
+        out["implement"]["reason"] = stop["reason"]
     print(json.dumps(out, indent=2))
 
 
@@ -495,34 +459,21 @@ def cmd_template(a):
 
 # ---------- report ----------
 
-STAGES = [("grill", "Grill"), ("plan", "Plan"), ("implement", "Implement"), ("review", "Review")]
-
-
 def changed_inputs(d, data):
     return [name for name, h in (data.get("inputs") or {}).items() if file_hash(d, name[:-5]) != h]
 
 
-def stale(d, data):
-    return bool(changed_inputs(d, data))
-
-
-def stages(d):
-    g, plan, im, rv = (load(d, k) for k in ("grill", "plan", "implementation", "review"))
-    out = []
-    out.append(("grill", "Grill", "done" if g else "not_started",
-                f"{len(g['decisions'])} decisions" if g else ""))
-    out.append(("plan", "Plan", ("stale" if stale(d, plan) else "done") if plan else "not_started",
-                f"{len(plan['commits'])} commits" + (", approved" if plan.get("approval") else "") if plan else ""))
-    if im:
-        n_done = sum(1 for c in im["commits"] if c["state"] == "done")
-        st = {"in_progress": "in_progress", "complete": "done", "stopped": "stopped"}[im["state"]]
-        out.append(("implement", "Implement", "stale" if stale(d, im) else st,
-                    f"{n_done} of {len(im['commits'])} committed · {im['mode']}"))
-    else:
-        out.append(("implement", "Implement", "not_started", ""))
+def stages(d, prog):
+    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
+    out = [("grill", "Grill", "done" if g else "not_started", f"{len(g['decisions'])} decisions" if g else "")]
+    out.append(("plan", "Plan", ("stale" if changed_inputs(d, plan) else "done") if plan else "not_started",
+                f"{len(plan['commits'])} commits" + (", approved" if plan.get("approved") else "") if plan else ""))
+    n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
+    st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
+    out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))
     if rv:
-        moved = im is not None and im.get("head_sha") and im["head_sha"] != rv["range"]["head_sha"]
-        out.append(("review", "Review", "stale" if moved or stale(d, rv) else "done", rv["verdict"].replace("_", " ")))
+        out.append(("review", "Review", "stale" if rv["range"]["head_sha"] != prog["head"] else "done",
+                    rv["verdict"].replace("_", " ")))
     else:
         out.append(("review", "Review", "not_started", ""))
     return out
@@ -564,8 +515,6 @@ footer{margin-top:40px;font-size:12px;color:var(--mute)}
 e = lambda x: html.escape("" if x is None else str(x))
 STATE_LABEL = {"done": "Done", "in_progress": "In progress", "stopped": "Stopped", "stale": "Stale: run again",
                "not_started": "Not started"}
-COMMIT_PILL = {"planned": ("Planned", "s-blocked"), "in_progress": ("In progress", "s-progress"),
-               "done": ("Done", "s-ready"), "failed": ("Failed", "s-cyc")}
 SEV_PILL = {"blocking": ("Blocking", "s-cyc"), "should": ("Should fix", "s-cross"), "nit": ("Nit", "s-blocked")}
 MET_PILL = {"yes": ("Met", "s-ready"), "partial": ("Partial", "s-cross"), "no": ("Not met", "s-cyc")}
 VERDICT_PILL = {"approve": ("Approve", "s-ready"), "approve_with_comments": ("Approve with comments", "s-cross"),
@@ -594,32 +543,28 @@ def not_yet(what):
     return f"<p class='mute'>{what} not started.</p>"
 
 
-def render(d):
+def render(d, prog):
     work = load(d, "work", required=True)
-    g, plan, im, rv = (load(d, k) for k in ("grill", "plan", "implementation", "review"))
-    events = []
-    p = os.path.join(d, "events.jsonl")
-    if os.path.exists(p):
-        events = [json.loads(x) for x in open(p, encoding="utf-8") if x.strip()]
-    st = stages(d)
+    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
+    st = stages(d, prog)
     iss, repo = work["issue"], work["issue"]["repo"]
     plan_c = {c["id"]: c for c in plan["commits"]} if plan else {}
     findings = sorted(rv["findings"], key=lambda f: (SEV_ORDER[f["severity"]], f["id"])) if rv else []
     sev_n = {k: sum(1 for f in findings if f["severity"] == k) for k in SEV_ORDER}
     cov = {c["ac"]: c for c in rv["coverage"]} if rv else {}
     ac = g["acceptance"] if g else []
-    done_n = sum(1 for c in im["commits"] if c["state"] == "done") if im else 0
-    n_c = len(im["commits"]) if im else len(plan_c)
-    devs = [(c["id"], x) for c in im["commits"] for x in c["deviations"]] if im else []
+    done_n, n_c = sum(1 for c in prog["commits"] if c["sha"]), len(plan_c)
+    devs = ([(c["id"], x) for c in prog["commits"] if c["sha"] for x in c["deviations"]]
+            + [(c["sha"][:7], x) for c in prog["extra"] for x in c["deviations"]])
 
     o = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>",
          f"<title>#{e(iss['number'])} {e(iss['title'])}</title><style>{CSS}</style></head><body><main>",
          f'<div class="meta">Shipyard · {e(repo)}</div>',
          f'<h1>{link(iss.get("url"), "#" + str(iss["number"]))} {e(iss["title"])}</h1>',
-         f'<div class="meta">{e(events[-1]["at"] if events else "")} · branch <code>{e(work["branch"])}</code> from '
+         f'<div class="meta">Branch <code>{e(work["branch"])}</code> from '
          f'<code>{e(work["base"])}</code> @ {e(work["base_sha"][:7])}</div>']
-    if im and im["state"] == "stopped":
-        o.append(f'<div class="card alert"><b>Stopped.</b> {e(im["stop"]["reason"])}</div>')
+    if stop:
+        o.append(f'<div class="card alert"><b>Stopped.</b> {e(stop["reason"])}</div>')
     o.append('<ol class="steps">' + "".join(
         f'<li class="{s}"><b>{i + 1}. {e(label)}</b><span class="mute">{STATE_LABEL[s]}{" · " + e(det) if det else ""}</span></li>'
         for i, (_, label, s, det) in enumerate(st)) + "</ol>")
@@ -660,31 +605,32 @@ def render(d):
 
     o.append("<h2>Commits</h2>")
     if plan:
-        if plan.get("approval"):
-            o.append(f"<p class='mute'>Plan approved by the user after {e(plan['approval']['rounds'])} round(s).</p>")
-        imc = {c["id"]: c for c in im["commits"]} if im else {}
+        if plan.get("approved"):
+            o.append("<p class='mute'>Plan approved by the user.</p>")
+        sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
+        dev_lines = lambda dvs: "".join(f"<div style='font-size:13px'>{pill('Deviated', 's-cross')} {e(dv['what'])}</div>" for dv in dvs)
         rows = []
-        for cid, pc in plan_c.items():
-            c = imc.get(cid, {"state": "planned"})
-            dvs = c.get("deviations", [])
-            hr = c.get("user_review")
-            tdd = c.get("tdd")
+        for c in prog["commits"]:
+            pc, tdd = plan_c[c["id"]], c.get("tdd")
             rows.append([
-                f"<span class='sid'>{e(cid)}</span>",
+                f"<span class='sid'>{e(c['id'])}</span>",
                 f"<b>{e(pc['title'])}</b><div class='mute' style='font-size:13px'>{e(pc['why'])}</div>"
                 + (f"<div class='mono mute'>{e(', '.join(pc['files']))}</div>" if pc["files"] else "")
-                + "".join(f"<div style='font-size:13px'>{pill('Deviated · ' + dv['source'], 's-cross')} {e(dv['what'])}</div>" for dv in dvs),
-                pill(*COMMIT_PILL[c["state"]]),
-                link(f"https://github.com/{repo}/commit/{c['sha']}", c["sha"][:7], "mono") if c.get("sha") else "—",
+                + dev_lines(c.get("deviations", [])),
+                pill("Committed", "s-ready") if c["sha"] else pill("Planned", "s-blocked"),
+                sha_link(c["sha"]) if c["sha"] else "—",
                 ids(pc["decisions"]), ids(pc["acceptance"]),
                 (pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>") if tdd
                 else f"<span class='mute'>{e('planned' if pc['tdd'] == 'expected' else pc['tdd'])}</span>",
-                f"{e(hr['outcome'].capitalize())} · {e(hr['rounds'])} round(s)" if hr else "—"])
-        o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "User review"], rows))
+                e(c.get("reviewed_by") or "—")])
+        for c in prog["extra"]:
+            rows.append(["—", f"<b>{e(c['subject'])}</b>" + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
+                         sha_link(c["sha"]), "—", "—", "—", "—"])
+        o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "Reviewed by"], rows))
         if devs:
-            o.append("<h2>Deviations</h2>" + table(["Commit", "What changed", "Why", "Impact", "Source"], [
+            o.append("<h2>Deviations</h2>" + table(["Commit", "What changed", "Why", "Impact"], [
                 [f"<span class='sid'>{e(i)}</span>", e(x["what"]), f"<span class='mute'>{e(x['why'])}</span>",
-                 pill("Flag", "s-cross") if x["impact"] == "flag" else pill("Minor", "s-blocked"), e(x["source"])]
+                 pill("Flag", "s-cross") if x["impact"] == "flag" else pill("Minor", "s-blocked")]
                 for i, x in devs]))
     else:
         o.append(not_yet("Plan"))
@@ -709,17 +655,15 @@ def render(d):
     o.append("<h2>Checks</h2><div class='card'><ul class='tight'>" + "".join(
         f"<li><b>{e(c['name'])}</b> <code>{e(c['cmd'])}</code> <span class='mute'>· {'each commit' if c['when'] == 'commit' else 'at the end'}</span></li>"
         for c in work["checks"]) + "</ul></div>")
-    o.append("<h2>Timeline</h2><details><summary>Show</summary>" + table(["Time", "Skill", "Event"], [
-        [f"<span class='mono mute'>{e(x['at'])}</span>", e(x["skill"]), e(x["event"])] for x in events]) + "</details>")
     o.append(f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the plan and the diff, not the "
              "implementer's reasoning. Blocking: fix before merge. Should fix: expected. Nit: optional.</footer></main></body></html>")
     return "\n".join(o)
 
 
-def write_report(d):
+def write_report(d, prog=None):
     p = os.path.join(d, "report.html")
     with open(p, "w", encoding="utf-8") as f:
-        f.write(render(d))
+        f.write(render(d, prog or progress(d)))
     return p
 
 
@@ -743,28 +687,13 @@ def main():
     p = sub("put", cmd_put, "validate and store grill, plan or review JSON")
     p.add_argument("kind", choices=["grill", "plan", "review"])
     p.add_argument("file")
-    p.add_argument("--approved-rounds", type=int, help="plan only: rounds of user approval")
-    p = sub("begin", cmd_begin, "start the implementation of the plan")
-    p.add_argument("--mode", choices=["autonomous", "user-review"], default="autonomous")
-    p.add_argument("--force", action="store_true")
-    sub("start", cmd_start, "mark the next commit in progress").add_argument("commit")
-    p = sub("done", cmd_done, "record HEAD as the commit")
-    p.add_argument("commit")
-    p.add_argument("--tdd", required=True, help="red-seen or 'n/a: <reason>'")
-    p.add_argument("--user-rounds", type=int)
-    p.add_argument("--user-outcome", choices=["approved", "edited"])
-    p = sub("deviate", cmd_deviate, "record a deviation from the plan")
-    p.add_argument("commit")
-    p.add_argument("--what", required=True)
-    p.add_argument("--why", required=True)
-    p.add_argument("--impact", choices=["minor", "flag"], required=True)
-    p.add_argument("--source", choices=["agent", "user"], default="agent")
-    p = sub("stop", cmd_stop, "stop the implementation")
-    p.add_argument("--reason", required=True)
+    p.add_argument("--approved", action="store_true", help="plan only: the user approved the plan")
+    sub("progress", cmd_progress, "match the branch's commits to the plan through their trailers")
+    p = sub("stop", cmd_stop, "record why the implementation stopped, or --clear it")
+    p.add_argument("--reason")
     p.add_argument("--commit")
-    sub("finish", cmd_finish, "mark the implementation complete after the final checks pass")
+    p.add_argument("--clear", action="store_true")
     sub("packet", cmd_packet, "write review-packet.json for the reviewer")
-    sub("report-url", cmd_report_url, "record the published report link").add_argument("url")
     sub("status", cmd_status, "print the state of each stage as JSON")
     sub("render", cmd_render, "render report.html again")
     sub("template", cmd_template, "print the JSON format for a file", issue=False).add_argument(
