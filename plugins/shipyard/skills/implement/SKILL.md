@@ -43,28 +43,30 @@ For each commit in the plan, in sequence:
    Follow the conventions in the repo's docs, such as CLAUDE.md, AGENTS.md and contributing guides. Where nearby code differs from them, follow the docs. Code outside the change stays as it is. Done when the tests are green and the whole diff has been through each pass.
 4. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`. If one fails, fix it and run the checks again. Keep going while each attempt changes the failure. Stop when an attempt leaves the same failure as the one before, or when the fix is out of scope.
 5. Stage only the files this commit changed, each by path.
-6. **User-review mode only:** the user reads the diff in their editor. Show them this review block in a code block, with the line counts from `git diff --cached --numstat` and the commit message written as step 7 says. Then ask them to approve or to say what to change:
+6. **User-review mode only:** the user reads the diff in their editor. Show them this review block as Markdown, with the line counts from `git diff --cached --numstat`. Put only the commit message, written as step 7 says, in a code block, so its line breaks and trailers show exactly. Then ask them to approve or to say what to change:
 
+   ````markdown
+   **C2 of 5: <title>**
+
+   **Changed**
+   - `src/tracker.ts` (modified, +18 −4): <what changed, in a few words>
+   - `test/tracker.test.ts` (added, +42): <what it tests>
+
+   **Covers:** D2 · AC1
+
+   **Commit message**
    ```text
-   C2 of 5: <title>
+   <subject>
 
-   Changed
-     M src/tracker.ts        +18 −4   <what changed, in a few words>
-     A test/tracker.test.ts  +42      <what it tests>
+   <body>
 
-   Covers      D2 · AC1
-
-   Commit message
-     <subject>
-
-     <body>
-
-     Refs: #12
-     Plan: C2
-     TDD: red-seen
-
-   Next: C3 <title>
+   Refs: #12
+   Plan: C2
+   TDD: red-seen
    ```
+
+   **Next:** C3 <title>
+   ````
 
    After the last commit, write `Next: final checks`. Change the code or the message as the user asks, and show the block again, until the user approves. If the user's changes make the diff depart from the plan entry, add a deviation. When the user approves, add `Reviewed-by: <name> <<email>>` from `git config user.name` and `git config user.email`.
 7. Commit in the message style of the repo (see `git log --oneline -20`), with the trailers in **Trailers**. In user-review mode, use the message that the user approved. Do not use `--no-verify`. A failed git hook is a failed check.
