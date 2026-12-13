@@ -1,5 +1,5 @@
 """Setup and the commands for every stage: init, status, render and template."""
-import json, os
+import json, os, pathlib
 
 from .. import ShipyardError, git, report, store
 from ..schemas import CONFIG, RE_REPO, TEMPLATES, parse_checks, safe_url, slug
@@ -49,7 +49,7 @@ def cmd_status(a):
 def cmd_render(a):
     d = issue_dir(a.issue)
     load(d, "work", required=True)
-    print(report.write(d))
+    print(pathlib.Path(report.write(d)).resolve().as_uri())
 
 
 def cmd_template(a):
@@ -62,6 +62,6 @@ def register(sub, put):
     p.add_argument("--final-check", action="append", metavar="NAME=COMMAND")
     p.add_argument("--force", action="store_true")
     sub("status", cmd_status, "print the state of each stage as JSON")
-    sub("render", cmd_render, "render report.html again")
+    sub("render", cmd_render, "render report.html again and print its file:// URL")
     sub("template", cmd_template, "print the JSON format for a file", issue=False).add_argument(
         "kind", choices=list(TEMPLATES))

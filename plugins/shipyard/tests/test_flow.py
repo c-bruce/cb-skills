@@ -105,6 +105,8 @@ class Flow(unittest.TestCase):
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertEqual(len(pkt["implementation"]["commits"][0]["deviations"]), 2)
         self.assertEqual(len(pkt["implementation"]["extra"]), 1)
+        url = self.sy("render", "--issue", "10").strip()
+        self.assertTrue(url.startswith("file:///") and url.endswith("/.shipyard/10/report.html"), url)
         report = read(os.path.join(self.d, "report.html"))
         self.assertIn("Renamed helper.", report)
         self.assertIn("Fixed the e2e setup for C2.", report)

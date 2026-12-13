@@ -15,7 +15,7 @@ Use each term only with the meaning given here.
 - **reviewer**: a separate agent with a new context that reviews the result.
 - **finding** (R1, ...): one problem that the reviewer found.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner.
-- **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: that path.
+- **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: the `file://` URL that `sy render --issue <n>` prints. Give it on its own line, not in backticks, so the terminal makes it a link.
 - **sy**: `python3 <plugin root>/scripts/sy.py`.
 
 ## Rules for all skills
