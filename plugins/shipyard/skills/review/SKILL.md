@@ -31,4 +31,37 @@ Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` 
 4. If it says the working tree changed, look at each file that it lists. If every one is output of a check's `cmd` (a build, cache, coverage or snapshot file), restore the tracked files with `git checkout -- <file>`, delete the untracked ones, and run `sy put` again. If any is a source edit, tell the user, and stop.
 5. For any other rejection, send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Stop when an answer is rejected by the same rule of the script as an earlier answer in this loop (the same kind of error, even with different details): tell the user the error.
 
-Stop here: the findings are for the user to act on. Tell the user the verdict, the number of `blocking` and `should` findings, the questions, and where the report is.
+## 5. Summary
+
+Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks:
+
+```markdown
+**Review of #12: <issue title>**
+
+**Verdict:** <verdict in words>. <n> blocking, <n> should, <n> nits.
+
+**Summary:** <summary>
+
+**Plan fidelity:** <plan_fidelity>
+
+**Criteria**
+- **AC1** yes
+- **AC2** partial: <evidence>
+
+**Blocking**
+- **R1** `<file>:<line>` (<commit>, <ac>): <finding>
+  - *Fix:* <suggestion>
+
+**Should**
+- **R2** ...
+
+**Nits:** <n>, listed in the report.
+
+**Questions for you**
+1. <question>
+
+The report is at:
+<where the report is>
+```
+
+Give evidence only for a criterion that is `partial` or `no`. Leave out the commit or criterion in a finding's parentheses when it is null. Leave out each section that would be empty, and **Plan fidelity** when it is null. Done when every criterion, every `blocking` and `should` finding, and every question is in the summary.
