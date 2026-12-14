@@ -31,19 +31,10 @@ Then, by `next` in the latest `sy progress` output:
 For each commit in the plan, in sequence:
 
 1. Read the plan entry for <C> (`files`, `decisions`, `acceptance`) and the text of those decisions and criteria in `grill.json`. Then read the files it names.
-2. If `tdd` is `expected`: write the test that each of the entry's criteria names (with no criteria, a test of the change), run it, and see it fail for the correct reason. Then write the code. If the test passes before the code exists, add a minor deviation that says so, and its `TDD:` is `n/a: test passed before the change`.
-3. **Refactor.** This is the refactor step of red-green-refactor. Keep the tests *green*, and make the code that this commit adds or changes simple to read for someone who meets it cold. When `tdd` is `n/a`, there is no new test yet, so the checks in step 4 prove that the behaviour is unchanged. Take the diff through these passes, in order:
-   1. **Delete** what the change does not need now: unused code, parameters and imports, options that no criterion asks for, and comments that repeat the code.
-   2. **Reuse:** where the repo already has a helper, replace the new code with it.
-   3. **Inline** each function, class or layer that the change added if it has one caller and only passes work to other code.
-   4. **Merge** logic that the change repeats into one place, when the copies would change for the same reason.
-   5. **Clarify** each new line for that reader: early returns in place of nested conditions, a named variable for a magic value or a long expression, and one level of detail in each function.
-   6. **Name** each new thing with the words of the issue and the grill.
-
-   Follow the conventions in the repo's docs, such as CLAUDE.md, AGENTS.md and contributing guides. Where nearby code differs from them, follow the docs. Code outside the change stays as it is. Done when the tests are green and the whole diff has been through each pass.
-4. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`. If one fails, fix it and run the checks again. Keep going while each attempt changes the failure. Stop when an attempt leaves the same failure as the one before, or when the fix is out of scope.
-5. Stage only the files this commit changed, each by path.
-6. **User-review mode only:** the user reads the diff in their editor. Show them this review block as Markdown, with the line counts from `git diff --cached --numstat`. Put only the commit message, written as step 7 says, in a code block, so its line breaks and trailers show exactly. Then ask them to approve or to say what to change:
+2. Make the change as the `red-green-refactor` method says, with the issue and `grill.json` as the specification and the entry's criteria as the criteria to test. Do **Red** and **Green** only when `tdd` is `expected`. If the test passes in **Red**, before the code exists, add a minor deviation that says so, and its `TDD:` is `n/a: test passed before the change`.
+3. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`, as the `fix-loop` method says.
+4. Stage only the files this commit changed, each by path.
+5. **User-review mode only:** the user reads the diff in their editor. Show them this review block as Markdown, with the line counts from `git diff --cached --numstat`. Put only the commit message, written as step 6 says, in a code block, so its line breaks and trailers show exactly. Then ask them to approve or to say what to change:
 
    ````markdown
    **C2 of 5: <title>**
@@ -69,8 +60,8 @@ For each commit in the plan, in sequence:
    ````
 
    After the last commit, write `Next: final checks`. Change the code or the message as the user asks, and show the block again, until the user approves. If the user's changes make the diff depart from the plan entry, add a deviation. When the user approves, add `Reviewed-by: <name> <<email>>` from `git config user.name` and `git config user.email`.
-7. Commit in the message style of the repo (see `git log --oneline -20`), with the trailers in **Trailers**. In user-review mode, use the message that the user approved. Do not use `--no-verify`. A failed git hook is a failed check.
-8. Run `sy progress --issue <n>`. Done when it reports no errors and `next` is the following commit, or null after the last one. If it reports an error in this commit's trailers, fix the message with `git commit --amend`.
+6. Commit in the message style of the repo (see `git log --oneline -20`), with the trailers in **Trailers**. In user-review mode, use the message that the user approved. Git hooks are checks: handle a failed hook as the `fix-loop` method says.
+7. Run `sy progress --issue <n>`. Done when it reports no errors and `next` is the following commit, or null after the last one. If it reports an error in this commit's trailers, fix the message with `git commit --amend`.
 
 ## 3. Trailers
 
@@ -78,7 +69,7 @@ The last paragraph of each commit message holds its trailers, one `Key: value` o
 
 - `Refs: #<n>`
 - `Plan: <C>`
-- `TDD: red-seen` if you saw the test fail in step 2.2, `TDD: n/a: test passed before the change` if step 2.2 says so, otherwise the entry's `tdd` text (`n/a: <reason>`).
+- `TDD: red-seen` if you saw the test fail in **Red**, `TDD: n/a: test passed before the change` if step 2.2 says so, otherwise the entry's `tdd` text (`n/a: <reason>`).
 - `Deviation: <impact>: <what> Why: <why>`, once for each deviation (see **Deviations**).
 - `Reviewed-by: <name> <<email>>`, in user-review mode only.
 
@@ -96,14 +87,14 @@ Stop if:
 - a change would break or change a decision;
 - the change needs work in the grill's `out_of_scope`, or work that no decision or criterion asks for;
 - a commit needs more than one git commit: that changes the plan;
-- a check still fails when step 2.4 says to stop;
+- a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 
 Run `sy stop --issue <n> [--commit <C>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a commit is in progress. Tell the user.
 
 ## 6. Finish
 
-Run every check whose `when` is `final`. If one fails, fix it as step 2.4 says. Make each fix a new commit in the message style of the repo, with `Refs: #<n>`, no `Plan:` or `TDD:`, and `Deviation: minor: Fix for <C>: <what> Why: <check> failed.`, where <C> is the commit whose change it repairs. Use `flag` if the fix changes what the user would see. Run the commit checks before you commit it. In user-review mode, show its review block as step 2.6 says, headed `Fix for <C>`, with no `Covers` line.
+Run every check whose `when` is `final`. If one fails, fix it as the `fix-loop` method says. Make each fix a new commit in the message style of the repo, with `Refs: #<n>`, no `Plan:` or `TDD:`, and `Deviation: minor: Fix for <C>: <what> Why: <check> failed.`, where <C> is the commit whose change it repairs. Use `flag` if the fix changes what the user would see. Run the commit checks before you commit it. In user-review mode, show its review block as step 2.5 says, headed `Fix for <C>`, with no `Covers` line.
 
 When the final checks pass, run `sy progress --issue <n>`. Done when it reports no errors and `next` is null.
 
@@ -138,3 +129,35 @@ The report is at:
 ```
 
 List the fix commits after the planned commits, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each sub-bullet that would be empty. Done when every commit, every fix and every flagged deviation is in the summary.
+
+## Methods
+
+### red-green-refactor
+
+<method name="red-green-refactor">
+
+With no TDD, skip **Red** and **Green**: write the code, then go to **Refactor**.
+
+1. **Red.** Write the test that each criterion names (with no criteria, a test of the change), run it, and see it fail for the correct reason.
+2. **Green.** Write the code.
+3. **Refactor.** Keep the tests *green*, and make the code that the change adds or changes simple to read for someone who meets it cold. With no TDD, there is no new test yet, so the checks that follow prove that the behaviour is unchanged. Take the diff through these passes, in order:
+   1. **Delete** what the change does not need now: unused code, parameters and imports, options that no criterion asks for, and comments that repeat the code.
+   2. **Reuse:** where the repo already has a helper, replace the new code with it.
+   3. **Inline** each function, class or layer that the change added if it has one caller and only passes work to other code.
+   4. **Merge** logic that the change repeats into one place, when the copies would change for the same reason.
+   5. **Clarify** each new line for that reader: early returns in place of nested conditions, a named variable for a magic value or a long expression, and one level of detail in each function.
+   6. **Name** each new thing with the words of the specification.
+
+   Follow the conventions in the repo's docs, such as CLAUDE.md, AGENTS.md and contributing guides. Where nearby code differs from them, follow the docs. Code outside the change stays as it is. Done when the tests are green and the whole diff has been through each pass.
+
+</method>
+
+### fix-loop
+
+<method name="fix-loop">
+
+Run the checks. If one fails, fix it and run the checks again. Keep going while each attempt changes the failure. Stop when an attempt leaves the same failure as the one before, or when the fix is out of scope.
+
+A failed git hook is a failed check. Do not use `--no-verify`.
+
+</method>

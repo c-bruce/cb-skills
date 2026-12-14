@@ -35,13 +35,9 @@ Run `sy template grill` to get the format. Write the draft `.shipyard/<n>/grill.
 
 ## 5. Plan the commits
 
-Run `sy template plan` to get the format. Write the draft `.shipyard/<n>/plan.draft.json`. For each decision and criterion in `grill.json`, read the code that it changes. Take each commit's `files` from that code, and estimate its changed lines to keep it *atomic*.
+Plan the commits as the `commit-planning` method says, with `grill.json` as the specification and the checks in `work.json` whose `when` is `commit` as the fast checks.
 
-Make each commit *atomic*: one change, small enough to review in one sitting (about 200 changed lines, not counting moved code or generated files), its tests included, all commit checks passing. Set its `tdd` to `expected` when inputs and outputs can test the change. Otherwise, give `n/a:` and a reason (visual output, glue code, configuration, a refactor that existing tests cover).
-
-Put commits in this sequence: refactors that make the change easy, then types, then logic, then wiring, then removal of dead code. List each decision on every commit that implements part of it. List each criterion on exactly one commit: the first one after which its test can pass.
-
-Done when every decision is on each commit that implements part of it, every criterion is on exactly one commit, and every ID on a commit is in `grill.json`.
+Run `sy template plan` to get the format, and write the plan to the draft `.shipyard/<n>/plan.draft.json`: for each commit, its `files`, its `tdd` (`expected`, or `n/a:` and the reason), and the IDs of its decisions and criteria.
 
 ## 6. Summary and approval
 
@@ -84,3 +80,19 @@ Then ask the user to approve it or say what to change, unless the user asked for
 Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved` when the user approved the summary in **Summary and approval**. If the script rejects the draft, correct it and run the command again. If a correction changes a plan that the user approved, show the summary again for approval.
 
 Tell the user that the plan is stored, whether it is approved, and where the report is.
+
+## Methods
+
+### commit-planning
+
+<method name="commit-planning">
+
+1. For each decision and criterion in the specification, read the code that it changes. Take each commit's files from that code, and estimate its changed lines to keep it *atomic*.
+2. Make each commit *atomic*: one change, small enough to review in one sitting (about 200 changed lines, not counting moved code or generated files), its tests included, all fast checks passing.
+3. Decide on TDD for each commit: expected when inputs and outputs can test the change. Otherwise, not applicable, with a reason (visual output, glue code, configuration, a refactor that existing tests cover).
+4. Put the commits in this sequence: refactors that make the change easy, then types, then logic, then wiring, then removal of dead code.
+5. List each decision on every commit that implements part of it. List each criterion on exactly one commit: the first one after which its test can pass.
+
+Done when every decision is on each commit that implements part of it, every criterion is on exactly one commit, and every ID on a commit is in the specification.
+
+</method>
