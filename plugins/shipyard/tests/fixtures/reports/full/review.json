@@ -5,10 +5,35 @@
       "n": 1,
       "range": {
         "base_sha": "5f8ef6c085f2aeb7b121fc8d5468fd6a909f4df5",
-        "head_sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf"
+        "head_sha": "9999999999999999999999999999999999999999"
       },
       "verdict": "approve_with_comments",
       "summary": "Matches the plan. One weak test.",
+      "plan_fidelity": "Both commits match the plan.",
+      "coverage": [
+        {
+          "ac": "AC1",
+          "met": "yes",
+          "evidence": "Test loops over ENGINE_FORMATS"
+        },
+        {
+          "ac": "AC2",
+          "met": "partial",
+          "evidence": "Count not asserted"
+        }
+      ],
+      "questions": [
+        "Should ASTC be in scope?"
+      ]
+    },
+    {
+      "n": 2,
+      "range": {
+        "base_sha": "5f8ef6c085f2aeb7b121fc8d5468fd6a909f4df5",
+        "head_sha": "bfc5c42fd3834e8739d2a2e23fdc3f8c19108dbf"
+      },
+      "verdict": "approve_with_comments",
+      "summary": "R2 is fixed. One weak test remains.",
       "plan_fidelity": "Both commits match the plan.",
       "coverage": [
         {
@@ -58,11 +83,16 @@
       "evidence": "",
       "suggestion": null,
       "raised_in": 1,
-      "state": "open",
+      "state": "fixed",
       "history": [
         {
           "round": 1,
           "state": "open"
+        },
+        {
+          "round": 2,
+          "state": "fixed",
+          "note": "warned is a module-level Set now."
         }
       ]
     },
@@ -77,11 +107,42 @@
       "evidence": "",
       "suggestion": "Consider a WeakMap.",
       "raised_in": 1,
-      "state": "open",
+      "state": "superseded",
       "history": [
         {
           "round": 1,
           "state": "open"
+        },
+        {
+          "round": 2,
+          "state": "superseded",
+          "by": "R4",
+          "note": "R4 makes the same point more precisely."
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "severity": "suggestion",
+      "category": "health",
+      "file": "src/gpu/memoryTracker.ts",
+      "line": 20,
+      "commit": "C2",
+      "ac": null,
+      "finding": "A WeakMap keyed by buffer would drop the manual cleanup.",
+      "evidence": "R3's Map still needs a delete call.",
+      "suggestion": "Consider a WeakMap.",
+      "raised_in": 2,
+      "state": "accepted",
+      "history": [
+        {
+          "round": 2,
+          "state": "open"
+        },
+        {
+          "by": "user",
+          "state": "accepted",
+          "note": "The manual cleanup is clearer to read here."
         }
       ]
     }

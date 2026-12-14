@@ -19,6 +19,7 @@ STATE_LABEL = {"done": "Done", "in_progress": "In progress", "stopped": "Stopped
 SEV_PILL = {"blocking": ("Blocking", "s-cyc"), "important": ("Important", "s-cross"), "nit": ("Nit", "s-blocked"),
             "suggestion": ("Suggestion", "s-blocked")}
 MET_PILL = {"yes": ("Met", "s-ready"), "partial": ("Partial", "s-cross"), "no": ("Not met", "s-cyc")}
+STATE_PILL = {"fixed": ("Fixed", "s-ready"), "superseded": ("Superseded", "s-blocked"), "accepted": ("Accepted", "s-cross")}
 VERDICT_PILL = {"approve": ("Approve", "s-ready"), "approve_with_comments": ("Approve with comments", "s-cross"),
                 "changes_requested": ("Changes requested", "s-cyc")}
 
@@ -39,6 +40,20 @@ def link(url, text, cls=""):
 def table(head_cells, rows):
     return ('<div class="scroll"><table><tr>' + "".join(f"<th>{h}</th>" for h in head_cells) + "</tr>"
             + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows) + "</table></div>")
+
+
+def where(f):
+    return (f"<span class='mono'>{e(f.get('file') or '—')}{(':' + e(f['line'])) if f.get('line') else ''}"
+            f"{(' · ' + e(f['commit'])) if f.get('commit') else ''}</span>")
+
+
+def state_cell(f):
+    """A closed finding's state, with the user's reason or the reviewer's evidence for it."""
+    h = f["history"][-1]
+    by = f" by <span class='sid'>{e(h['by'])}</span>" if h.get("by") and h["by"] != "user" else ""
+    who = "Your reason" if h.get("by") == "user" else f"Round {h['round']}"
+    return (pill(*STATE_PILL[f["state"]]) + by
+            + f"<div class='mute' style='font-size:13px'>{e(who)}{': ' + e(h['note']) if h.get('note') else ''}</div>")
 
 
 def not_yet(what):
@@ -138,18 +153,29 @@ def render(files, prog, st):
 
     o.append("<h2>Review</h2>")
     if rv:
+        n = len(rv["rounds"])
         o.append(f'<div class="card">{pill(*VERDICT_PILL[verdict(rv)])} {e(last["summary"])}'
-                 f'<div class="meta">Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
+                 f'<div class="meta">{f"Round {n} · " if n > 1 else ""}'
+                 f'Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
                  + (f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div>'
                     if last["plan_fidelity"] else "") + "</div>")
-        o.append(table(["ID", "Severity", "Finding", "Where", "Suggestion"], [
+        if n > 1:
+            o.append("<div class='card'><ul class='tight'>" + "".join(
+                f"<li>Round {r['n']} · <span class='mono'>{e(r['range']['base_sha'][:7])}..{e(r['range']['head_sha'][:7])}</span> "
+                f"{pill(*VERDICT_PILL[r['verdict']])}</li>" for r in rv["rounds"]) + "</ul></div>")
+        o.append(table(["ID", "Severity", "Finding", "Where", "Suggestion", "Raised"], [
             [f"<span class='sid'>{e(f['id'])}</span>",
              pill(*SEV_PILL[f["severity"]]) + f"<div class='mute' style='font-size:12px'>{e(f.get('category'))}</div>",
              e(f["finding"]) + f"<div class='mute' style='font-size:13px'>{e(f.get('evidence'))}</div>",
-             f"<span class='mono'>{e(f.get('file') or '—')}{(':' + e(f['line'])) if f.get('line') else ''}"
-             f"{(' · ' + e(f['commit'])) if f.get('commit') else ''}</span>",
-             f"<span class='mute'>{e(f.get('suggestion') or '—')}</span>"] for f in findings])
-                 if findings else "<p class='mute'>No findings.</p>")
+             where(f), f"<span class='mute'>{e(f.get('suggestion') or '—')}</span>",
+             f"<span class='mute'>round {e(f['raised_in'])}</span>"] for f in findings])
+                 if findings else "<p class='mute'>No open findings.</p>")
+        closed = sorted((f for f in rv["findings"] if f["state"] != "open"), key=lambda f: int(f["id"][1:]))
+        if closed:
+            o.append(f"<details><summary>Closed findings ({len(closed)})</summary>" + table(
+                ["ID", "Severity", "Finding", "Where", "State"], [
+                    [f"<span class='sid'>{e(f['id'])}</span>", pill(*SEV_PILL[f["severity"]]), e(f["finding"]), where(f),
+                     state_cell(f)] for f in closed]) + "</details>")
     else:
         o.append(not_yet("Review"))
 
