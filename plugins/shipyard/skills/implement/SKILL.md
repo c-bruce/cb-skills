@@ -107,4 +107,34 @@ Run every check whose `when` is `final`. If one fails, fix it as step 2.4 says. 
 
 When the final checks pass, run `sy progress --issue <n>`. Done when it reports no errors and `next` is null.
 
-Tell the user the number of commits, the flagged deviations, and where the report is.
+## 7. Summary
+
+Show this summary as Markdown, outside any code block, with code names in backticks. Take each sha, TDD and deviation from the `sy progress` output, and the check names from `work.json`:
+
+```markdown
+**Implemented #12: <issue title>**
+
+**Result:** <n> planned commits and <n> fixes. The final checks pass.
+
+**Commits**
+- **C1** `<short sha>` <title>
+  - *TDD:* red-seen
+- **C2** `<short sha>` <title>
+  - *TDD:* n/a: <reason>
+  - *Deviation (flag):* <what> *Why:* <why>
+  - *Minor deviations:* <n>
+- **C3** `<short sha>` <title>
+  - *TDD:* red-seen
+- **Fix for C2** `<short sha>` <subject>
+  - *Why:* <check> failed.
+
+**Flagged for you**
+1. C2: <what>
+
+**Checks:** <commit checks> passed after each commit. <final checks> passed at the end.
+
+The report is at:
+<where the report is>
+```
+
+List the fix commits after the planned commits, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each sub-bullet that would be empty. Done when every commit, every fix and every flagged deviation is in the summary.
