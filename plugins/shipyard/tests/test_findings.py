@@ -3,7 +3,7 @@ import copy, json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
-from shipyard import findings  # noqa: E402
+from shipyard import ShipyardError, findings  # noqa: E402
 
 RANGE = {"base_sha": "a" * 40, "head_sha": "b" * 40}
 RANGE2 = {"base_sha": "a" * 40, "head_sha": "c" * 40}
@@ -70,6 +70,39 @@ class ReReview(unittest.TestCase):
         before = copy.deepcopy(self.r1)
         self.second([{"id": "R1", "state": "fixed"}, {"id": "R2", "state": "open"}], new=["N1"])
         self.assertEqual(self.r1, before)
+
+
+class Resolve(unittest.TestCase):
+    def setUp(self):
+        self.r1 = findings.merge(None, answer(), RANGE)  # R1, R2 open
+
+    def test_accept_open_finding(self):
+        r = findings.resolve(self.r1, "R1", "accepted", "An engine test is overkill.")
+        f = r["findings"][0]
+        self.assertEqual(f["state"], "accepted")
+        self.assertEqual(f["history"][-1], {"by": "user", "state": "accepted", "note": "An engine test is overkill."})
+        self.assertEqual(self.r1["findings"][0]["state"], "open")
+
+    def test_accept_needs_reason_and_open_finding(self):
+        with self.assertRaisesRegex(ShipyardError, "needs a reason"):
+            findings.resolve(self.r1, "R1", "accepted", " ")
+        with self.assertRaisesRegex(ShipyardError, "no finding R9"):
+            findings.resolve(self.r1, "R9", "accepted", "Why.")
+        r = findings.resolve(self.r1, "R1", "accepted", "Why.")
+        with self.assertRaisesRegex(ShipyardError, "R1 is accepted, not open"):
+            findings.resolve(r, "R1", "accepted", "Why.")
+
+    def test_reopen_accepted_finding(self):
+        r = findings.resolve(findings.resolve(self.r1, "R1", "accepted", "Why."), "R1", "open", None)
+        self.assertEqual(r["findings"][0]["state"], "open")
+        self.assertEqual(r["findings"][0]["history"][-1], {"by": "user", "state": "open", "note": None})
+        with self.assertRaisesRegex(ShipyardError, "R2 is open, not accepted"):
+            findings.resolve(self.r1, "R2", "open", None)
+
+    def test_accepted_reason(self):
+        r = findings.resolve(self.r1, "R1", "accepted", "Why.")
+        self.assertEqual(findings.reason(r["findings"][0]), "Why.")
+        self.assertIsNone(findings.reason(r["findings"][1]))
 
 
 class Verdict(unittest.TestCase):

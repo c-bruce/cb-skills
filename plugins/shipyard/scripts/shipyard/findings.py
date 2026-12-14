@@ -1,6 +1,8 @@
 """Pure: the findings of a review, their state across its rounds, and the verdict they give. No file or git access."""
 import copy
 
+from . import ShipyardError
+
 ROUND_KEYS = ("verdict", "summary", "plan_fidelity", "coverage", "questions")
 
 
@@ -23,6 +25,28 @@ def merge(stored, answer, rng):
                             "history": [{"round": n, "state": "open"}]} for f in answer["findings"]]
     review["rounds"].append({"n": n, "range": rng, **copy.deepcopy({k: answer[k] for k in ROUND_KEYS})})
     return review
+
+
+def resolve(review, fid, state, note):
+    """Return the review with the user's decision on finding fid: "accepted" (an open finding, with a reason) or
+    "open" (reopen an accepted finding)."""
+    review = copy.deepcopy(review)
+    f = next((x for x in review["findings"] if x["id"] == fid), None)
+    if not f:
+        raise ShipyardError(f"no finding {fid} in the review")
+    was = "open" if state == "accepted" else "accepted"
+    if f["state"] != was:
+        raise ShipyardError(f"{fid} is {f['state']}, not {was}")
+    if state == "accepted" and not (note or "").strip():
+        raise ShipyardError(f"accepting {fid} needs a reason")
+    f["state"] = state
+    f["history"].append({"by": "user", "state": state, "note": note})
+    return review
+
+
+def reason(f):
+    """The user's reason for an accepted finding, or None."""
+    return f["history"][-1]["note"] if f["state"] == "accepted" else None
 
 
 def open_findings(review):

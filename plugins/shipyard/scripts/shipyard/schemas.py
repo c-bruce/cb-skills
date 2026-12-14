@@ -139,15 +139,17 @@ def validate_review(r, plan, grill, prior=None):
 
 
 def validate_round(review, grill):
-    """Check the latest round of a merged review against the findings that are open after it."""
+    """Check the latest round of a merged review against the findings that are open, or accepted, after it."""
     last, still = review["rounds"][-1], [f for f in review["findings"] if f["state"] == "open"]
     if grill:
+        known = still + [f for f in review["findings"] if f["state"] == "accepted"]
         for c in last["coverage"]:
-            sevs = {f["severity"] for f in still if f.get("ac") == c["ac"]}
+            sevs = {f["severity"] for f in known if f.get("ac") == c["ac"]}
             if c["met"] == "no" and "blocking" not in sevs:
-                fail(f'coverage {c["ac"]} is not met, so it needs an open blocking finding with "ac": "{c["ac"]}"')
+                fail(f'coverage {c["ac"]} is not met, so it needs an open or accepted blocking finding with "ac": "{c["ac"]}"')
             if c["met"] == "partial" and not sevs & {"blocking", "important"}:
-                fail(f'coverage {c["ac"]} is partial, so it needs an open blocking or important finding with "ac": "{c["ac"]}"')
+                fail(f'coverage {c["ac"]} is partial, so it needs an open or accepted blocking or important finding with '
+                     f'"ac": "{c["ac"]}"')
     if any(f["severity"] == "blocking" for f in still) and last["verdict"] != "changes_requested":
         fail("an open blocking finding needs verdict changes_requested")
 

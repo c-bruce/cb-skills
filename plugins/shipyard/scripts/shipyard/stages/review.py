@@ -1,7 +1,7 @@
 """Review: the packet for the reviewer, and review.json."""
 import os
 
-from .. import ShipyardError, findings, git, store
+from .. import ShipyardError, findings, git, report, store
 from ..schemas import validate_review, validate_round
 from ..store import issue_dir, load, locked, read_json, write_json
 
@@ -11,9 +11,11 @@ def strip(x):
 
 
 def earlier(review):
-    """The open findings of the stored review, with only what the reviewer needs to check them again."""
+    """The open and accepted findings of the stored review, with only what the reviewer needs to check them again,
+    and the user's reason for each accepted one."""
     keep = ("id", "severity", "category", "file", "line", "finding", "state")
-    return [{k: f.get(k) for k in keep} for f in findings.open_findings(review)] if review else []
+    return [{**{k: f.get(k) for k in keep}, **({"reason": findings.reason(f)} if f["state"] == "accepted" else {})}
+            for f in review["findings"] if f["state"] in ("open", "accepted")] if review else []
 
 
 def cmd_packet(a):
@@ -62,8 +64,22 @@ def put_review(a, d, data):
     store.save(d, "review", review)
 
 
+def cmd_resolve(a):
+    d = issue_dir(a.issue)
+    with locked(d):
+        review = load(d, "review", required=True)
+        store.save(d, "review", findings.resolve(review, a.finding, "accepted" if a.accepted else "open", a.reason))
+        report.write(d)
+
+
 PUT = {"review": put_review}
 
 
 def register(sub, put):
     sub("packet", cmd_packet, "write review-packet.json for the reviewer")
+    p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
+    p.add_argument("finding", help="the finding's ID, for example R2")
+    how = p.add_mutually_exclusive_group(required=True)
+    how.add_argument("--accepted", action="store_true")
+    how.add_argument("--reopen", action="store_true")
+    p.add_argument("--reason")

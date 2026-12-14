@@ -145,6 +145,16 @@ class Flow(unittest.TestCase):
         rv = json.loads(read(os.path.join(self.d, "review.json")))
         self.assertEqual([r["n"] for r in rv["rounds"]], [1, 2])
         self.assertEqual([(f["id"], f["state"]) for f in rv["findings"]], [("R1", "fixed"), ("R2", "open")])
+        # Only the user accepts a finding, with a reason; the packet passes the reason on.
+        self.sy("resolve", "R2", "--accepted", "--issue", "10", ok=False)
+        self.sy("resolve", "R2", "--accepted", "--reason", "A Set is not worth it here.", "--issue", "10")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]["state"], "accepted")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual([(f["id"], f["state"], f["reason"]) for f in pkt["previous_findings"]],
+                         [("R2", "accepted", "A Set is not worth it here.")])
+        self.sy("resolve", "R2", "--reopen", "--issue", "10")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]["state"], "open")
         # A changed grill makes the plan stale.
         g = json.loads(read(os.path.join(FIX, "grill.json")))
         g["outcome"] = "Changed."

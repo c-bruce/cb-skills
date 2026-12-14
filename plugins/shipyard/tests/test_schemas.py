@@ -131,6 +131,11 @@ class Review(unittest.TestCase):
         s.validate_round(findings.merge(self.r1, self.again(R1="open", R2="open"), RANGE), self.grill)
         self.check_round(self.again(R1="fixed", R2="open"), "AC2 is partial", self.r1)
 
+    def test_accepted_finding_covers_its_criterion(self):
+        r1 = findings.resolve(self.r1, "R1", "accepted", "Weaker test is fine.")
+        s.validate_round(findings.merge(r1, self.again(R2="open"), RANGE), self.grill)
+        self.check(self.again(R1="open", R2="open"), "R1 is not an open finding", r1)
+
     def test_earlier_open_blocking_needs_changes_requested(self):
         r1 = copy.deepcopy(self.r1)
         r1["findings"][0]["severity"] = "blocking"
