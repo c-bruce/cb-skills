@@ -24,6 +24,12 @@ In the method's **Line by line** review, also examine:
 
 - **Red-seen tests** (`tests`): for `tdd: red-seen`, confirm from the diff that the test exercises code that the same commit adds or changes, so it would fail without that code.
 
+Between the method's **Line by line** review and its **Summary and decision**, check the earlier findings:
+
+- Review the whole range as new before you read `previous_findings`, so that the earlier findings do not decide where you look.
+- Then give each open finding in `previous_findings` its state in `previous`.
+- An accepted finding stays accepted: the user decided it, with the `reason` given. Raise the same problem again only if its risk has changed since then, as a new finding whose `evidence` names the accepted finding and says what changed.
+
 A broken decision and a criterion that is not met are `blocking`. A change that makes a check less strict is not blocking when the plan explains it.
 
 ## Output
