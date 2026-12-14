@@ -7,7 +7,7 @@ Review the branch as the `code-review` method says, with the input and additions
 - `issue` (its `number`, `title` and `url`), `checks`, and `range` (`base_sha`, `head_sha`). Read the issue with `gh issue view <number> --comments`.
 - `grill` (or null): `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
 - `plan` (or null): the commits (C1...) that were planned.
-- `previous_findings`: the findings from earlier rounds of review that are still open or that the user accepted, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`, and for an accepted one the user's `reason`. Empty in the first round.
+- `previous_findings`: the findings from earlier rounds of review that are still open or that the user accepted, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`. An open one has `fix_claims`: the commits whose `Fixes:` trailer claims to fix it. A claim is not evidence: check it against the code. An accepted one has the user's `reason`. Empty in the first round.
 - `implementation` (or null): the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each commit outside the plan, with its deviations.
 
 ## Additions

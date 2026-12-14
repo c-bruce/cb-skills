@@ -11,7 +11,7 @@ Use each term only with the meaning given here.
 - **commit** (C1, ...): one entry in the plan, and the one git commit that you make from it.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
 - **deviation**: a difference between a commit and its plan entry, recorded as a `Deviation:` trailer. A *flagged* deviation has impact `flag`: the user must see it.
-- **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records its plan entry, TDD and deviations in trailers, and `sy progress` reads them.
+- **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records its plan entry, TDD, deviations and the review findings it fixes in trailers, and `sy progress` reads them.
 - **reviewer**: a separate agent with a new context that reviews the result.
 - **finding** (R1, ...): one problem that the reviewer found.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner.

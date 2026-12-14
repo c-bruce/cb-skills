@@ -72,6 +72,7 @@ The last paragraph of each commit message holds its trailers, one `Key: value` o
 - `TDD: red-seen` if you saw the test fail in **Red**, `TDD: n/a: test passed before the change` if step 2.2 says so, otherwise the entry's `tdd` text (`n/a: <reason>`).
 - `Deviation: <impact>: <what> Why: <why>`, once for each deviation (see **Deviations**).
 - `Reviewed-by: <name> <<email>>`, in user-review mode only.
+- `Fixes: R<n>`, once for each review finding that the commit fixes. It is a claim: the next review checks it.
 
 ## 4. Deviations
 

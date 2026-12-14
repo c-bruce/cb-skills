@@ -10,12 +10,17 @@ def strip(x):
     return None if x is None else {k: v for k, v in x.items() if k not in ("schema", "inputs")}
 
 
-def earlier(review):
-    """The open and accepted findings of the stored review, with only what the reviewer needs to check them again,
-    and the user's reason for each accepted one."""
+def earlier(review, prog):
+    """The open and accepted findings of the stored review, with only what the reviewer needs to check them again:
+    for each open one the commits whose Fixes: trailer claims to fix it, and for each accepted one the user's reason."""
+    if not review:
+        return []
+    claims = [c for c in prog["commits"] + prog["extra"] if c.get("fixes")]
     keep = ("id", "severity", "category", "file", "line", "finding", "state")
-    return [{**{k: f.get(k) for k in keep}, **({"reason": findings.reason(f)} if f["state"] == "accepted" else {})}
-            for f in review["findings"] if f["state"] in ("open", "accepted")] if review else []
+    return [{**{k: f.get(k) for k in keep},
+             **({"reason": findings.reason(f)} if f["state"] == "accepted" else
+                {"fix_claims": [{"sha": c["sha"], "subject": c["subject"]} for c in claims if f["id"] in c["fixes"]]})}
+            for f in review["findings"] if f["state"] in ("open", "accepted")]
 
 
 def cmd_packet(a):
@@ -36,7 +41,7 @@ def cmd_packet(a):
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": work["base_sha"], "head_sha": prog["head"]},
                "grill": strip(load(d, "grill")), "plan": strip(plan),
-               "previous_findings": earlier(load(d, "review")),
+               "previous_findings": earlier(load(d, "review"), prog),
                "implementation": None if not plan else {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
                                 "title": titles[c["id"]]} for c in prog["commits"]],

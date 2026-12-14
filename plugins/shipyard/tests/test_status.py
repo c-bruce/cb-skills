@@ -46,6 +46,13 @@ class Progress(unittest.TestCase):
         self.assertEqual(p["extra"][0]["subject"], "fix: e2e")
         self.assertEqual(p["errors"], [])
 
+    def test_fixes(self):
+        planned = commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2")
+        fix = commit(3, "Deviation: minor: Asserted the count. Why: review.", "Fixes: R1", "Fixes: R3", subject="fix: R1")
+        p = match_progress(PLAN, [planned, fix], "h")
+        self.assertEqual((p["commits"][0]["fixes"], p["extra"][0]["fixes"]), (["R2"], ["R1", "R3"]))
+        self.assertEqual(p["errors"], [])
+
     def test_errors(self):
         for commits, error in [([commit(2, "Plan: C2", "TDD: red-seen")], "out of plan order"),
                                ([C1, commit(2, "Plan: C9", "TDD: red-seen")], "not in the plan"),
@@ -53,7 +60,8 @@ class Progress(unittest.TestCase):
                                ([commit(1, "Plan: C1")], "TDD: trailer"),
                                ([commit(1, "Plan: C1", "Plan: C2", "TDD: red-seen")], "more than one Plan:"),
                                ([commit(1, "Plan: C1", "TDD: red-seen", "Deviation: big")], "Deviation: trailer must"),
-                               ([commit(1)], "no Plan: trailer")]:
+                               ([commit(1)], "no Plan: trailer"),
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must")]:
             errors = match_progress(PLAN, commits, "h")["errors"]
             self.assertTrue(any(error in x for x in errors), (error, errors))
 

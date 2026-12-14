@@ -1,11 +1,11 @@
 """Pure: where an issue stands. Matches commits to the plan, and works out the state of each stage."""
 from .findings import verdict
-from .schemas import parse_deviation, valid_tdd
+from .schemas import RE_ID, parse_deviation, valid_tdd
 
 
 def match_progress(plan, commits, head):
     """Match commits (oldest first, each {sha, subject, trailers}) to the plan through their
-    Plan:, TDD:, Deviation: and Reviewed-by: trailers. Returns the `sy progress` result."""
+    Plan:, TDD:, Deviation:, Reviewed-by: and Fixes: trailers. Returns the `sy progress` result."""
     out = {"head": head, "next": None, "commits": [], "extra": [], "errors": []}
     if not plan:
         return out
@@ -20,11 +20,17 @@ def match_progress(plan, commits, head):
                 devs.append(dev)
             else:
                 errors.append(f"{at}: a Deviation: trailer must be '<minor|flag>: <what> Why: <why>', not {v!r}")
+        fixes = []
+        for v in t.get("fixes", []):
+            if RE_ID["R"].match(v):
+                fixes.append(v)
+            else:
+                errors.append(f"{at}: a Fixes: trailer must name one finding, for example 'Fixes: R2', not {v!r}")
         ids = t.get("plan", [])
         if not ids:
             if not devs:
                 errors.append(f"{at} has no Plan: trailer, so it needs a Deviation: trailer that says why it exists")
-            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "deviations": devs})
+            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "deviations": devs, "fixes": fixes})
             continue
         cid, want = ids[0], order[len(got)] if len(got) < len(order) else None
         if len(ids) > 1:
@@ -41,7 +47,7 @@ def match_progress(plan, commits, head):
         if not valid_tdd(tdd):
             errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")
         got[cid] = {"id": cid, "sha": c["sha"], "subject": c["subject"], "tdd": tdd or None, "deviations": devs,
-                    "reviewed_by": (t.get("reviewed-by") or [None])[0]}
+                    "reviewed_by": (t.get("reviewed-by") or [None])[0], "fixes": fixes}
     out["commits"] = [got.get(cid, {"id": cid, "sha": None}) for cid in order]
     out["next"] = next((c["id"] for c in out["commits"] if not c["sha"]), None)
     return out
