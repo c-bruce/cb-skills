@@ -12,6 +12,8 @@ Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:r
 
 The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
 
+The four phases of the reviewer's `code-review` method are adapted from [code-review-skill](https://github.com/awesome-skills/code-review-skill) by awesome-skills (MIT).
+
 ## Files
 
 Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/exclude`.
