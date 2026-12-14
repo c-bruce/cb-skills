@@ -4,7 +4,7 @@ import re
 from . import ShipyardError
 
 SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
-SEV_ORDER = {"blocking": 0, "should": 1, "nit": 2}
+SEV_ORDER = {"blocking": 0, "important": 1, "nit": 2, "suggestion": 3}
 VERDICTS = ("approve", "approve_with_comments", "changes_requested")
 CONFIG = ".shipyard.json"
 
@@ -29,7 +29,7 @@ TEMPLATES = {
         "summary": "Two or three sentences.",
         "plan_fidelity": "One or two sentences, or null if there is no plan.",
         "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
-        "findings": [{"id": "R1", "severity": "blocking | should | nit",
+        "findings": [{"id": "R1", "severity": "blocking | important | nit | suggestion",
                       "category": "correctness | decision | scope | tests | health | security | other",
                       "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
                       "finding": "...", "evidence": "...",
@@ -102,7 +102,7 @@ def validate_review(r, plan, grill):
     for f in r["findings"]:
         need(f, ["severity", "finding"], f"finding {f['id']}")
         if f["severity"] not in SEV_ORDER:
-            fail(f"finding {f['id']}: severity must be blocking, should or nit")
+            fail(f"finding {f['id']}: severity must be blocking, important, nit or suggestion")
         if f.get("commit") and f["commit"] not in c_ids:
             fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
     for c in r["coverage"]:
@@ -121,8 +121,8 @@ def validate_review(r, plan, grill):
             sevs = {f["severity"] for f in r["findings"] if f.get("ac") == c["ac"]}
             if c["met"] == "no" and "blocking" not in sevs:
                 fail(f'coverage {c["ac"]} is not met, so it needs a blocking finding with "ac": "{c["ac"]}"')
-            if c["met"] == "partial" and not sevs & {"blocking", "should"}:
-                fail(f'coverage {c["ac"]} is partial, so it needs a blocking or should finding with "ac": "{c["ac"]}"')
+            if c["met"] == "partial" and not sevs & {"blocking", "important"}:
+                fail(f'coverage {c["ac"]} is partial, so it needs a blocking or important finding with "ac": "{c["ac"]}"')
     if any(f["severity"] == "blocking" for f in r["findings"]) and r["verdict"] != "changes_requested":
         fail("a blocking finding needs verdict changes_requested")
 

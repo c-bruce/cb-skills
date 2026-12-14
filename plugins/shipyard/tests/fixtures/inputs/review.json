@@ -17,7 +17,7 @@
   "findings": [
     {
       "id": "R1",
-      "severity": "should",
+      "severity": "important",
       "category": "tests",
       "file": "src/gpu/memoryTracker.spec.ts",
       "line": 30,

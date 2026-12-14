@@ -38,7 +38,7 @@ Stop here: the findings are for the user to act on. Show this summary of `review
 ```markdown
 **Review of #12: <issue title>**
 
-**Verdict:** <verdict in words>. <n> blocking, <n> should, <n> nits.
+**Verdict:** <verdict in words>. <n> blocking, <n> important, <n> nits, <n> suggestions.
 
 **Summary:** <summary>
 
@@ -52,10 +52,10 @@ Stop here: the findings are for the user to act on. Show this summary of `review
 - **R1** `<file>:<line>` (<commit>, <ac>): <finding>
   - *Fix:* <suggestion>
 
-**Should**
+**Important**
 - **R2** ...
 
-**Nits:** <n>, listed in the report.
+**Nits and suggestions:** <n> nits and <n> suggestions, listed in the report.
 
 **Questions for you**
 1. <question>
@@ -64,4 +64,4 @@ The report is at:
 <where the report is>
 ```
 
-Give evidence only for a criterion that is `partial` or `no`. Leave out the commit or criterion in a finding's parentheses when it is null. Leave out each section that would be empty, and **Plan fidelity** when it is null. Done when every criterion, every `blocking` and `should` finding, and every question is in the summary.
+Give evidence only for a criterion that is `partial` or `no`. Leave out the commit or criterion in a finding's parentheses when it is null. Leave out each section that would be empty, and **Plan fidelity** when it is null. Done when every criterion, every `blocking` and `important` finding, and every question is in the summary.

@@ -15,7 +15,8 @@ with open(os.path.join(HERE, "report.css"), encoding="utf-8") as f:
 e = lambda x: html.escape("" if x is None else str(x))
 STATE_LABEL = {"done": "Done", "in_progress": "In progress", "stopped": "Stopped", "stale": "Stale: run again",
                "not_started": "Not started"}
-SEV_PILL = {"blocking": ("Blocking", "s-cyc"), "should": ("Should fix", "s-cross"), "nit": ("Nit", "s-blocked")}
+SEV_PILL = {"blocking": ("Blocking", "s-cyc"), "important": ("Important", "s-cross"), "nit": ("Nit", "s-blocked"),
+            "suggestion": ("Suggestion", "s-blocked")}
 MET_PILL = {"yes": ("Met", "s-ready"), "partial": ("Partial", "s-cross"), "no": ("Not met", "s-cyc")}
 VERDICT_PILL = {"approve": ("Approve", "s-ready"), "approve_with_comments": ("Approve with comments", "s-cross"),
                 "changes_requested": ("Changes requested", "s-cyc")}
@@ -72,8 +73,8 @@ def render(files, prog, st):
              + stat(len(devs), "Deviations", "s-cross" if devs else "")
              + stat(f"{sum(1 for a in ac if cov.get(a['id'], {}).get('met') == 'yes')}/{len(ac)}", "Criteria met")
              + stat(sev_n["blocking"], "Blocking", "s-cyc" if sev_n["blocking"] else "")
-             + stat(sev_n["should"], "Should fix", "s-cross" if sev_n["should"] else "")
-             + stat(sev_n["nit"], "Nits") + "</div>")
+             + stat(sev_n["important"], "Important", "s-cross" if sev_n["important"] else "")
+             + stat(sev_n["nit"], "Nits") + stat(sev_n["suggestion"], "Suggestions") + "</div>")
 
     attn = [f"{pill('Stale', 's-cross')} {e(label)}: an earlier stage changed after it ran. Run it again."
             for _, label, s, _ in st if s == "stale"]

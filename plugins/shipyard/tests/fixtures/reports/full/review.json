@@ -22,7 +22,7 @@
   "findings": [
     {
       "id": "R1",
-      "severity": "should",
+      "severity": "important",
       "category": "tests",
       "file": "src/gpu/memoryTracker.spec.ts",
       "line": 30,
@@ -41,6 +41,17 @@
       "finding": "warned could be a module-level Set.",
       "evidence": "",
       "suggestion": null
+    },
+    {
+      "id": "R3",
+      "severity": "suggestion",
+      "category": "health",
+      "file": "src/gpu/memoryTracker.ts",
+      "line": 20,
+      "commit": "C2",
+      "finding": "A WeakMap keyed by buffer would drop the manual cleanup.",
+      "evidence": "",
+      "suggestion": "Consider a WeakMap."
     }
   ],
   "questions": [
