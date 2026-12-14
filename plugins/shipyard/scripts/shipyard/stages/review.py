@@ -2,12 +2,18 @@
 import os
 
 from .. import ShipyardError, findings, git, store
-from ..schemas import validate_review
+from ..schemas import validate_review, validate_round
 from ..store import issue_dir, load, locked, read_json, write_json
 
 
 def strip(x):
     return None if x is None else {k: v for k, v in x.items() if k not in ("schema", "inputs")}
+
+
+def earlier(review):
+    """The open findings of the stored review, with only what the reviewer needs to check them again."""
+    keep = ("id", "severity", "category", "file", "line", "finding", "state")
+    return [{k: f.get(k) for k in keep} for f in findings.open_findings(review)] if review else []
 
 
 def cmd_packet(a):
@@ -28,6 +34,7 @@ def cmd_packet(a):
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": work["base_sha"], "head_sha": prog["head"]},
                "grill": strip(load(d, "grill")), "plan": strip(plan),
+               "previous_findings": earlier(load(d, "review")),
                "implementation": None if not plan else {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
                                 "title": titles[c["id"]]} for c in prog["commits"]],
@@ -48,8 +55,11 @@ def put_review(a, d, data):
             f"the working tree changed during the review: {', '.join(files[:10])}"
             + (f" and {len(files) - 10} more" if len(files) > 10 else "")
             + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
-    validate_review(data, pkt.get("plan"), pkt.get("grill"))
-    store.save(d, "review", findings.merge(None, data, pkt["range"]))
+    prior = load(d, "review")
+    validate_review(data, pkt.get("plan"), pkt.get("grill"), prior)
+    review = findings.merge(prior, data, pkt["range"])
+    validate_round(review, pkt.get("grill"))
+    store.save(d, "review", review)
 
 
 PUT = {"review": put_review}

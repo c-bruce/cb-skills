@@ -10,7 +10,7 @@ CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
-RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R")}
+RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
 RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
@@ -29,11 +29,13 @@ TEMPLATES = {
         "summary": "Two or three sentences.",
         "plan_fidelity": "One or two sentences, or null if there is no plan.",
         "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
-        "findings": [{"id": "R1", "severity": "blocking | important | nit | suggestion",
+        "findings": [{"id": "N1, N2, ... for each new finding", "severity": "blocking | important | nit | suggestion",
                       "category": "correctness | decision | scope | tests | health | security | other",
                       "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
                       "finding": "...", "evidence": "...",
                       "suggestion": "..."}],
+        "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 if superseded, else null",
+                      "evidence": "..."}],
         "questions": ["Decisions that only the user can make."],
     },
 }
@@ -93,11 +95,12 @@ def validate_plan(p, g):
         fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
 
 
-def validate_review(r, plan, grill):
-    need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "questions"], "review")
+def validate_review(r, plan, grill, prior=None):
+    """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
+    need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "previous", "questions"], "review")
     if r["verdict"] not in VERDICTS:
         fail(f"verdict must be one of {', '.join(VERDICTS)}")
-    check_ids(r["findings"], "R", "findings")
+    new_ids = check_ids(r["findings"], "N", "findings")
     c_ids = {c["id"] for c in plan["commits"]} if plan else set()
     for f in r["findings"]:
         need(f, ["severity", "finding"], f"finding {f['id']}")
@@ -105,6 +108,22 @@ def validate_review(r, plan, grill):
             fail(f"finding {f['id']}: severity must be blocking, important, nit or suggestion")
         if f.get("commit") and f["commit"] not in c_ids:
             fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
+    was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
+    if not isinstance(r["previous"], list):
+        fail("previous must be a list")
+    seen = set()
+    for p in r["previous"]:
+        need(p, ["id", "state"], "each entry in previous")
+        if p["id"] not in was_open or p["id"] in seen:
+            fail(f"previous: {p['id']} is not an open finding from an earlier round, or is listed twice")
+        seen.add(p["id"])
+        if p["state"] not in ("open", "fixed", "superseded"):
+            fail(f"previous {p['id']}: state must be open, fixed or superseded; only the user can accept a finding")
+        if p["state"] == "superseded" and p.get("by") not in new_ids:
+            fail(f"previous: superseded {p['id']} needs by, naming the new finding (N1, ...) that replaces it")
+    missing = [i for i in was_open if i not in seen]
+    if missing:
+        fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
     for c in r["coverage"]:
         if not isinstance(c.get("ac"), str):
             fail("each coverage entry needs an ac, for example AC1")
@@ -117,14 +136,20 @@ def validate_review(r, plan, grill):
         for f in r["findings"]:
             if f.get("ac") and f["ac"] not in want:
                 fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
-        for c in r["coverage"]:
-            sevs = {f["severity"] for f in r["findings"] if f.get("ac") == c["ac"]}
+
+
+def validate_round(review, grill):
+    """Check the latest round of a merged review against the findings that are open after it."""
+    last, still = review["rounds"][-1], [f for f in review["findings"] if f["state"] == "open"]
+    if grill:
+        for c in last["coverage"]:
+            sevs = {f["severity"] for f in still if f.get("ac") == c["ac"]}
             if c["met"] == "no" and "blocking" not in sevs:
-                fail(f'coverage {c["ac"]} is not met, so it needs a blocking finding with "ac": "{c["ac"]}"')
+                fail(f'coverage {c["ac"]} is not met, so it needs an open blocking finding with "ac": "{c["ac"]}"')
             if c["met"] == "partial" and not sevs & {"blocking", "important"}:
-                fail(f'coverage {c["ac"]} is partial, so it needs a blocking or important finding with "ac": "{c["ac"]}"')
-    if any(f["severity"] == "blocking" for f in r["findings"]) and r["verdict"] != "changes_requested":
-        fail("a blocking finding needs verdict changes_requested")
+                fail(f'coverage {c["ac"]} is partial, so it needs an open blocking or important finding with "ac": "{c["ac"]}"')
+    if any(f["severity"] == "blocking" for f in still) and last["verdict"] != "changes_requested":
+        fail("an open blocking finding needs verdict changes_requested")
 
 
 def parse_checks(items, when):

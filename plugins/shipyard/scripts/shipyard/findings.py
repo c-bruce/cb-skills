@@ -5,13 +5,24 @@ ROUND_KEYS = ("verdict", "summary", "plan_fidelity", "coverage", "questions")
 
 
 def merge(stored, answer, rng):
-    """Return review.json with the reviewer's answer as a new round over rng. stored: the current review, or None.
-    For now each review starts again at round 1."""
-    n = 1
-    findings = [{**copy.deepcopy(f), "raised_in": n, "state": "open", "history": [{"round": n, "state": "open"}]}
-                for f in answer["findings"]]
-    return {"rounds": [{"n": n, "range": rng, **copy.deepcopy({k: answer[k] for k in ROUND_KEYS})}],
-            "findings": findings}
+    """Return review.json with the reviewer's answer added as a new round over rng. stored: the current review, or
+    None. The answer's new findings (N1, N2, ...) take the next R IDs. Each earlier finding in answer["previous"]
+    takes the state given there; a change of state is added to its history."""
+    review = copy.deepcopy(stored) if stored else {"rounds": [], "findings": []}
+    n = len(review["rounds"]) + 1
+    start = max((int(f["id"][1:]) for f in review["findings"]), default=0)
+    new_id = {f["id"]: f"R{start + i}" for i, f in enumerate(answer["findings"], 1)}
+    earlier = {f["id"]: f for f in review["findings"]}
+    for p in answer.get("previous", []):
+        f = earlier[p["id"]]
+        if p["state"] != f["state"]:
+            f["state"] = p["state"]
+            f["history"].append({"round": n, "state": p["state"], **({"by": new_id[p["by"]]} if p.get("by") else {}),
+                                 "note": p.get("evidence")})
+    review["findings"] += [{**copy.deepcopy(f), "id": new_id[f["id"]], "raised_in": n, "state": "open",
+                            "history": [{"round": n, "state": "open"}]} for f in answer["findings"]]
+    review["rounds"].append({"n": n, "range": rng, **copy.deepcopy({k: answer[k] for k in ROUND_KEYS})})
+    return review
 
 
 def open_findings(review):

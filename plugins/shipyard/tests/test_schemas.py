@@ -4,9 +4,11 @@ import copy, json, os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 from shipyard import ShipyardError  # noqa: E402
+from shipyard import findings  # noqa: E402
 from shipyard import schemas as s  # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures", "inputs")
+RANGE = {"base_sha": "a" * 40, "head_sha": "b" * 40}
 
 
 def fixture(name):
@@ -53,19 +55,33 @@ class Plan(unittest.TestCase):
 
 
 class Review(unittest.TestCase):
+    """The reviewer's answer (validate_review) and the review after the answer is merged (validate_round)."""
     def setUp(self):
         self.grill, self.plan, self.review = fixture("grill.json"), fixture("plan.json"), fixture("review.json")
+        self.r1 = findings.merge(None, self.review, RANGE)  # R1 important on AC2, R2 nit, both open
 
-    def check(self, r, error):
+    def check(self, r, error, prior=None):
         with self.assertRaisesRegex(ShipyardError, error):
-            s.validate_review(r, self.plan, self.grill)
+            s.validate_review(r, self.plan, self.grill, prior)
+
+    def check_round(self, r, error, prior=None):
+        with self.assertRaisesRegex(ShipyardError, error):
+            s.validate_round(findings.merge(prior, r, RANGE), self.grill)
+
+    def again(self, **previous):
+        """A second-round answer with no new findings, and the given state for R1 and R2."""
+        r = copy.deepcopy(self.review)
+        r["findings"] = []
+        r["previous"] = [{"id": i, "state": st, "by": None, "evidence": "..."} for i, st in previous.items()]
+        return r
 
     def test_valid(self):
         s.validate_review(self.review, self.plan, self.grill)
+        s.validate_round(self.r1, self.grill)
         s.validate_review(fixture("review_no_plan.json"), None, None)
 
     def test_bad_verdict(self):
-        self.check(fixture("review_bad_verdict.json"), "verdict")
+        self.check_round(fixture("review_bad_verdict.json"), "verdict")
 
     def test_coverage(self):
         r = copy.deepcopy(self.review)
@@ -80,9 +96,9 @@ class Review(unittest.TestCase):
     def test_finding_for_each_unmet_criterion(self):
         r = copy.deepcopy(self.review)
         r["findings"][0]["ac"] = None
-        self.check(r, "AC2 is partial")
+        self.check_round(r, "AC2 is partial")
         r["coverage"][1]["met"] = "no"
-        self.check(r, "AC2 is not met")
+        self.check_round(r, "AC2 is not met")
         r["findings"][0]["ac"] = "AC9"
         self.check(r, "AC9 is not a criterion")
 
@@ -91,8 +107,34 @@ class Review(unittest.TestCase):
         r["findings"][0]["commit"] = "C9"
         self.check(r, "commit C9 is not in the plan")
         r = copy.deepcopy(self.review)
+        r["findings"][0]["id"] = "R1"
+        self.check(r, "bad or duplicate id 'R1'")
+        r = copy.deepcopy(self.review)
         r["findings"][0]["severity"] = "blocking"
-        self.check(r, "needs verdict changes_requested")
+        self.check_round(r, "needs verdict changes_requested")
+
+    def test_every_open_finding_needs_a_state(self):
+        s.validate_review(self.again(R1="open", R2="fixed"), self.plan, self.grill, self.r1)
+        self.check(self.again(R1="open"), "previous needs a state.*missing: R2", self.r1)
+        self.check(self.again(R1="open", R2="open", R9="fixed"), "R9 is not an open finding", self.r1)
+        self.check(self.again(R1="open"), "R1 is not an open finding")
+
+    def test_previous_states(self):
+        self.check(self.again(R1="accepted", R2="open"), "only the user can accept", self.r1)
+        r = self.again(R1="superseded", R2="open")
+        self.check(r, "superseded R1 needs by", self.r1)
+        r["previous"][0]["by"] = "N1"
+        self.check(r, "superseded R1 needs by", self.r1)
+
+    def test_round_counts_earlier_open_findings(self):
+        """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
+        s.validate_round(findings.merge(self.r1, self.again(R1="open", R2="open"), RANGE), self.grill)
+        self.check_round(self.again(R1="fixed", R2="open"), "AC2 is partial", self.r1)
+
+    def test_earlier_open_blocking_needs_changes_requested(self):
+        r1 = copy.deepcopy(self.r1)
+        r1["findings"][0]["severity"] = "blocking"
+        self.check_round(self.again(R1="open", R2="open"), "needs verdict changes_requested", r1)
 
 
 class Values(unittest.TestCase):

@@ -16,7 +16,7 @@
   ],
   "findings": [
     {
-      "id": "R1",
+      "id": "N1",
       "severity": "blocking",
       "category": "tests",
       "file": "src/gpu/memoryTracker.spec.ts",
@@ -28,7 +28,7 @@
       "ac": "AC2"
     },
     {
-      "id": "R2",
+      "id": "N2",
       "severity": "nit",
       "category": "health",
       "file": "src/gpu/memoryTracker.ts",
@@ -39,6 +39,7 @@
       "suggestion": null
     }
   ],
+  "previous": [],
   "questions": [
     "Should ASTC be in scope?"
   ]

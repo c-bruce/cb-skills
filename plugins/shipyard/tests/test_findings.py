@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 from shipyard import findings  # noqa: E402
 
 RANGE = {"base_sha": "a" * 40, "head_sha": "b" * 40}
+RANGE2 = {"base_sha": "a" * 40, "head_sha": "c" * 40}
 
 
 def answer():
@@ -22,15 +23,53 @@ class FirstRound(unittest.TestCase):
     def test_findings_open_in_round_one(self):
         a = answer()
         r = findings.merge(None, a, RANGE)
-        self.assertEqual([f["id"] for f in r["findings"]], [f["id"] for f in a["findings"]])
-        for f, raw in zip(r["findings"], a["findings"]):
-            self.assertEqual(f, {**raw, "raised_in": 1, "state": "open", "history": [{"round": 1, "state": "open"}]})
+        self.assertEqual([f["id"] for f in r["findings"]], ["R1", "R2"])
+        for f, raw, i in zip(r["findings"], a["findings"], ("R1", "R2")):
+            self.assertEqual(f, {**raw, "id": i, "raised_in": 1, "state": "open", "history": [{"round": 1, "state": "open"}]})
 
     def test_answer_unchanged(self):
         a = answer()
         before = copy.deepcopy(a)
         findings.merge(None, a, RANGE)
         self.assertEqual(a, before)
+
+
+class ReReview(unittest.TestCase):
+    def setUp(self):
+        self.r1 = findings.merge(None, answer(), RANGE)  # R1 important, R2 nit, both open
+
+    def second(self, previous, new=()):
+        a = answer()
+        a["findings"], a["previous"] = [dict(a["findings"][0], id=f"N{i}") for i in range(1, len(new) + 1)], previous
+        return findings.merge(self.r1, a, RANGE2)
+
+    def test_round_appended(self):
+        r2 = self.second([{"id": "R1", "state": "open"}, {"id": "R2", "state": "open"}])
+        self.assertEqual([r["n"] for r in r2["rounds"]], [1, 2])
+        self.assertEqual(r2["rounds"][0], self.r1["rounds"][0])
+        self.assertEqual(r2["rounds"][1]["range"], RANGE2)
+
+    def test_new_findings_continue_ids(self):
+        r2 = self.second([{"id": "R1", "state": "open"}, {"id": "R2", "state": "open"}], new=["N1", "N2"])
+        self.assertEqual([f["id"] for f in r2["findings"]], ["R1", "R2", "R3", "R4"])
+        self.assertEqual([f["raised_in"] for f in r2["findings"]], [1, 1, 2, 2])
+
+    def test_states_and_history(self):
+        r2 = self.second([{"id": "R1", "state": "fixed", "evidence": "The count is asserted."},
+                          {"id": "R2", "state": "superseded", "by": "N1", "evidence": "N1 covers it."}], new=["N1"])
+        r1, r2_, r3 = r2["findings"]
+        self.assertEqual((r1["state"], r2_["state"], r3["state"]), ("fixed", "superseded", "open"))
+        self.assertEqual(r1["history"][-1], {"round": 2, "state": "fixed", "note": "The count is asserted."})
+        self.assertEqual(r2_["history"][-1], {"round": 2, "state": "superseded", "by": "R3", "note": "N1 covers it."})
+
+    def test_still_open_adds_no_history(self):
+        r2 = self.second([{"id": "R1", "state": "open", "evidence": "Still there."}, {"id": "R2", "state": "open"}])
+        self.assertEqual([len(f["history"]) for f in r2["findings"]], [1, 1])
+
+    def test_stored_unchanged(self):
+        before = copy.deepcopy(self.r1)
+        self.second([{"id": "R1", "state": "fixed"}, {"id": "R2", "state": "open"}], new=["N1"])
+        self.assertEqual(self.r1, before)
 
 
 class Verdict(unittest.TestCase):

@@ -7,6 +7,7 @@ Review the branch as the `code-review` method says, with the input and additions
 - `issue` (its `number`, `title` and `url`), `checks`, and `range` (`base_sha`, `head_sha`). Read the issue with `gh issue view <number> --comments`.
 - `grill` (or null): `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
 - `plan` (or null): the commits (C1...) that were planned.
+- `previous_findings`: the findings that earlier rounds of review left open, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`. Empty in the first round.
 - `implementation` (or null): the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each commit outside the plan, with its deviations.
 
 ## Additions
@@ -34,17 +35,20 @@ Return only JSON in this format, with no other text:
  "summary": "Two or three sentences.",
  "plan_fidelity": "One or two sentences, or null.",
  "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
- "findings": [{"id": "R1", "severity": "blocking | important | nit | suggestion",
+ "findings": [{"id": "N1", "severity": "blocking | important | nit | suggestion",
    "category": "correctness | decision | scope | tests | health | security | other",
    "file": "path", "line": 0, "commit": "C2 or null", "ac": "AC1 or null", "finding": "...", "evidence": "...", "suggestion": "..."}],
+ "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 or null", "evidence": "..."}],
  "questions": ["Decisions that only the user can make."]}
 ```
 
-`coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs a `blocking` finding, and one with `met: partial` a `blocking` or `important` finding. Set that finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
+`findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. Give the evidence from the code for each state.
+
+`coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs an open `blocking` finding, and one with `met: partial` an open `blocking` or `important` finding: a new one, or one from `previous_findings` that stays open. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
 
 If `grill` is null, set `coverage` to `[]` and `ac` to null in each finding. If `plan` is null, set `plan_fidelity` to null and `commit` to null in each finding.
 
-The verdict is `changes_requested` if any finding is blocking, `approve_with_comments` if there are `important`, `nit` or `suggestion` findings or questions, and otherwise `approve`.
+The verdict is `changes_requested` if any open finding is blocking, `approve_with_comments` if any other finding is open or there are questions, and otherwise `approve`. Open findings are the new ones and those that `previous` leaves open.
 
 ## Methods
 

@@ -126,6 +126,25 @@ class Flow(unittest.TestCase):
         self.assertEqual([r["n"] for r in rv["rounds"]], [1])
         self.assertEqual(rv["rounds"][0]["range"], pkt["range"])
         self.assertEqual({f["state"] for f in rv["findings"]}, {"open"})
+        # A second round builds on the first.
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual([f["id"] for f in pkt["previous_findings"]], ["R1", "R2"])
+        self.assertEqual(set(pkt["previous_findings"][0]), {"id", "severity", "category", "file", "line", "finding", "state"})
+        again = json.loads(read(os.path.join(FIX, "review.json")))
+        again["findings"], again["coverage"][1]["met"] = [], "yes"
+        again["previous"] = [{"id": "R1", "state": "open", "evidence": "..."}]
+        p = os.path.join(self.tmp, "again.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(again, f)
+        self.assertIn("missing: R2", self.sy("put", "review", p, "--issue", "10", ok=False))
+        again["previous"] = [{"id": "R1", "state": "fixed", "evidence": "Asserted."}, {"id": "R2", "state": "open"}]
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(again, f)
+        self.sy("put", "review", p, "--issue", "10")
+        rv = json.loads(read(os.path.join(self.d, "review.json")))
+        self.assertEqual([r["n"] for r in rv["rounds"]], [1, 2])
+        self.assertEqual([(f["id"], f["state"]) for f in rv["findings"]], [("R1", "fixed"), ("R2", "open")])
         # A changed grill makes the plan stale.
         g = json.loads(read(os.path.join(FIX, "grill.json")))
         g["outcome"] = "Changed."
