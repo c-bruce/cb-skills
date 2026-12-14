@@ -1,8 +1,8 @@
 """Review: the packet for the reviewer, and review.json."""
 import os
 
-from .. import ShipyardError, git, store
-from ..schemas import TEMPLATES, validate_review
+from .. import ShipyardError, findings, git, store
+from ..schemas import validate_review
 from ..store import issue_dir, load, locked, read_json, write_json
 
 
@@ -49,7 +49,7 @@ def put_review(a, d, data):
             + (f" and {len(files) - 10} more" if len(files) > 10 else "")
             + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
     validate_review(data, pkt.get("plan"), pkt.get("grill"))
-    store.save(d, "review", {"range": pkt["range"], **{k: data[k] for k in TEMPLATES["review"]}})
+    store.save(d, "review", findings.merge(None, data, pkt["range"]))
 
 
 PUT = {"review": put_review}

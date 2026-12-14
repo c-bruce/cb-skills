@@ -4,6 +4,7 @@ import html, os
 from string import Template
 
 from .. import VERSION
+from ..findings import open_findings, verdict
 from ..schemas import SEV_ORDER, safe_url
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,9 +51,10 @@ def render(files, prog, st):
     work, g, plan, rv, stop = (files.get(k) for k in ("work", "grill", "plan", "review", "stop"))
     iss, repo = work["issue"], work["issue"]["repo"]
     plan_c = {c["id"]: c for c in plan["commits"]} if plan else {}
-    findings = sorted(rv["findings"], key=lambda f: (SEV_ORDER[f["severity"]], f["id"])) if rv else []
+    last = rv["rounds"][-1] if rv else None
+    findings = sorted(open_findings(rv), key=lambda f: (SEV_ORDER[f["severity"]], f["id"])) if rv else []
     sev_n = {k: sum(1 for f in findings if f["severity"] == k) for k in SEV_ORDER}
-    cov = {c["ac"]: c for c in rv["coverage"]} if rv else {}
+    cov = {c["ac"]: c for c in last["coverage"]} if rv else {}
     ac = g["acceptance"] if g else []
     done_n, n_c = sum(1 for c in prog["commits"] if c["sha"]), len(plan_c)
     devs = ([(c["id"], x) for c in prog["commits"] if c["sha"] for x in c["deviations"]]
@@ -82,7 +84,7 @@ def render(files, prog, st):
              for f in findings if f["severity"] == "blocking"]
     attn += [f"{pill('Deviation', 's-cross')} <span class='sid'>{e(i)}</span> {e(x['what'])}"
              for i, x in devs if x["impact"] == "flag"]
-    attn += [f"{pill('Question', 's-progress')} {e(q)}" for q in (rv["questions"] if rv else [])]
+    attn += [f"{pill('Question', 's-progress')} {e(q)}" for q in (last["questions"] if rv else [])]
     if attn:
         o.append("<h2>Needs your attention</h2><div class='card'><ul class='tight'>" + "".join(f"<li>{x}</li>" for x in attn) + "</ul></div>")
 
@@ -136,10 +138,10 @@ def render(files, prog, st):
 
     o.append("<h2>Review</h2>")
     if rv:
-        o.append(f'<div class="card">{pill(*VERDICT_PILL[rv["verdict"]])} {e(rv["summary"])}'
-                 f'<div class="meta">Range {e(rv["range"]["base_sha"][:7])}..{e(rv["range"]["head_sha"][:7])}</div>'
-                 + (f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(rv["plan_fidelity"])}</div>'
-                    if rv["plan_fidelity"] else "") + "</div>")
+        o.append(f'<div class="card">{pill(*VERDICT_PILL[verdict(rv)])} {e(last["summary"])}'
+                 f'<div class="meta">Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
+                 + (f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div>'
+                    if last["plan_fidelity"] else "") + "</div>")
         o.append(table(["ID", "Severity", "Finding", "Where", "Suggestion"], [
             [f"<span class='sid'>{e(f['id'])}</span>",
              pill(*SEV_PILL[f["severity"]]) + f"<div class='mute' style='font-size:12px'>{e(f.get('category'))}</div>",
@@ -155,5 +157,5 @@ def render(files, prog, st):
         f"<li><b>{e(c['name'])}</b> <code>{e(c['cmd'])}</code> <span class='mute'>· {'each commit' if c['when'] == 'commit' else 'at the end'}</span></li>"
         for c in work["checks"]) + "</ul></div>")
     o.append(f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the plan and the diff, not the "
-             "implementer's reasoning. Blocking: fix before merge. Should fix: expected. Nit: optional.</footer>")
+             "implementer's reasoning. Blocking: fix before merge. Important: a fix is expected. Nit and suggestion: optional.</footer>")
     return PAGE.substitute(title=f"#{e(iss['number'])} {e(iss['title'])}", css=CSS, body="\n".join(o))

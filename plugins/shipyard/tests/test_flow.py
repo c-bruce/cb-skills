@@ -122,6 +122,10 @@ class Flow(unittest.TestCase):
         self.assertIn("verdict", self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False))
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done"})
+        rv = json.loads(read(os.path.join(self.d, "review.json")))
+        self.assertEqual([r["n"] for r in rv["rounds"]], [1])
+        self.assertEqual(rv["rounds"][0]["range"], pkt["range"])
+        self.assertEqual({f["state"] for f in rv["findings"]}, {"open"})
         # A changed grill makes the plan stale.
         g = json.loads(read(os.path.join(FIX, "grill.json")))
         g["outcome"] = "Changed."

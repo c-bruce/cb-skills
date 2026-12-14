@@ -73,7 +73,7 @@ class Log(unittest.TestCase):
 
 
 GRILL = {"decisions": [{}], "acceptance": []}
-REVIEW = {"range": {"head_sha": "h"}, "verdict": "approve"}
+REVIEW = {"rounds": [{"n": 1, "range": {"head_sha": "h"}, "questions": []}], "findings": []}
 
 
 def states(plan=PLAN, plan_stale=False, review=None, stop=None, commits=()):
@@ -91,7 +91,7 @@ class Stages(unittest.TestCase):
     def test_stale(self):
         self.assertEqual(states(plan_stale=True)["plan"], "stale")
         self.assertEqual(states(review=REVIEW)["review"], "done")
-        self.assertEqual(states(review={**REVIEW, "range": {"head_sha": "old"}})["review"], "stale")
+        self.assertEqual(states(review={**REVIEW, "rounds": [{**REVIEW["rounds"][0], "range": {"head_sha": "old"}}]})["review"], "stale")
 
     def test_nothing_yet(self):
         self.assertEqual(states(plan=None), {"grill": "done", "plan": "not_started", "implement": "not_started",

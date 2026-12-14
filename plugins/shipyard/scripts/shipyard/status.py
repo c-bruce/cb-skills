@@ -1,4 +1,5 @@
 """Pure: where an issue stands. Matches commits to the plan, and works out the state of each stage."""
+from .findings import verdict
 from .schemas import parse_deviation, valid_tdd
 
 
@@ -55,8 +56,8 @@ def stages(grill, plan, plan_stale, review, stop, prog):
     st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
     out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))
     if review:
-        out.append(("review", "Review", "stale" if review["range"]["head_sha"] != prog["head"] else "done",
-                    review["verdict"].replace("_", " ")))
+        out.append(("review", "Review", "stale" if review["rounds"][-1]["range"]["head_sha"] != prog["head"] else "done",
+                    verdict(review).replace("_", " ")))
     else:
         out.append(("review", "Review", "not_started", ""))
     return out

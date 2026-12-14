@@ -46,6 +46,7 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 - Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
 - `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package:
   - `schemas.py` and `status.py`: pure. The stage file formats and their validation, and the state of each stage.
+  - `findings.py`: pure. The findings of a review, their state across its rounds, and the verdict they give.
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
@@ -53,6 +54,7 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 - To change a format, increase the schema version (`@2`). The script refuses versions that it does not know.
 - Tests: `python3 -m unittest discover -s tests`.
   - `test_schemas.py` and `test_status.py` are fast unit tests of the pure modules `scripts/shipyard/schemas.py` and `scripts/shipyard/status.py`.
+  - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
   - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
   - `test_methods.py` checks the method blocks in the skills: their tags and headings, that no body names shipyard, and that each method is named outside its block.
   - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.
