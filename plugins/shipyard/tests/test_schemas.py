@@ -156,12 +156,13 @@ class Review(unittest.TestCase):
 
     def test_merge_never_crashes_on_a_valid_answer(self):
         """Over every cross-reference a second-round answer can make, validate_review rejects the answer with a
-        ShipyardError, or merge and validate_round run without raising anything else."""
+        ShipyardError, or merge and validate_round run without raising anything else. Exactly the answers that list
+        R1 and R2 alone, with by only on a superseded one and naming the new N1, reach merge."""
         r2 = findings.merge(self.r1, dict(self.again(R1="open", R2="open"), findings=self.review["findings"][:1]), RANGE)
         prior = findings.resolve(r2, "R3", "accepted", "Fine as it is.")  # R1, R2 open; R3 accepted
         entries = [None] + [(state, by) for state in get_args(s.ReviewerState) for by in (None, "N1", "N9")]
         unlisted = [None, ("open", None)]  # R3 and R9 are not open, so any entry for them is rejected
-        merged = 0
+        merged = set()
         for new in ([], self.review["findings"][:1]):
             for picks in itertools.product(entries, entries, unlisted, unlisted):
                 r = self.again()
@@ -176,8 +177,9 @@ class Review(unittest.TestCase):
                     s.validate_round(findings.merge(prior, r, RANGE), self.grill)
                 except ShipyardError:
                     pass
-                merged += 1
-        self.assertGreater(merged, 0)
+                merged.add((len(new), *picks))
+        ok = {0: [("open", None), ("fixed", None)], 1: [("open", None), ("fixed", None), ("superseded", "N1")]}
+        self.assertEqual(merged, {(n, a, b, None, None) for n, states in ok.items() for a in states for b in states})
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
