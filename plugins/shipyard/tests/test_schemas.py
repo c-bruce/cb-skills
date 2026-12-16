@@ -136,16 +136,25 @@ class Review(unittest.TestCase):
         r = self.again(R1="superseded", R2="open")
         self.check(r, "superseded R1 needs by", self.r1)
         r["previous"][0]["by"] = "N1"
-        self.check(r, "superseded R1 needs by", self.r1)
+        self.check(r, "previous R1: by N1 is not a new finding", self.r1)
 
     def test_by_must_be_new_finding_id(self):
         """A by that is not a new finding's ID is a ShipyardError, never a KeyError in findings.merge."""
         r = self.again(R1="superseded", R2="open")
         r["previous"][0]["by"] = "C3"
         self.check(r, r"review\.previous\[0\]\.by: 'C3' does not match \^N", self.r1)
-        r = self.again(R1="fixed", R2="open")
+        r = self.again(R1="superseded", R2="open")
         r["previous"][0]["by"] = "N9"
         self.check(r, "previous R1: by N9 is not a new finding", self.r1)
+
+    def test_by_only_for_superseded(self):
+        """by names the finding that supersedes this one, so a fixed or open finding has none."""
+        r = self.again(R1="fixed", R2="open")
+        r["findings"] = copy.deepcopy(self.review["findings"][:1])
+        r["previous"][0]["by"] = "N1"
+        self.check(r, "previous R1: by is only for superseded; set it to null", self.r1)
+        r["previous"][0]["state"] = "open"
+        self.check(r, "previous R1: by is only for superseded; set it to null", self.r1)
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""

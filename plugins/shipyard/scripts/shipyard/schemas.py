@@ -333,7 +333,9 @@ def validate_review(r, plan, grill, prior=None):
         if p["id"] not in was_open or p["id"] in seen:
             fail(f"previous: {p['id']} is not an open finding from an earlier round, or is listed twice")
         seen.add(p["id"])
-        if p["state"] == "superseded" and p["by"] not in new_ids:
+        if p["by"] and p["state"] != "superseded":
+            fail(f"previous {p['id']}: by is only for superseded; set it to null")
+        if p["state"] == "superseded" and not p["by"]:
             fail(f"previous: superseded {p['id']} needs by, naming the new finding (N1, ...) that replaces it")
         if p["by"] and p["by"] not in new_ids:
             fail(f"previous {p['id']}: by {p['by']} is not a new finding in this answer")

@@ -48,7 +48,7 @@ Return only JSON in this format, with no other text:
  "questions": ["Decisions that only the user can make."]}
 ```
 
-`findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings` whose `state` is `open`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. Give the evidence from the code for each state.
+`findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings` whose `state` is `open`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. `by` is null for `open` and `fixed`. Give the evidence from the code for each state.
 
 `coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
 
