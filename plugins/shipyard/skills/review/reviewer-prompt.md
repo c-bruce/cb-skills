@@ -43,7 +43,7 @@ Return only JSON in this format, with no other text:
  "findings": [{"id": "N1", "severity": "blocking | important | nit | suggestion",
    "category": "correctness | decision | scope | tests | health | security | other",
    "file": "path", "line": 0, "commit": "C2 or null", "ac": "AC1 or null", "finding": "...", "evidence": "...", "suggestion": "..."}],
- "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 or null", "evidence": "..."}],
+ "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 if superseded, else null", "evidence": "..."}],
  "questions": ["Decisions that only the user can make."]}
 ```
 
