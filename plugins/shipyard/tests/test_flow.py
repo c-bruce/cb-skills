@@ -119,7 +119,7 @@ class Flow(unittest.TestCase):
         self.assertIn("HEAD moved during the review",
                       self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
         self.git("reset", "-q", "--hard", "HEAD~1")
-        self.assertIn("verdict", self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False))
+        self.assertIn("review.verdict is not a known key", self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False))
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done"})
         rv = json.loads(read(os.path.join(self.d, "review.json")))

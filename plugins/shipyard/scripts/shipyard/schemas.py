@@ -216,8 +216,7 @@ class Previous:
 
 @dataclass
 class ReviewAnswer:
-    """The reviewer's answer: one round."""
-    verdict: Verdict
+    """The reviewer's answer: one round. The script works out its verdict."""
     summary: str = field(metadata=text("Two or three sentences."))
     plan_fidelity: Optional[str] = field(metadata=text("One or two sentences, or null if there is no plan."))
     coverage: list[Coverage]
@@ -363,8 +362,6 @@ def validate_round(review, grill):
             if c["met"] == "partial" and not sevs & {"blocking", "important"}:
                 fail(f'coverage {c["ac"]} is partial, so it needs an open or accepted blocking or important finding with '
                      f'"ac": "{c["ac"]}"')
-    if any(f["severity"] == "blocking" for f in still) and last["verdict"] != "changes_requested":
-        fail("an open blocking finding needs verdict changes_requested")
 
 
 def parse_checks(items, when):

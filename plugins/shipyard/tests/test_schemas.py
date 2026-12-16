@@ -83,8 +83,9 @@ class Review(unittest.TestCase):
         s.validate_round(self.r1, self.grill)
         s.validate_review(fixture("review_no_plan.json"), None, None)
 
-    def test_bad_verdict(self):
-        self.check_round(fixture("review_bad_verdict.json"), "verdict")
+    def test_verdict_is_not_in_the_answer(self):
+        """The script works out the verdict, so the reviewer's answer has none."""
+        self.check(fixture("review_bad_verdict.json"), r"review\.verdict is not a known key")
 
     def test_coverage(self):
         r = copy.deepcopy(self.review)
@@ -121,9 +122,6 @@ class Review(unittest.TestCase):
         r = copy.deepcopy(self.review)
         r["findings"][0]["line"] = True
         self.check(r, r"review\.findings\[0\]\.line must be int, not bool")
-        r = copy.deepcopy(self.review)
-        r["findings"][0]["severity"] = "blocking"
-        self.check_round(r, "needs verdict changes_requested")
 
     def test_every_open_finding_needs_a_state(self):
         s.validate_review(self.again(R1="open", R2="fixed"), self.plan, self.grill, self.r1)
@@ -165,11 +163,6 @@ class Review(unittest.TestCase):
         r1 = findings.resolve(self.r1, "R1", "accepted", "Weaker test is fine.")
         s.validate_round(findings.merge(r1, self.again(R2="open"), RANGE), self.grill)
         self.check(self.again(R1="open", R2="open"), "R1 is not an open finding", r1)
-
-    def test_earlier_open_blocking_needs_changes_requested(self):
-        r1 = copy.deepcopy(self.r1)
-        r1["findings"][0]["severity"] = "blocking"
-        self.check_round(self.again(R1="open", R2="open"), "needs verdict changes_requested", r1)
 
 
 @dataclass

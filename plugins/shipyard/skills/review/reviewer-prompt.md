@@ -24,7 +24,7 @@ In the method's **Line by line** review, also examine:
 
 - **Red-seen tests** (`tests`): for `tdd: red-seen`, confirm from the diff that the test exercises code that the same commit adds or changes, so it would fail without that code.
 
-Between the method's **Line by line** review and its **Summary and decision**, check the earlier findings:
+Between the method's **Line by line** review and its **Summary**, check the earlier findings:
 
 - Review the whole range as new before you read `previous_findings`, so that the earlier findings do not decide where you look.
 - Then give each open finding in `previous_findings` its state in `previous`.
@@ -37,8 +37,7 @@ A broken decision and a criterion that is not met are `blocking`. A change that 
 Return only JSON in this format, with no other text:
 
 ```json
-{"verdict": "approve | approve_with_comments | changes_requested",
- "summary": "Two or three sentences.",
+{"summary": "Two or three sentences.",
  "plan_fidelity": "One or two sentences, or null.",
  "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
  "findings": [{"id": "N1", "severity": "blocking | important | nit | suggestion",
@@ -53,8 +52,6 @@ Return only JSON in this format, with no other text:
 `coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
 
 If `grill` is null, set `coverage` to `[]` and `ac` to null in each finding. If `plan` is null, set `plan_fidelity` to null and `commit` to null in each finding.
-
-The verdict is `changes_requested` if any open finding is blocking, `approve_with_comments` if any other finding is open or there are questions, and otherwise `approve`. Open findings are the new ones and those that `previous` leaves open.
 
 ## Methods
 
@@ -100,9 +97,9 @@ Read the diff of each commit in sequence. Read enough nearby code to judge each 
 - **Clarity** (`health`): names, dead code, and drift from repo patterns.
 - **Comments** (`health`): each inline and doc comment says what the code cannot: the reason for a choice, a constraint or a gotcha. A comment that repeats what the code already says is a finding.
 
-#### 4. Summary and decision
+#### 4. Summary
 
-Report only findings that you can point to in the code. Do not report style that linters control. If you are not sure, say so in `evidence`. Then decide the verdict as the output format says.
+Report only findings that you can point to in the code. Do not report style that linters control. If you are not sure, say so in `evidence`.
 
 #### Severity
 
