@@ -142,6 +142,14 @@ class Review(unittest.TestCase):
         self.check_round(self.again(R1="open", R2="open"), "needs verdict changes_requested", r1)
 
 
+class Templates(unittest.TestCase):
+    def test_matches_golden(self):
+        """`sy template <kind>` prints what tests/golden/template-<kind>.json holds, byte for byte."""
+        for kind in ("grill", "plan", "review"):
+            with open(os.path.join(HERE, "golden", f"template-{kind}.json"), encoding="utf-8") as f:
+                self.assertEqual(json.dumps(s.TEMPLATES[kind], indent=2) + "\n", f.read(), kind)
+
+
 class Values(unittest.TestCase):
     def test_parse_checks(self):
         self.assertEqual(s.parse_checks(["test= make test "], "commit"), [{"name": "test", "cmd": "make test", "when": "commit"}])

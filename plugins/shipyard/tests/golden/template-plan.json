@@ -1,0 +1,19 @@
+{
+  "commits": [
+    {
+      "id": "C1",
+      "title": "...",
+      "why": "...",
+      "files": [
+        "path"
+      ],
+      "decisions": [
+        "D1"
+      ],
+      "acceptance": [
+        "AC1"
+      ],
+      "tdd": "expected | n/a: <reason>"
+    }
+  ]
+}

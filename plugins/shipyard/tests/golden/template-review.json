@@ -1,0 +1,37 @@
+{
+  "verdict": "approve | approve_with_comments | changes_requested",
+  "summary": "Two or three sentences.",
+  "plan_fidelity": "One or two sentences, or null if there is no plan.",
+  "coverage": [
+    {
+      "ac": "AC1",
+      "met": "yes | partial | no",
+      "evidence": "..."
+    }
+  ],
+  "findings": [
+    {
+      "id": "N1, N2, ... for each new finding",
+      "severity": "blocking | important | nit | suggestion",
+      "category": "correctness | decision | scope | tests | health | security | other",
+      "file": "path",
+      "line": 0,
+      "commit": "C1 or null",
+      "ac": "AC1 or null",
+      "finding": "...",
+      "evidence": "...",
+      "suggestion": "..."
+    }
+  ],
+  "previous": [
+    {
+      "id": "R1",
+      "state": "open | fixed | superseded",
+      "by": "N1 if superseded, else null",
+      "evidence": "..."
+    }
+  ],
+  "questions": [
+    "Decisions that only the user can make."
+  ]
+}
