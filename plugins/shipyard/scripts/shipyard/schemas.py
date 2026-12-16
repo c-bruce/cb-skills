@@ -115,7 +115,7 @@ class Issue:
 
 @dataclass
 class Work:
-    schema: Literal["shipyard/work@1"]
+    schema: Literal[SCHEMA["work"]]
     issue: Issue
     base: str
     base_sha: str
@@ -149,7 +149,7 @@ class GrillDraft:
 
 @dataclass
 class Grill(GrillDraft):
-    schema: Literal["shipyard/grill@1"]
+    schema: Literal[SCHEMA["grill"]]
 
 
 @dataclass
@@ -170,7 +170,7 @@ class PlanDraft:
 
 @dataclass
 class Plan(PlanDraft):
-    schema: Literal["shipyard/plan@1"]
+    schema: Literal[SCHEMA["plan"]]
     approved: bool
     inputs: dict
 
@@ -252,14 +252,14 @@ class Finding(NewFinding):
 @dataclass
 class Review:
     """review.json: the rounds of the review, and every finding with its state."""
-    schema: Literal["shipyard/review@1"]
+    schema: Literal[SCHEMA["review"]]
     rounds: list[Round]
     findings: list[Finding]
 
 
 @dataclass
 class Stop:
-    schema: Literal["shipyard/stop@1"]
+    schema: Literal[SCHEMA["stop"]]
     commit: Optional[CId]
     reason: str
     head_sha: str

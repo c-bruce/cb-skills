@@ -197,6 +197,16 @@ class Flow(unittest.TestCase):
         self.sy("put", "review", os.path.join(FIX, "review_no_plan.json"), "--issue", "10")
         self.assertEqual(self.status()["review"], "done")
 
+    def test_bad_stage_file_on_read(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        p = os.path.join(self.d, "grill.json")
+        g = json.loads(read(p))
+        g["decisions"][0]["id"] = 5
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(g, f)
+        self.assertIn("grill.json.decisions[0].id must be str, not int", self.sy("status", "--issue", "10", ok=False))
+
     def test_bad_config_and_dirty_tree(self):
         self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))
         self.git("add", ".")
