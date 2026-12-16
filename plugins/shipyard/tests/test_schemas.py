@@ -1,6 +1,6 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
 import copy, json, os, sys, unittest
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -209,7 +209,42 @@ class Loader(unittest.TestCase):
         self.bad(lambda d: d["items"][1].update(line=1.5), r"line must be int, not float$")
 
 
+class Formats(unittest.TestCase):
+    """The dataclass for each file format."""
+    def test_drafts_load(self):
+        s.load(s.GrillDraft, fixture("grill.json"), "grill")
+        s.load(s.PlanDraft, fixture("plan.json"), "plan")
+        s.load(s.ReviewAnswer, fixture("review.json"), "review")
+        s.load(s.Config, {"checks": [{"name": "e2e", "cmd": "make e2e", "when": "final"}, {"name": "t", "cmd": "x"}]},
+               ".shipyard.json")
+        s.load(s.Config, {}, ".shipyard.json")
+
+    def test_stored_review_loads(self):
+        r1 = findings.resolve(findings.merge(None, fixture("review.json"), RANGE), "R2", "accepted", "Fine.")
+        s.load(s.Review, {"schema": "shipyard/review@1", **r1}, "review")
+
+    def test_tdd(self):
+        plan = fixture("plan.json")
+        for tdd in ("maybe", "n/a:", "expected "):
+            plan["commits"][0]["tdd"] = tdd
+            with self.assertRaisesRegex(ShipyardError, r"plan\.commits\[0\]\.tdd: .* does not match"):
+                s.load(s.PlanDraft, plan, "plan")
+
+
 class Templates(unittest.TestCase):
+    def test_generated_from_dataclasses(self):
+        self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanDraft),
+                                       "review": s.template(s.ReviewAnswer)})
+        self.assertEqual(s.template(Outer), {"name": "...", "items": [{"id": "...", "severity": "blocking | nit", "line": "..."}],
+                                             "when": "commit | final"})
+
+    def test_field_metadata_gives_the_template_text(self):
+        @dataclass
+        class WithText:
+            id: s.NId = field(metadata=s.text("N1"))
+            lines: list[int] = field(default_factory=list, metadata=s.text([0]))
+        self.assertEqual(s.template(WithText), {"id": "N1", "lines": [0]})
+
     def test_matches_golden(self):
         """`sy template <kind>` prints what tests/golden/template-<kind>.json holds, byte for byte."""
         for kind in ("grill", "plan", "review"):

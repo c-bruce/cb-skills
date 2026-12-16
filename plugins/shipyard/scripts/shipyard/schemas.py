@@ -1,12 +1,11 @@
 """Pure: the stage file formats, their validation, and parsing of small values. No file or git access."""
 import dataclasses, re
-from typing import Annotated, Literal, Union, get_args, get_origin, get_type_hints
+from dataclasses import dataclass, field
+from typing import Annotated, Literal, Optional, Union, get_args, get_origin, get_type_hints
 
 from . import ShipyardError
 
 SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
-SEV_ORDER = {"blocking": 0, "important": 1, "nit": 2, "suggestion": 3}
-VERDICTS = ("approve", "approve_with_comments", "changes_requested")
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -63,32 +62,210 @@ def load(tp, data, path):
         fail(f"{path} must be {tp.__name__}, not {type(data).__name__}")
     return data
 
-TEMPLATES = {
-    "grill": {
-        "outcome": "One sentence: what is true when the issue is complete.",
-        "decisions": [{"id": "D1", "decision": "...", "rationale": "...", "rejected": "Alternatives not accepted, or null"}],
-        "acceptance": [{"id": "AC1", "criterion": "...", "test": "The test that proves it, e.g. file > test name"}],
-        "out_of_scope": ["..."],
-        "risks": ["..."],
-    },
-    "plan": {"commits": [{"id": "C1", "title": "...", "why": "...", "files": ["path"], "decisions": ["D1"],
-                          "acceptance": ["AC1"], "tdd": "expected | n/a: <reason>"}]},
-    "review": {
-        "verdict": "approve | approve_with_comments | changes_requested",
-        "summary": "Two or three sentences.",
-        "plan_fidelity": "One or two sentences, or null if there is no plan.",
-        "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
-        "findings": [{"id": "N1, N2, ... for each new finding", "severity": "blocking | important | nit | suggestion",
-                      "category": "correctness | decision | scope | tests | health | security | other",
-                      "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
-                      "finding": "...", "evidence": "...",
-                      "suggestion": "..."}],
-        "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 if superseded, else null",
-                      "evidence": "..."}],
-        "questions": ["Decisions that only the user can make."],
-    },
-}
+def text(value):
+    """Field metadata: the value that the field's template shows."""
+    return {"template": value}
 
+
+def template(tp, meta=None):
+    """The JSON template for tp: each field's text from its metadata, else "a | b" for a Literal, one item for a
+    list, the fields of a dataclass, and "..." for anything else."""
+    if meta and "template" in meta:
+        return meta["template"]
+    origin, args = get_origin(tp), get_args(tp)
+    if dataclasses.is_dataclass(tp):
+        hints = get_type_hints(tp, include_extras=True)
+        return {f.name: template(hints[f.name], f.metadata) for f in dataclasses.fields(tp)}
+    if origin is list:
+        return [template(args[0])]
+    if origin is Literal:
+        return " | ".join(args)
+    if origin is Union:
+        return template(next(a for a in args if a is not type(None)))
+    return "..."
+
+
+Severity = Literal["blocking", "important", "nit", "suggestion"]
+Verdict = Literal["approve", "approve_with_comments", "changes_requested"]
+Category = Literal["correctness", "decision", "scope", "tests", "health", "security", "other"]
+SEV_ORDER = {k: i for i, k in enumerate(get_args(Severity))}
+VERDICTS = get_args(Verdict)
+
+
+@dataclass
+class Check:
+    name: Annotated[str, Match(RE_CHECK.pattern)]
+    cmd: str
+    when: Literal["commit", "final"] = "commit"
+
+
+@dataclass
+class Config:
+    """.shipyard.json in the repo root."""
+    checks: list[Check] = field(default_factory=list)
+
+
+@dataclass
+class Issue:
+    number: int
+    title: str
+    url: Optional[str]
+    repo: str
+
+
+@dataclass
+class Work:
+    schema: Literal["shipyard/work@1"]
+    issue: Issue
+    base: str
+    base_sha: str
+    branch: str
+    checks: list[Check]
+
+
+@dataclass
+class Decision:
+    id: DId = field(metadata=text("D1"))
+    decision: str
+    rationale: str
+    rejected: Optional[str] = field(metadata=text("Alternatives not accepted, or null"))
+
+
+@dataclass
+class Criterion:
+    id: AcId = field(metadata=text("AC1"))
+    criterion: str
+    test: str = field(metadata=text("The test that proves it, e.g. file > test name"))
+
+
+@dataclass
+class GrillDraft:
+    outcome: str = field(metadata=text("One sentence: what is true when the issue is complete."))
+    decisions: list[Decision]
+    acceptance: list[Criterion]
+    out_of_scope: list[str]
+    risks: list[str]
+
+
+@dataclass
+class Grill(GrillDraft):
+    schema: Literal["shipyard/grill@1"]
+
+
+@dataclass
+class Commit:
+    id: CId = field(metadata=text("C1"))
+    title: str
+    why: str
+    files: list[str] = field(metadata=text(["path"]))
+    decisions: list[DId] = field(metadata=text(["D1"]))
+    acceptance: list[AcId] = field(metadata=text(["AC1"]))
+    tdd: Annotated[str, Match(r"^(expected|n/a:.+)$")] = field(metadata=text("expected | n/a: <reason>"))
+
+
+@dataclass
+class PlanDraft:
+    commits: list[Commit]
+
+
+@dataclass
+class Plan(PlanDraft):
+    schema: Literal["shipyard/plan@1"]
+    approved: bool
+    inputs: dict
+
+
+@dataclass
+class Coverage:
+    ac: AcId = field(metadata=text("AC1"))
+    met: Literal["yes", "partial", "no"]
+    evidence: str
+
+
+@dataclass
+class NewFinding:
+    id: NId = field(metadata=text("N1, N2, ... for each new finding"))
+    severity: Severity
+    category: Category
+    file: Optional[str] = field(metadata=text("path"))
+    line: Optional[int] = field(metadata=text(0))
+    commit: Optional[CId] = field(metadata=text("C1 or null"))
+    ac: Optional[AcId] = field(metadata=text("AC1 or null"))
+    finding: str
+    evidence: str
+    suggestion: Optional[str]
+
+
+@dataclass
+class Previous:
+    id: RId = field(metadata=text("R1"))
+    state: Literal["open", "fixed", "superseded"]
+    by: Optional[NId] = field(metadata=text("N1 if superseded, else null"))
+    evidence: str
+
+
+@dataclass
+class ReviewAnswer:
+    """The reviewer's answer: one round."""
+    verdict: Verdict
+    summary: str = field(metadata=text("Two or three sentences."))
+    plan_fidelity: Optional[str] = field(metadata=text("One or two sentences, or null if there is no plan."))
+    coverage: list[Coverage]
+    findings: list[NewFinding]
+    previous: list[Previous]
+    questions: list[str] = field(metadata=text(["Decisions that only the user can make."]))
+
+
+@dataclass
+class Range:
+    base_sha: str
+    head_sha: str
+
+
+@dataclass
+class Round:
+    n: int
+    range: Range
+    verdict: Verdict
+    summary: str
+    plan_fidelity: Optional[str]
+    coverage: list[Coverage]
+    questions: list[str]
+
+
+@dataclass
+class History:
+    state: Literal["open", "fixed", "superseded", "accepted"]
+    round: Optional[int] = None
+    by: Optional[Annotated[str, Match(r"^(R\d+|user)$")]] = None
+    note: Optional[str] = None
+
+
+@dataclass
+class Finding(NewFinding):
+    id: RId
+    raised_in: int
+    state: Literal["open", "fixed", "superseded", "accepted"]
+    history: list[History]
+
+
+@dataclass
+class Review:
+    """review.json: the rounds of the review, and every finding with its state."""
+    schema: Literal["shipyard/review@1"]
+    rounds: list[Round]
+    findings: list[Finding]
+
+
+@dataclass
+class Stop:
+    schema: Literal["shipyard/stop@1"]
+    commit: Optional[CId]
+    reason: str
+    head_sha: str
+
+
+TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "review": template(ReviewAnswer)}
 
 def fail(msg):
     raise ShipyardError(msg)
