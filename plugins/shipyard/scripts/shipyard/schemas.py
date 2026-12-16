@@ -27,7 +27,8 @@ DId, AcId, CId, RId, NId = (Annotated[str, Match(RE_ID[p].pattern)] for p in ("D
 def load(tp, data, path):
     """Check JSON data against tp: a dataclass, list[...], Optional[...], Literal[...], Annotated[..., Match] or a
     plain type. A dataclass object takes only its fields' keys, and needs each one that has no default. Returns data
-    unchanged; raises ShipyardError with the JSON path of the first problem."""
+    unchanged; raises ShipyardError with the JSON path of the first problem. Raises TypeError for any other type
+    form, so a format can never use one that is not checked."""
     origin, args = get_origin(tp), get_args(tp)
     if origin is Annotated:
         load(args[0], data, path)
@@ -37,9 +38,12 @@ def load(tp, data, path):
     elif origin is Literal:
         if data not in args:
             fail(f"{path} must be one of {', '.join(map(str, args))}, not {data!r}")
-    elif origin is Union:  # Optional[X]: None or X
+    elif origin is Union:
+        members = [a for a in args if a is not type(None)]
+        if len(members) != 1:
+            raise TypeError(f"schemas.load does not support {tp}: of the unions, only Optional[X] is supported")
         if data is not None:
-            load(next(a for a in args if a is not type(None)), data, path)
+            load(members[0], data, path)
     elif origin is list:
         if not isinstance(data, list):
             fail(f"{path} must be a list")
@@ -58,6 +62,8 @@ def load(tp, data, path):
             fail(f"{path} is missing: {', '.join(missing)}")
         for k in data:
             load(hints[k], data[k], f"{path}.{k}")
+    elif origin is not None:
+        raise TypeError(f"schemas.load does not support {tp}")
     elif not isinstance(data, tp) or (isinstance(data, bool) and tp is not bool):  # bool is a kind of int
         fail(f"{path} must be {tp.__name__}, not {type(data).__name__}")
     return data
