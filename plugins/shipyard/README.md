@@ -39,19 +39,25 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 
 ## Requirements
 
-`python3` (stdlib only), `git` and `gh`.
+`python3` 3.9 or later (stdlib only), `git` and `gh`.
 
 ## Maintenance
 
 - Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
 - `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package:
   - `schemas.py` and `status.py`: pure. The stage file formats and their validation, and the state of each stage.
+    Each format is a dataclass in `schemas.py`. `load` checks a draft or stage file against it, and `sy template`
+    prints the templates generated from the drafts' classes.
   - `findings.py`: pure. The findings of a review, their state across its rounds, and the verdict they give.
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
 - Skills keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a plan entry or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
-- To change a format, increase the schema version (`@2`). The script refuses versions that it does not know.
+- To change a format, edit its dataclass in `schemas.py`. A field's type is its check: `Literal`, `Optional`
+  (the value may be null), `list[...]`, a dataclass, or `Annotated[str, Match(...)]`. A key may be left out only
+  when its field has a default. A field's template text goes in `field(metadata=text(...))`. Rules that compare
+  values stay in the `validate_*` functions. If the template changes, update `tests/golden/template-<kind>.json`.
+  Then increase the schema version (`@2`). The script refuses versions that it does not know.
 - Tests: `python3 -m unittest discover -s tests`.
   - `test_schemas.py` and `test_status.py` are fast unit tests of the pure modules `scripts/shipyard/schemas.py` and `scripts/shipyard/status.py`.
   - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
