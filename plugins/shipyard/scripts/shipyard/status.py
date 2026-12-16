@@ -1,0 +1,69 @@
+"""Pure: where an issue stands. Matches commits to the plan, and works out the state of each stage."""
+from .findings import verdict
+from .schemas import RE_ID, parse_deviation, valid_tdd
+
+
+def match_progress(plan, commits, head):
+    """Match commits (oldest first, each {sha, subject, trailers}) to the plan through their
+    Plan:, TDD:, Deviation:, Reviewed-by: and Fixes: trailers. Returns the `sy progress` result."""
+    out = {"head": head, "next": None, "commits": [], "extra": [], "errors": []}
+    if not plan:
+        return out
+    order = [c["id"] for c in plan["commits"]]
+    got, errors = {}, out["errors"]
+    for c in commits:
+        t, at = c["trailers"], f"{c['sha'][:7]} {c['subject']!r}"
+        devs = []
+        for v in t.get("deviation", []):
+            dev = parse_deviation(v)
+            if dev:
+                devs.append(dev)
+            else:
+                errors.append(f"{at}: a Deviation: trailer must be '<minor|flag>: <what> Why: <why>', not {v!r}")
+        fixes = []
+        for v in t.get("fixes", []):
+            if RE_ID["R"].match(v):
+                fixes.append(v)
+            else:
+                errors.append(f"{at}: a Fixes: trailer must name one finding, for example 'Fixes: R2', not {v!r}")
+        ids = t.get("plan", [])
+        if not ids:
+            if not devs:
+                errors.append(f"{at} has no Plan: trailer, so it needs a Deviation: trailer that says why it exists")
+            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "deviations": devs, "fixes": fixes})
+            continue
+        cid, want = ids[0], order[len(got)] if len(got) < len(order) else None
+        if len(ids) > 1:
+            errors.append(f"{at} has more than one Plan: trailer")
+        if cid not in order:
+            errors.append(f"{at}: Plan: {cid} is not in the plan")
+            continue
+        if cid in got:
+            errors.append(f"{at}: {cid} already has commit {got[cid]['sha'][:7]}")
+            continue
+        if cid != want:
+            errors.append(f"{at}: Plan: {cid} is out of plan order; the next commit in the plan is {want}")
+        tdd = (t.get("tdd") or [""])[0]
+        if not valid_tdd(tdd):
+            errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")
+        got[cid] = {"id": cid, "sha": c["sha"], "subject": c["subject"], "tdd": tdd or None, "deviations": devs,
+                    "reviewed_by": (t.get("reviewed-by") or [None])[0], "fixes": fixes}
+    out["commits"] = [got.get(cid, {"id": cid, "sha": None}) for cid in order]
+    out["next"] = next((c["id"] for c in out["commits"] if not c["sha"]), None)
+    return out
+
+
+def stages(grill, plan, plan_stale, review, stop, prog):
+    """Each stage as (key, label, state, detail). plan_stale: whether grill.json changed after the plan."""
+    out = [("grill", "Grill", "done" if grill else "not_started", f"{len(grill['decisions'])} decisions" if grill else "")]
+    out.append(("plan", "Plan", ("stale" if plan_stale else "done") if plan else "not_started",
+                f"{len(plan['commits'])} commits" + (", approved" if plan.get("approved") else "") if plan else ""))
+    n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
+    st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
+    out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))
+    if review:
+        out.append(("review", "Review", "stale" if review["rounds"][-1]["range"]["head_sha"] != prog["head"] else "done",
+                    verdict(review).replace("_", " ")))
+    else:
+        out.append(("review", "Review", "not_started", ""))
+    return out

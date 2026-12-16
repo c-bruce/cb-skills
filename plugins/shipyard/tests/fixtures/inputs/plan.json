@@ -1,0 +1,34 @@
+{
+  "commits": [
+    {
+      "id": "C1",
+      "title": "Add the texel size table",
+      "why": "D1",
+      "files": [
+        "src/gpu/textureFormats.ts"
+      ],
+      "decisions": [
+        "D1"
+      ],
+      "acceptance": [
+        "AC1"
+      ],
+      "tdd": "expected"
+    },
+    {
+      "id": "C2",
+      "title": "Warn once on unknown formats",
+      "why": "D2",
+      "files": [
+        "src/gpu/memoryTracker.ts"
+      ],
+      "decisions": [
+        "D2"
+      ],
+      "acceptance": [
+        "AC2"
+      ],
+      "tdd": "n/a: glue code"
+    }
+  ]
+}

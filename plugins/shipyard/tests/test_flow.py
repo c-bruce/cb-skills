@@ -1,0 +1,211 @@
+"""End-to-end test: a temp git repo, a bare origin and a stub gh on PATH."""
+import json, os, subprocess, sys, tempfile, textwrap, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SY = [sys.executable, os.path.join(HERE, "..", "scripts", "sy.py")]
+FIX = os.path.join(HERE, "fixtures", "inputs")
+
+STUB_GH = textwrap.dedent("""\
+    #!/usr/bin/env python3
+    import json, os, sys
+    a, state = sys.argv[1:], os.environ["STUB_STATE"]
+    open(os.path.join(state, "gh.log"), "a").write(json.dumps(a) + "\\n")
+    if a[:2] == ["issue", "view"]:
+        print(json.dumps({"number": 10, "title": "Tracker throws $(touch PWNED) on @octocat formats",
+                          "url": "https://github.com/o/demo/issues/10"}))
+    elif a[:2] == ["repo", "view"]:
+        print(json.dumps({"nameWithOwner": "o/demo", "defaultBranchRef": {"name": "main"}}))
+""")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+class Flow(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        bin_ = os.path.join(self.tmp, "bin")
+        os.makedirs(bin_)
+        with open(os.path.join(bin_, "gh"), "w", encoding="utf-8") as f:
+            f.write(STUB_GH)
+        os.chmod(os.path.join(bin_, "gh"), 0o755)
+        self.env = {**os.environ, "PATH": bin_ + os.pathsep + os.environ["PATH"], "STUB_STATE": self.tmp,
+                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        self.repo = os.path.join(self.tmp, "repo")
+        self.git("init", "-q", "--bare", os.path.join(self.tmp, "origin.git"), cwd=self.tmp)
+        self.git("init", "-q", "-b", "main", self.repo, cwd=self.tmp)
+        self.write("a.txt", "a\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "init")
+        self.git("remote", "add", "origin", os.path.join(self.tmp, "origin.git"))
+        self.git("push", "-q", "origin", "main")
+        self.d = os.path.join(self.repo, ".shipyard", "10")
+
+    def git(self, *args, cwd=None):
+        subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True)
+
+    def write(self, name, text):
+        with open(os.path.join(self.repo, name), "w") as f:
+            f.write(text)
+
+    def sy(self, *args, ok=True):
+        p = subprocess.run(SY + list(args), cwd=self.repo, env=self.env, capture_output=True, text=True)
+        if ok and p.returncode != 0:
+            self.fail(f"{args} failed: {p.stderr}")
+        if not ok and p.returncode == 0:
+            self.fail(f"{args} should fail")
+        return p.stdout + p.stderr
+
+    def commit(self, subject, *trailers):
+        with open(os.path.join(self.repo, "a.txt"), "a") as f:
+            f.write(subject + "\n")
+        self.git("add", "a.txt")
+        self.git("commit", "-qm", subject, "-m", "\n".join(("Refs: #10",) + trailers))
+
+    def progress(self, ok=True):
+        out = self.sy("progress", "--issue", "10", ok=ok)
+        return json.loads(out[:out.rindex("}") + 1])
+
+    def status(self):
+        return {k: v["state"] for k, v in json.loads(self.sy("status", "--issue", "10")).items()}
+
+    def test_full_chain(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "PWNED")))
+        self.sy("init", "--issue", "10")  # second call does nothing
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", ok=False)  # no grill yet
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan_uncovered.json"), "--issue", "10", ok=False)
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved")
+        self.assertTrue(json.loads(read(os.path.join(self.d, "plan.json")))["approved"])
+        self.assertEqual(self.status()["implement"], "not_started")
+        self.assertEqual(self.progress()["next"], "C1")
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen", "Reviewed-by: Jane <j@x>",
+                    "Deviation: minor: Renamed helper. Why: Clearer.",
+                    "Deviation: flag: Changed the public API. Why: AC2 needs it.")
+        prog = self.progress()
+        self.assertEqual(prog["next"], "C2")
+        self.assertEqual([x["impact"] for x in prog["commits"][0]["deviations"]], ["minor", "flag"])
+        self.assertEqual(prog["commits"][0]["reviewed_by"], "Jane <j@x>")
+        self.assertEqual(self.status()["implement"], "in_progress")
+        self.sy("packet", "--issue", "10", ok=False)  # C2 has no commit
+        # A bad trailer is an error, and sy progress fails. test_status covers each kind.
+        self.commit("bad")
+        self.assertTrue(any("no Plan: trailer" in x for x in self.progress(ok=False)["errors"]))
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.commit("fix: e2e", "Deviation: minor: Fixed the e2e setup for C2. Why: e2e failed.")
+        prog = self.progress()
+        self.assertIsNone(prog["next"])
+        self.assertEqual(prog["extra"][0]["subject"], "fix: e2e")
+        self.assertEqual(self.status()["implement"], "done")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(len(pkt["implementation"]["commits"][0]["deviations"]), 2)
+        self.assertEqual(len(pkt["implementation"]["extra"]), 1)
+        url = self.sy("render", "--issue", "10").strip()
+        self.assertTrue(url.startswith("file:///") and url.endswith("/.shipyard/10/report.html"), url)
+        report = read(os.path.join(self.d, "report.html"))
+        self.assertIn("Renamed helper.", report)
+        self.assertIn("Fixed the e2e setup for C2.", report)
+        self.assertIn("Changed the public API.", report)
+        self.write("a.txt", "reviewer edit\n")
+        self.assertIn("working tree changed during the review: a.txt",
+                      self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
+        self.git("checkout", "--", "a.txt")
+        self.git("commit", "-q", "--allow-empty", "-m", "moved")
+        self.assertIn("HEAD moved during the review",
+                      self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.assertIn("verdict", self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False))
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done"})
+        rv = json.loads(read(os.path.join(self.d, "review.json")))
+        self.assertEqual([r["n"] for r in rv["rounds"]], [1])
+        self.assertEqual(rv["rounds"][0]["range"], pkt["range"])
+        self.assertEqual({f["state"] for f in rv["findings"]}, {"open"})
+        # A second round builds on the first. A Fixes: trailer is a claim that the reviewer checks.
+        self.commit("fix: assert the count", "Deviation: minor: Asserted the count. Why: review.", "Fixes: R1")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual([f["id"] for f in pkt["previous_findings"]], ["R1", "R2"])
+        self.assertEqual(set(pkt["previous_findings"][0]),
+                         {"id", "severity", "category", "file", "line", "finding", "state", "fix_claims"})
+        self.assertEqual([c["subject"] for c in pkt["previous_findings"][0]["fix_claims"]], ["fix: assert the count"])
+        self.assertEqual(pkt["previous_findings"][1]["fix_claims"], [])
+        again = json.loads(read(os.path.join(FIX, "review.json")))
+        again["findings"], again["coverage"][1]["met"] = [], "yes"
+        again["previous"] = [{"id": "R1", "state": "open", "evidence": "..."}]
+        p = os.path.join(self.tmp, "again.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(again, f)
+        self.assertIn("missing: R2", self.sy("put", "review", p, "--issue", "10", ok=False))
+        again["previous"] = [{"id": "R1", "state": "fixed", "evidence": "Asserted."}, {"id": "R2", "state": "open"}]
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(again, f)
+        self.sy("put", "review", p, "--issue", "10")
+        rv = json.loads(read(os.path.join(self.d, "review.json")))
+        self.assertEqual([r["n"] for r in rv["rounds"]], [1, 2])
+        self.assertEqual([(f["id"], f["state"]) for f in rv["findings"]], [("R1", "fixed"), ("R2", "open")])
+        # Only the user accepts a finding, with a reason; the packet passes the reason on.
+        self.sy("resolve", "R2", "--accepted", "--issue", "10", ok=False)
+        self.sy("resolve", "R2", "--accepted", "--reason", "A Set is not worth it here.", "--issue", "10")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]["state"], "accepted")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual([(f["id"], f["state"], f["reason"]) for f in pkt["previous_findings"]],
+                         [("R2", "accepted", "A Set is not worth it here.")])
+        self.sy("resolve", "R2", "--reopen", "--issue", "10")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]["state"], "open")
+        # A changed grill makes the plan stale.
+        g = json.loads(read(os.path.join(FIX, "grill.json")))
+        g["outcome"] = "Changed."
+        p = os.path.join(self.tmp, "g2.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(g, f)
+        self.sy("put", "grill", p, "--issue", "10")
+        self.assertEqual(self.status()["plan"], "stale")
+        self.assertEqual(json.loads(self.sy("status", "--issue", "10"))["plan"]["changed"], ["grill.json"])
+        self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
+        # A new commit leaves the review stale.
+        self.commit("later", "Deviation: minor: Later change. Why: test.")
+        self.assertEqual(self.status()["review"], "stale")
+
+    def test_stop_and_review_only(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.sy("stop", "--issue", "10", ok=False)  # needs --reason
+        self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
+        self.assertEqual(self.status()["implement"], "stopped")
+        full = json.loads(self.sy("status", "--issue", "10"))
+        self.assertEqual(full["implement"]["reason"], "C1 would change D2.")
+        self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
+        self.sy("stop", "--issue", "10", "--clear")
+        self.assertEqual(self.status()["implement"], "not_started")
+        # Review-only: a fresh issue folder with no plan or implementation.
+        self.sy("init", "--issue", "10", "--check", "test=make test", "--force")
+        for k in ("grill", "plan"):
+            os.remove(os.path.join(self.d, f"{k}.json"))
+        self.commit("fix: small change")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertIsNone(pkt["plan"])
+        self.sy("put", "review", os.path.join(FIX, "review_no_plan.json"), "--issue", "10")
+        self.assertEqual(self.status()["review"], "done")
+
+    def test_bad_config_and_dirty_tree(self):
+        self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))
+        self.git("add", ".")
+        self.git("commit", "-qm", "cfg")
+        self.assertIn("may only have the key checks", self.sy("init", "--issue", "10", ok=False))
+        self.write(".shipyard.json", json.dumps({"checks": [{"name": "test", "cmd": "make test"}]}))
+        self.assertIn("not clean", self.sy("init", "--issue", "10", ok=False))
+        self.git("commit", "-qam", "cfg2")
+        self.sy("init", "--issue", "10")
+
+
+if __name__ == "__main__":
+    unittest.main()

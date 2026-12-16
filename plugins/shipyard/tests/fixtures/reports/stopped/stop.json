@@ -1,0 +1,6 @@
+{
+  "schema": "shipyard/stop@1",
+  "commit": "C2",
+  "reason": "C2 would change D2: the logger cannot be imported here. Choose: pass a warn callback, or allow the import.",
+  "head_sha": "6d7fd8df14d9b4039f44aa0c1b5f52408e3f257f"
+}

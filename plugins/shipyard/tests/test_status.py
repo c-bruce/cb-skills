@@ -1,0 +1,110 @@
+"""Unit tests for the pure progress matching and stage states in shipyard.status."""
+import json, os, sys, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+from shipyard.git import parse_log  # noqa: E402
+from shipyard.status import match_progress, stages  # noqa: E402
+
+with open(os.path.join(HERE, "fixtures", "inputs", "plan.json"), encoding="utf-8") as f:
+    PLAN = json.load(f)  # C1 then C2
+
+
+def commit(n, *trailers, subject=None):
+    t = {}
+    for line in trailers:
+        k, _, v = line.partition(": ")
+        t.setdefault(k.lower(), []).append(v)
+    return {"sha": f"{n:040x}", "subject": subject or f"commit {n}", "trailers": t}
+
+
+C1 = commit(1, "Plan: C1", "TDD: red-seen")
+
+
+class Progress(unittest.TestCase):
+    def test_no_plan(self):
+        self.assertEqual(match_progress(None, [commit(1)], "h"),
+                         {"head": "h", "next": None, "commits": [], "extra": [], "errors": []})
+
+    def test_next(self):
+        self.assertEqual(match_progress(PLAN, [], "h")["next"], "C1")
+        p = match_progress(PLAN, [C1], "h")
+        self.assertEqual((p["next"], p["errors"]), ("C2", []))
+        p = match_progress(PLAN, [C1, commit(2, "Plan: C2", "TDD: n/a: glue")], "h")
+        self.assertIsNone(p["next"])
+
+    def test_record(self):
+        c = commit(1, "Plan: C1", "TDD: red-seen", "Reviewed-by: Jane <j@x>",
+                   "Deviation: minor: Renamed helper. Why: Clearer.", "Deviation: flag: Changed the API. Why: AC2.")
+        got = match_progress(PLAN, [c], "h")["commits"][0]
+        self.assertEqual(got["reviewed_by"], "Jane <j@x>")
+        self.assertEqual([d["impact"] for d in got["deviations"]], ["minor", "flag"])
+
+    def test_extra(self):
+        fix = commit(3, "Deviation: minor: Fixed e2e for C1. Why: e2e failed.", subject="fix: e2e")
+        p = match_progress(PLAN, [C1, fix], "h")
+        self.assertEqual(p["extra"][0]["subject"], "fix: e2e")
+        self.assertEqual(p["errors"], [])
+
+    def test_fixes(self):
+        planned = commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2")
+        fix = commit(3, "Deviation: minor: Asserted the count. Why: review.", "Fixes: R1", "Fixes: R3", subject="fix: R1")
+        p = match_progress(PLAN, [planned, fix], "h")
+        self.assertEqual((p["commits"][0]["fixes"], p["extra"][0]["fixes"]), (["R2"], ["R1", "R3"]))
+        self.assertEqual(p["errors"], [])
+
+    def test_errors(self):
+        for commits, error in [([commit(2, "Plan: C2", "TDD: red-seen")], "out of plan order"),
+                               ([C1, commit(2, "Plan: C9", "TDD: red-seen")], "not in the plan"),
+                               ([C1, commit(2, "Plan: C1", "TDD: red-seen")], "already has commit"),
+                               ([commit(1, "Plan: C1")], "TDD: trailer"),
+                               ([commit(1, "Plan: C1", "Plan: C2", "TDD: red-seen")], "more than one Plan:"),
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Deviation: big")], "Deviation: trailer must"),
+                               ([commit(1)], "no Plan: trailer"),
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must")]:
+            errors = match_progress(PLAN, commits, "h")["errors"]
+            self.assertTrue(any(error in x for x in errors), (error, errors))
+
+
+class Log(unittest.TestCase):
+    def test_parse_log(self):
+        text = ("a" * 40 + "\x1ffeat: C1\x1fPlan: C1\nTDD: red-seen\nDeviation: minor: x Why: y\n\x1e\n"
+                + "b" * 40 + "\x1ffix: e2e\x1f\x1e")
+        self.assertEqual(parse_log(text), [
+            {"sha": "a" * 40, "subject": "feat: C1",
+             "trailers": {"plan": ["C1"], "tdd": ["red-seen"], "deviation": ["minor: x Why: y"]}},
+            {"sha": "b" * 40, "subject": "fix: e2e", "trailers": {}}])
+
+    def test_trailer_keys_ignore_case(self):
+        self.assertEqual(parse_log("c" * 40 + "\x1fs\x1fREVIEWED-BY: Jane <j@x>\x1e")[0]["trailers"],
+                         {"reviewed-by": ["Jane <j@x>"]})
+
+
+GRILL = {"decisions": [{}], "acceptance": []}
+REVIEW = {"rounds": [{"n": 1, "range": {"head_sha": "h"}, "questions": []}], "findings": []}
+
+
+def states(plan=PLAN, plan_stale=False, review=None, stop=None, commits=()):
+    prog = match_progress(plan, list(commits), "h")
+    return {k: st for k, _, st, _ in stages(GRILL, plan, plan_stale, review, stop, prog)}
+
+
+class Stages(unittest.TestCase):
+    def test_implement(self):
+        self.assertEqual(states()["implement"], "not_started")
+        self.assertEqual(states(commits=[C1])["implement"], "in_progress")
+        self.assertEqual(states(commits=[C1, commit(2, "Plan: C2", "TDD: n/a: glue")])["implement"], "done")
+        self.assertEqual(states(stop={"reason": "x"}, commits=[C1])["implement"], "stopped")
+
+    def test_stale(self):
+        self.assertEqual(states(plan_stale=True)["plan"], "stale")
+        self.assertEqual(states(review=REVIEW)["review"], "done")
+        self.assertEqual(states(review={**REVIEW, "rounds": [{**REVIEW["rounds"][0], "range": {"head_sha": "old"}}]})["review"], "stale")
+
+    def test_nothing_yet(self):
+        self.assertEqual(states(plan=None), {"grill": "done", "plan": "not_started", "implement": "not_started",
+                                             "review": "not_started"})
+
+
+if __name__ == "__main__":
+    unittest.main()

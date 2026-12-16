@@ -1,0 +1,10 @@
+{
+  "name": "shipyard",
+  "version": "1.3.0",
+  "description": "Take a GitHub issue from a grill to a reviewed branch: plan commits, implement with TDD, and review with a fresh agent, with one HTML report for all stages.",
+  "license": "MIT",
+  "author": {
+    "name": "Callum Bruce",
+    "url": "https://github.com/c-bruce"
+  }
+}

@@ -1,0 +1,194 @@
+"""Pure: the stage file formats, their validation, and parsing of small values. No file or git access."""
+import re
+
+from . import ShipyardError
+
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
+SEV_ORDER = {"blocking": 0, "important": 1, "nit": 2, "suggestion": 3}
+VERDICTS = ("approve", "approve_with_comments", "changes_requested")
+CONFIG = ".shipyard.json"
+
+RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
+RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
+RE_CHECK = re.compile(r"^[\w-]+$")
+RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
+
+TEMPLATES = {
+    "grill": {
+        "outcome": "One sentence: what is true when the issue is complete.",
+        "decisions": [{"id": "D1", "decision": "...", "rationale": "...", "rejected": "Alternatives not accepted, or null"}],
+        "acceptance": [{"id": "AC1", "criterion": "...", "test": "The test that proves it, e.g. file > test name"}],
+        "out_of_scope": ["..."],
+        "risks": ["..."],
+    },
+    "plan": {"commits": [{"id": "C1", "title": "...", "why": "...", "files": ["path"], "decisions": ["D1"],
+                          "acceptance": ["AC1"], "tdd": "expected | n/a: <reason>"}]},
+    "review": {
+        "verdict": "approve | approve_with_comments | changes_requested",
+        "summary": "Two or three sentences.",
+        "plan_fidelity": "One or two sentences, or null if there is no plan.",
+        "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
+        "findings": [{"id": "N1, N2, ... for each new finding", "severity": "blocking | important | nit | suggestion",
+                      "category": "correctness | decision | scope | tests | health | security | other",
+                      "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
+                      "finding": "...", "evidence": "...",
+                      "suggestion": "..."}],
+        "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 if superseded, else null",
+                      "evidence": "..."}],
+        "questions": ["Decisions that only the user can make."],
+    },
+}
+
+
+def fail(msg):
+    raise ShipyardError(msg)
+
+
+def need(obj, keys, where):
+    if not isinstance(obj, dict):
+        fail(f"{where} must be an object")
+    missing = [k for k in keys if k not in obj]
+    if missing:
+        fail(f"{where} is missing: {', '.join(missing)}")
+
+
+def check_ids(items, prefix, where):
+    if not isinstance(items, list):
+        fail(f"{where} must be a list")
+    seen = set()
+    for it in items:
+        i = it.get("id") if isinstance(it, dict) else None
+        if not isinstance(i, str) or not RE_ID[prefix].match(i) or i in seen:
+            fail(f"{where}: bad or duplicate id {i!r} (use {prefix}1, {prefix}2, ...)")
+        seen.add(i)
+    return seen
+
+
+def validate_grill(g):
+    need(g, ["outcome", "decisions", "acceptance", "out_of_scope", "risks"], "grill (the grill must cover all)")
+    if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
+        fail("grill needs an outcome, one or more decisions and one or more criteria")
+    check_ids(g["decisions"], "D", "decisions")
+    check_ids(g["acceptance"], "AC", "acceptance")
+    for x in g["decisions"]:
+        need(x, ["decision", "rationale", "rejected"], f"decision {x['id']}")
+    for x in g["acceptance"]:
+        need(x, ["criterion", "test"], f"criterion {x['id']}")
+
+
+def validate_plan(p, g):
+    need(p, ["commits"], "plan")
+    if not p["commits"]:
+        fail("plan needs one or more commits")
+    check_ids(p["commits"], "C", "commits")
+    d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
+    for c in p["commits"]:
+        need(c, ["title", "why", "files", "decisions", "acceptance", "tdd"], f"commit {c['id']}")
+        if not (c["tdd"] == "expected" or str(c["tdd"]).startswith("n/a:")):
+            fail(f"commit {c['id']}: tdd must be expected or 'n/a: <reason>'")
+        bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
+        if bad:
+            fail(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
+    covered = {x for c in p["commits"] for x in c["decisions"] + c["acceptance"]}
+    if (d_ids | a_ids) - covered:
+        fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
+
+
+def validate_review(r, plan, grill, prior=None):
+    """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
+    need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "previous", "questions"], "review")
+    if r["verdict"] not in VERDICTS:
+        fail(f"verdict must be one of {', '.join(VERDICTS)}")
+    new_ids = check_ids(r["findings"], "N", "findings")
+    c_ids = {c["id"] for c in plan["commits"]} if plan else set()
+    for f in r["findings"]:
+        need(f, ["severity", "finding"], f"finding {f['id']}")
+        if f["severity"] not in SEV_ORDER:
+            fail(f"finding {f['id']}: severity must be blocking, important, nit or suggestion")
+        if f.get("commit") and f["commit"] not in c_ids:
+            fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
+    was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
+    if not isinstance(r["previous"], list):
+        fail("previous must be a list")
+    seen = set()
+    for p in r["previous"]:
+        need(p, ["id", "state"], "each entry in previous")
+        if p["id"] not in was_open or p["id"] in seen:
+            fail(f"previous: {p['id']} is not an open finding from an earlier round, or is listed twice")
+        seen.add(p["id"])
+        if p["state"] not in ("open", "fixed", "superseded"):
+            fail(f"previous {p['id']}: state must be open, fixed or superseded; only the user can accept a finding")
+        if p["state"] == "superseded" and p.get("by") not in new_ids:
+            fail(f"previous: superseded {p['id']} needs by, naming the new finding (N1, ...) that replaces it")
+    missing = [i for i in was_open if i not in seen]
+    if missing:
+        fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
+    for c in r["coverage"]:
+        if not isinstance(c.get("ac"), str):
+            fail("each coverage entry needs an ac, for example AC1")
+        if c.get("met") not in ("yes", "partial", "no"):
+            fail(f"coverage {c.get('ac')}: met must be yes, partial or no")
+    if grill:
+        want, got = [x["id"] for x in grill["acceptance"]], [c.get("ac") for c in r["coverage"]]
+        if sorted(got) != sorted(want):
+            fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(map(str, got)) or 'none'}")
+        for f in r["findings"]:
+            if f.get("ac") and f["ac"] not in want:
+                fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
+
+
+def validate_round(review, grill):
+    """Check the latest round of a merged review against the findings that are open, or accepted, after it."""
+    last, still = review["rounds"][-1], [f for f in review["findings"] if f["state"] == "open"]
+    if grill:
+        known = still + [f for f in review["findings"] if f["state"] == "accepted"]
+        for c in last["coverage"]:
+            sevs = {f["severity"] for f in known if f.get("ac") == c["ac"]}
+            if c["met"] == "no" and "blocking" not in sevs:
+                fail(f'coverage {c["ac"]} is not met, so it needs an open or accepted blocking finding with "ac": "{c["ac"]}"')
+            if c["met"] == "partial" and not sevs & {"blocking", "important"}:
+                fail(f'coverage {c["ac"]} is partial, so it needs an open or accepted blocking or important finding with '
+                     f'"ac": "{c["ac"]}"')
+    if any(f["severity"] == "blocking" for f in still) and last["verdict"] != "changes_requested":
+        fail("an open blocking finding needs verdict changes_requested")
+
+
+def parse_checks(items, when):
+    out = []
+    for c in items or []:
+        name, sep, cmd = c.partition("=")
+        if not sep or not RE_CHECK.match(name) or not cmd.strip():
+            fail(f"a check must be NAME=COMMAND, got {c!r}")
+        out.append({"name": name, "cmd": cmd.strip(), "when": when})
+    return out
+
+
+def validate_config(cfg):
+    """The checks in a parsed .shipyard.json."""
+    if not isinstance(cfg, dict) or set(cfg) - {"checks"}:
+        fail(f"{CONFIG} may only have the key checks")
+    for c in cfg.get("checks", []):
+        if not (isinstance(c, dict) and RE_CHECK.match(str(c.get("name"))) and isinstance(c.get("cmd"), str)
+                and c.get("when", "commit") in ("commit", "final")):
+            fail(f"{CONFIG}: each check needs name, cmd and an optional when (commit or final)")
+    return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
+
+
+def parse_deviation(value):
+    """A Deviation: trailer value as a dict, or None if it is malformed."""
+    m = RE_DEV.match(value)
+    return {"impact": m[1], "what": m[2], "why": m[3]} if m else None
+
+
+def valid_tdd(value):
+    return value == "red-seen" or (value.startswith("n/a:") and len(value) > 5)
+
+
+def safe_url(u):
+    return u if isinstance(u, str) and RE_URL.match(u) else None
+
+
+def slug(title):
+    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
+    return s or "issue"

@@ -1,0 +1,60 @@
+# Shipyard
+
+A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch.
+
+| Skill | Does | Writes |
+|---|---|---|
+| `/shipyard:plan` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `grill.json`, `plan.json` |
+| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. Autonomous, or user-review per commit. | commits with trailers |
+| `/shipyard:review` | A separate agent with a new context reviews the branch. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
+
+Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first.
+
+The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
+
+The four phases of the reviewer's `code-review` method are adapted from [code-review-skill](https://github.com/awesome-skills/code-review-skill) by awesome-skills (MIT).
+
+## Files
+
+Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/exclude`.
+
+- `work.json`: issue, base, branch and checks. Written by `sy init`.
+- One stage file for each skill. Each stage file has one owner.
+- `stop.json`: why implement stopped. Written by `sy stop`, removed by `sy stop --clear`.
+- `report.html`: made again after each change.
+
+Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
+
+Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit.
+
+Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
+
+## Repo config (optional)
+
+`.shipyard.json` in the repo root:
+
+```json
+{"checks": [{"name": "test", "cmd": "npm test"}, {"name": "e2e", "cmd": "npm run e2e", "when": "final"}]}
+```
+
+## Requirements
+
+`python3` (stdlib only), `git` and `gh`.
+
+## Maintenance
+
+- Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
+- `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package:
+  - `schemas.py` and `status.py`: pure. The stage file formats and their validation, and the state of each stage.
+  - `findings.py`: pure. The findings of a review, their state across its rounds, and the verdict they give.
+  - `store.py` and `git.py`: file, git and gh input/output.
+  - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
+  - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
+- Skills keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a plan entry or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
+- To change a format, increase the schema version (`@2`). The script refuses versions that it does not know.
+- Tests: `python3 -m unittest discover -s tests`.
+  - `test_schemas.py` and `test_status.py` are fast unit tests of the pure modules `scripts/shipyard/schemas.py` and `scripts/shipyard/status.py`.
+  - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
+  - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
+  - `test_methods.py` checks the method blocks in the skills: their tags and headings, that no body names shipyard, and that each method is named outside its block.
+  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.

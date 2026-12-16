@@ -1,0 +1,19 @@
+{
+  "commits": [
+    {
+      "id": "C1",
+      "title": "Add the texel size table",
+      "why": "D1",
+      "files": [
+        "src/gpu/textureFormats.ts"
+      ],
+      "decisions": [
+        "D1"
+      ],
+      "acceptance": [
+        "AC1"
+      ],
+      "tdd": "expected"
+    }
+  ]
+}
