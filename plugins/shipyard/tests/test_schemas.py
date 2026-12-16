@@ -1,7 +1,7 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
-import copy, json, os, sys, unittest
+import copy, itertools, json, os, sys, unittest
 from dataclasses import dataclass, field
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union, get_args
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -153,6 +153,31 @@ class Review(unittest.TestCase):
         self.check(r, "previous R1: by is only for superseded; set it to null", self.r1)
         r["previous"][0]["state"] = "open"
         self.check(r, "previous R1: by is only for superseded; set it to null", self.r1)
+
+    def test_merge_never_crashes_on_a_valid_answer(self):
+        """Over every cross-reference a second-round answer can make, validate_review rejects the answer with a
+        ShipyardError, or merge and validate_round run without raising anything else."""
+        r2 = findings.merge(self.r1, dict(self.again(R1="open", R2="open"), findings=self.review["findings"][:1]), RANGE)
+        prior = findings.resolve(r2, "R3", "accepted", "Fine as it is.")  # R1, R2 open; R3 accepted
+        entries = [None] + [(state, by) for state in get_args(s.ReviewerState) for by in (None, "N1", "N9")]
+        unlisted = [None, ("open", None)]  # R3 and R9 are not open, so any entry for them is rejected
+        merged = 0
+        for new in ([], self.review["findings"][:1]):
+            for picks in itertools.product(entries, entries, unlisted, unlisted):
+                r = self.again()
+                r["findings"] = copy.deepcopy(new)
+                r["previous"] = [{"id": i, "state": e[0], "by": e[1], "evidence": "..."}
+                                 for i, e in zip(("R1", "R2", "R3", "R9"), picks) if e]
+                try:
+                    s.validate_review(r, self.plan, self.grill, prior)
+                except ShipyardError:
+                    continue
+                try:
+                    s.validate_round(findings.merge(prior, r, RANGE), self.grill)
+                except ShipyardError:
+                    pass
+                merged += 1
+        self.assertGreater(merged, 0)
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
