@@ -1,5 +1,7 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
 import copy, json, os, sys, unittest
+from dataclasses import dataclass
+from typing import Literal, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -140,6 +142,71 @@ class Review(unittest.TestCase):
         r1 = copy.deepcopy(self.r1)
         r1["findings"][0]["severity"] = "blocking"
         self.check_round(self.again(R1="open", R2="open"), "needs verdict changes_requested", r1)
+
+
+@dataclass
+class Inner:
+    id: s.NId
+    severity: Literal["blocking", "nit"]
+    line: Optional[int]
+
+
+@dataclass
+class Outer:
+    name: str
+    items: list[Inner]
+    when: Literal["commit", "final"] = "commit"
+
+
+class Loader(unittest.TestCase):
+    def ok(self):
+        return {"name": "x", "items": [{"id": "N1", "severity": "nit", "line": 3}, {"id": "N2", "severity": "nit", "line": None}]}
+
+    def bad(self, change, error):
+        data = self.ok()
+        change(data)
+        with self.assertRaisesRegex(ShipyardError, error):
+            s.load(Outer, data, "outer")
+
+    def test_valid_data_comes_back_unchanged(self):
+        data = self.ok()
+        self.assertIs(s.load(Outer, data, "outer"), data)
+        self.assertEqual(data, self.ok())
+
+    def test_unknown_key(self):
+        self.bad(lambda d: d["items"][1].update(severty="nit"), r"^outer\.items\[1\]\.severty is not a known key$")
+        self.bad(lambda d: d.update(extra=1), r"^outer\.extra is not a known key$")
+
+    def test_missing_key(self):
+        self.bad(lambda d: d["items"][0].pop("line"), r"^outer\.items\[0\] is missing: line$")
+        self.bad(lambda d: d.pop("name"), r"^outer is missing: name$")
+
+    def test_default_lets_a_key_be_left_out(self):
+        s.load(Outer, self.ok(), "outer")
+        self.bad(lambda d: d.update(when="sometimes"), r"^outer\.when must be one of commit, final, not 'sometimes'$")
+
+    def test_wrong_type(self):
+        self.bad(lambda d: d.update(name=1), r"^outer\.name must be str, not int$")
+        self.bad(lambda d: d.update(items={}), r"^outer\.items must be a list$")
+        self.bad(lambda d: d["items"].append("N3"), r"^outer\.items\[2\] must be an object$")
+        self.bad(lambda d: d["items"][0].update(line="3"), r"^outer\.items\[0\]\.line must be int, not str$")
+        with self.assertRaisesRegex(ShipyardError, r"^outer must be an object$"):
+            s.load(Outer, [], "outer")
+
+    def test_wrong_literal(self):
+        self.bad(lambda d: d["items"][0].update(severity="major"),
+                 r"^outer\.items\[0\]\.severity must be one of blocking, nit, not 'major'$")
+
+    def test_bad_id(self):
+        self.bad(lambda d: d["items"][1].update(id="C3"), r"^outer\.items\[1\]\.id: 'C3' does not match \^N\\d\+\$$")
+        self.bad(lambda d: d["items"][1].update(id=3), r"^outer\.items\[1\]\.id must be str, not int$")
+
+    def test_bool_is_not_int(self):
+        self.bad(lambda d: d["items"][0].update(line=True), r"^outer\.items\[0\]\.line must be int, not bool$")
+
+    def test_optional_takes_null_or_its_type(self):
+        self.bad(lambda d: d.update(name=None), r"^outer\.name must be str, not NoneType$")
+        self.bad(lambda d: d["items"][1].update(line=1.5), r"line must be int, not float$")
 
 
 class Templates(unittest.TestCase):

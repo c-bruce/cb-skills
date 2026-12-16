@@ -1,5 +1,6 @@
 """Pure: the stage file formats, their validation, and parsing of small values. No file or git access."""
-import re
+import dataclasses, re
+from typing import Annotated, Literal, Union, get_args, get_origin, get_type_hints
 
 from . import ShipyardError
 
@@ -13,6 +14,54 @@ RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$"
 RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
 RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
+
+
+class Match:
+    """An Annotated marker: the string must match the pattern."""
+    def __init__(self, pattern):
+        self.re = re.compile(pattern)
+
+
+DId, AcId, CId, RId, NId = (Annotated[str, Match(RE_ID[p].pattern)] for p in ("D", "AC", "C", "R", "N"))
+
+
+def load(tp, data, path):
+    """Check JSON data against tp: a dataclass, list[...], Optional[...], Literal[...], Annotated[..., Match] or a
+    plain type. A dataclass object takes only its fields' keys, and needs each one that has no default. Returns data
+    unchanged; raises ShipyardError with the JSON path of the first problem."""
+    origin, args = get_origin(tp), get_args(tp)
+    if origin is Annotated:
+        load(args[0], data, path)
+        for m in args[1:]:
+            if isinstance(m, Match) and not m.re.match(data):
+                fail(f"{path}: {data!r} does not match {m.re.pattern}")
+    elif origin is Literal:
+        if data not in args:
+            fail(f"{path} must be one of {', '.join(map(str, args))}, not {data!r}")
+    elif origin is Union:  # Optional[X]: None or X
+        if data is not None:
+            load(next(a for a in args if a is not type(None)), data, path)
+    elif origin is list:
+        if not isinstance(data, list):
+            fail(f"{path} must be a list")
+        for i, x in enumerate(data):
+            load(args[0], x, f"{path}[{i}]")
+    elif dataclasses.is_dataclass(tp):
+        if not isinstance(data, dict):
+            fail(f"{path} must be an object")
+        fields, hints = {f.name: f for f in dataclasses.fields(tp)}, get_type_hints(tp, include_extras=True)
+        for k in data:
+            if k not in fields:
+                fail(f"{path}.{k} is not a known key")
+        missing = [k for k, f in fields.items() if k not in data
+                   and f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING]
+        if missing:
+            fail(f"{path} is missing: {', '.join(missing)}")
+        for k in data:
+            load(hints[k], data[k], f"{path}.{k}")
+    elif not isinstance(data, tp) or (isinstance(data, bool) and tp is not bool):  # bool is a kind of int
+        fail(f"{path} must be {tp.__name__}, not {type(data).__name__}")
+    return data
 
 TEMPLATES = {
     "grill": {
