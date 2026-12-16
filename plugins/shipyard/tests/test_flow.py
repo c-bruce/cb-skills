@@ -137,12 +137,13 @@ class Flow(unittest.TestCase):
         self.assertEqual(pkt["previous_findings"][1]["fix_claims"], [])
         again = json.loads(read(os.path.join(FIX, "review.json")))
         again["findings"], again["coverage"][1]["met"] = [], "yes"
-        again["previous"] = [{"id": "R1", "state": "open", "evidence": "..."}]
+        again["previous"] = [{"id": "R1", "state": "open", "by": None, "evidence": "..."}]
         p = os.path.join(self.tmp, "again.json")
         with open(p, "w", encoding="utf-8") as f:
             json.dump(again, f)
         self.assertIn("missing: R2", self.sy("put", "review", p, "--issue", "10", ok=False))
-        again["previous"] = [{"id": "R1", "state": "fixed", "evidence": "Asserted."}, {"id": "R2", "state": "open"}]
+        again["previous"] = [{"id": "R1", "state": "fixed", "by": None, "evidence": "Asserted."},
+                             {"id": "R2", "state": "open", "by": None, "evidence": "Still there."}]
         with open(p, "w", encoding="utf-8") as f:
             json.dump(again, f)
         self.sy("put", "review", p, "--issue", "10")
@@ -200,7 +201,7 @@ class Flow(unittest.TestCase):
         self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))
         self.git("add", ".")
         self.git("commit", "-qm", "cfg")
-        self.assertIn("may only have the key checks", self.sy("init", "--issue", "10", ok=False))
+        self.assertIn(".shipyard.json.protect is not a known key", self.sy("init", "--issue", "10", ok=False))
         self.write(".shipyard.json", json.dumps({"checks": [{"name": "test", "cmd": "make test"}]}))
         self.assertIn("not clean", self.sy("init", "--issue", "10", ok=False))
         self.git("commit", "-qam", "cfg2")

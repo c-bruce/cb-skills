@@ -26,9 +26,10 @@ class Grill(unittest.TestCase):
         g = fixture("grill.json")
         for change, error in [(lambda g: g.pop("risks"), "missing: risks"),
                               (lambda g: g.update(decisions=[]), "one or more decisions"),
-                              (lambda g: g["decisions"].append(dict(g["decisions"][0])), "duplicate id 'D1'"),
-                              (lambda g: g["acceptance"][0].update(id="X1"), "bad or duplicate id 'X1'"),
-                              (lambda g: g["acceptance"][0].pop("test"), "criterion AC1 is missing: test")]:
+                              (lambda g: g["decisions"].append(dict(g["decisions"][0])), r"grill\.decisions\[2\]\.id: 'D1' is a duplicate"),
+                              (lambda g: g["acceptance"][0].update(id="X1"), r"grill\.acceptance\[0\]\.id: 'X1' does not match"),
+                              (lambda g: g["acceptance"][0].pop("test"), r"grill\.acceptance\[0\] is missing: test"),
+                              (lambda g: g.update(notes="x"), r"grill\.notes is not a known key")]:
             bad = copy.deepcopy(g)
             change(bad)
             with self.assertRaisesRegex(ShipyardError, error):
@@ -47,7 +48,7 @@ class Plan(unittest.TestCase):
             s.validate_plan(fixture("plan_uncovered.json"), self.grill)
 
     def test_rejects(self):
-        for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), "tdd must be expected"),
+        for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), r"plan\.commits\[0\]\.tdd: 'maybe' does not match"),
                               (lambda p: p["commits"][0]["decisions"].append("D9"), "unknown ids: D9"),
                               (lambda p: p.update(commits=[]), "one or more commits")]:
             bad = copy.deepcopy(self.plan)
@@ -90,10 +91,10 @@ class Review(unittest.TestCase):
         r["coverage"] = r["coverage"][:1]
         self.check(r, "one entry for each criterion")
         del r["coverage"][0]["ac"]
-        self.check(r, "each coverage entry needs an ac")
+        self.check(r, r"review\.coverage\[0\] is missing: ac")
         r = copy.deepcopy(self.review)
         r["coverage"][0]["met"] = "mostly"
-        self.check(r, "met must be yes, partial or no")
+        self.check(r, r"review\.coverage\[0\]\.met must be one of yes, partial, no, not 'mostly'")
 
     def test_finding_for_each_unmet_criterion(self):
         r = copy.deepcopy(self.review)
@@ -110,7 +111,16 @@ class Review(unittest.TestCase):
         self.check(r, "commit C9 is not in the plan")
         r = copy.deepcopy(self.review)
         r["findings"][0]["id"] = "R1"
-        self.check(r, "bad or duplicate id 'R1'")
+        self.check(r, r"review\.findings\[0\]\.id: 'R1' does not match")
+        r = copy.deepcopy(self.review)
+        r["findings"][1]["id"] = "N1"
+        self.check(r, r"review\.findings\[1\]\.id: 'N1' is a duplicate")
+        r = copy.deepcopy(self.review)
+        r["findings"][0]["severty"] = r["findings"][0].pop("severity")
+        self.check(r, r"review\.findings\[0\]\.severty is not a known key")
+        r = copy.deepcopy(self.review)
+        r["findings"][0]["line"] = True
+        self.check(r, r"review\.findings\[0\]\.line must be int, not bool")
         r = copy.deepcopy(self.review)
         r["findings"][0]["severity"] = "blocking"
         self.check_round(r, "needs verdict changes_requested")
@@ -122,11 +132,20 @@ class Review(unittest.TestCase):
         self.check(self.again(R1="open"), "R1 is not an open finding")
 
     def test_previous_states(self):
-        self.check(self.again(R1="accepted", R2="open"), "only the user can accept", self.r1)
+        self.check(self.again(R1="accepted", R2="open"), r"review\.previous\[0\]\.state must be one of open, fixed, superseded", self.r1)
         r = self.again(R1="superseded", R2="open")
         self.check(r, "superseded R1 needs by", self.r1)
         r["previous"][0]["by"] = "N1"
         self.check(r, "superseded R1 needs by", self.r1)
+
+    def test_by_must_be_new_finding_id(self):
+        """A by that is not a new finding's ID is a ShipyardError, never a KeyError in findings.merge."""
+        r = self.again(R1="superseded", R2="open")
+        r["previous"][0]["by"] = "C3"
+        self.check(r, r"review\.previous\[0\]\.by: 'C3' does not match \^N", self.r1)
+        r = self.again(R1="fixed", R2="open")
+        r["previous"][0]["by"] = "N9"
+        self.check(r, "previous R1: by N9 is not a new finding", self.r1)
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
@@ -262,9 +281,10 @@ class Values(unittest.TestCase):
     def test_validate_config(self):
         self.assertEqual(s.validate_config({"checks": [{"name": "e2e", "cmd": "make e2e", "when": "final"}]}),
                          [{"name": "e2e", "cmd": "make e2e", "when": "final"}])
-        with self.assertRaisesRegex(ShipyardError, "only have the key checks"):
+        with self.assertRaisesRegex(ShipyardError, r"^\.shipyard\.json\.protect is not a known key$"):
             s.validate_config({"checks": [], "protect": []})
-        with self.assertRaisesRegex(ShipyardError, "each check needs"):
+        self.assertEqual(s.validate_config({}), [])
+        with self.assertRaisesRegex(ShipyardError, r"^\.shipyard\.json\.checks\[0\]\.when must be one of commit, final"):
             s.validate_config({"checks": [{"name": "x", "cmd": "y", "when": "sometimes"}]})
 
     def test_parse_deviation(self):

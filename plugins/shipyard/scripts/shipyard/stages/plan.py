@@ -1,12 +1,12 @@
 """Plan: stores grill.json and plan.json."""
 from .. import store
-from ..schemas import TEMPLATES, validate_grill, validate_plan
+from ..schemas import validate_grill, validate_plan
 from ..store import load
 
 
 def put_grill(a, d, data):
     validate_grill(data)
-    store.save(d, "grill", {k: data[k] for k in TEMPLATES["grill"]})
+    store.save(d, "grill", data)
 
 
 def put_plan(a, d, data):

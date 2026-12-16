@@ -271,48 +271,31 @@ def fail(msg):
     raise ShipyardError(msg)
 
 
-def need(obj, keys, where):
-    if not isinstance(obj, dict):
-        fail(f"{where} must be an object")
-    missing = [k for k in keys if k not in obj]
-    if missing:
-        fail(f"{where} is missing: {', '.join(missing)}")
-
-
-def check_ids(items, prefix, where):
-    if not isinstance(items, list):
-        fail(f"{where} must be a list")
+def unique_ids(items, where):
+    """The IDs of items, which must not repeat."""
     seen = set()
-    for it in items:
-        i = it.get("id") if isinstance(it, dict) else None
-        if not isinstance(i, str) or not RE_ID[prefix].match(i) or i in seen:
-            fail(f"{where}: bad or duplicate id {i!r} (use {prefix}1, {prefix}2, ...)")
-        seen.add(i)
+    for i, it in enumerate(items):
+        if it["id"] in seen:
+            fail(f"{where}[{i}].id: {it['id']!r} is a duplicate")
+        seen.add(it["id"])
     return seen
 
 
 def validate_grill(g):
-    need(g, ["outcome", "decisions", "acceptance", "out_of_scope", "risks"], "grill (the grill must cover all)")
+    load(GrillDraft, g, "grill")
     if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
         fail("grill needs an outcome, one or more decisions and one or more criteria")
-    check_ids(g["decisions"], "D", "decisions")
-    check_ids(g["acceptance"], "AC", "acceptance")
-    for x in g["decisions"]:
-        need(x, ["decision", "rationale", "rejected"], f"decision {x['id']}")
-    for x in g["acceptance"]:
-        need(x, ["criterion", "test"], f"criterion {x['id']}")
+    unique_ids(g["decisions"], "grill.decisions")
+    unique_ids(g["acceptance"], "grill.acceptance")
 
 
 def validate_plan(p, g):
-    need(p, ["commits"], "plan")
+    load(PlanDraft, p, "plan")
     if not p["commits"]:
         fail("plan needs one or more commits")
-    check_ids(p["commits"], "C", "commits")
+    unique_ids(p["commits"], "plan.commits")
     d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
     for c in p["commits"]:
-        need(c, ["title", "why", "files", "decisions", "acceptance", "tdd"], f"commit {c['id']}")
-        if not (c["tdd"] == "expected" or str(c["tdd"]).startswith("n/a:")):
-            fail(f"commit {c['id']}: tdd must be expected or 'n/a: <reason>'")
         bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
         if bad:
             fail(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
@@ -323,44 +306,31 @@ def validate_plan(p, g):
 
 def validate_review(r, plan, grill, prior=None):
     """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
-    need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "previous", "questions"], "review")
-    if r["verdict"] not in VERDICTS:
-        fail(f"verdict must be one of {', '.join(VERDICTS)}")
-    new_ids = check_ids(r["findings"], "N", "findings")
+    load(ReviewAnswer, r, "review")
+    new_ids = unique_ids(r["findings"], "review.findings")
     c_ids = {c["id"] for c in plan["commits"]} if plan else set()
     for f in r["findings"]:
-        need(f, ["severity", "finding"], f"finding {f['id']}")
-        if f["severity"] not in SEV_ORDER:
-            fail(f"finding {f['id']}: severity must be blocking, important, nit or suggestion")
-        if f.get("commit") and f["commit"] not in c_ids:
+        if f["commit"] and f["commit"] not in c_ids:
             fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
     was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
-    if not isinstance(r["previous"], list):
-        fail("previous must be a list")
     seen = set()
     for p in r["previous"]:
-        need(p, ["id", "state"], "each entry in previous")
         if p["id"] not in was_open or p["id"] in seen:
             fail(f"previous: {p['id']} is not an open finding from an earlier round, or is listed twice")
         seen.add(p["id"])
-        if p["state"] not in ("open", "fixed", "superseded"):
-            fail(f"previous {p['id']}: state must be open, fixed or superseded; only the user can accept a finding")
-        if p["state"] == "superseded" and p.get("by") not in new_ids:
+        if p["state"] == "superseded" and p["by"] not in new_ids:
             fail(f"previous: superseded {p['id']} needs by, naming the new finding (N1, ...) that replaces it")
+        if p["by"] and p["by"] not in new_ids:
+            fail(f"previous {p['id']}: by {p['by']} is not a new finding in this answer")
     missing = [i for i in was_open if i not in seen]
     if missing:
         fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
-    for c in r["coverage"]:
-        if not isinstance(c.get("ac"), str):
-            fail("each coverage entry needs an ac, for example AC1")
-        if c.get("met") not in ("yes", "partial", "no"):
-            fail(f"coverage {c.get('ac')}: met must be yes, partial or no")
     if grill:
-        want, got = [x["id"] for x in grill["acceptance"]], [c.get("ac") for c in r["coverage"]]
+        want, got = [x["id"] for x in grill["acceptance"]], [c["ac"] for c in r["coverage"]]
         if sorted(got) != sorted(want):
-            fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(map(str, got)) or 'none'}")
+            fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
         for f in r["findings"]:
-            if f.get("ac") and f["ac"] not in want:
+            if f["ac"] and f["ac"] not in want:
                 fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
 
 
@@ -392,12 +362,7 @@ def parse_checks(items, when):
 
 def validate_config(cfg):
     """The checks in a parsed .shipyard.json."""
-    if not isinstance(cfg, dict) or set(cfg) - {"checks"}:
-        fail(f"{CONFIG} may only have the key checks")
-    for c in cfg.get("checks", []):
-        if not (isinstance(c, dict) and RE_CHECK.match(str(c.get("name"))) and isinstance(c.get("cmd"), str)
-                and c.get("when", "commit") in ("commit", "final")):
-            fail(f"{CONFIG}: each check needs name, cmd and an optional when (commit or final)")
+    load(Config, cfg, CONFIG)
     return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
 
 

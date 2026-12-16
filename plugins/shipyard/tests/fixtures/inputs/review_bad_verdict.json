@@ -36,7 +36,8 @@
       "commit": "C2",
       "finding": "warned could be a module-level Set.",
       "evidence": "",
-      "suggestion": null
+      "suggestion": null,
+      "ac": null
     }
   ],
   "previous": [],
