@@ -3,9 +3,12 @@ import fcntl, hashlib, json, os
 from contextlib import contextmanager
 
 from . import VERSION, ShipyardError, git, status
+from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
+STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan, "review": schemas.Review,
+          "stop": schemas.Stop}
 
 
 def issue_dir(n):
@@ -46,9 +49,11 @@ def load(d, kind, required=False):
             raise ShipyardError(f"{kind}.json does not exist; run the earlier stage first")
         return None
     data = read_json(p)
+    if not isinstance(data, dict):
+        raise ShipyardError(f"{kind}.json must be an object")
     if data.get("schema") != SCHEMA[kind]:
         raise ShipyardError(f"{kind}.json has schema {data.get('schema')!r}; this version (shipyard {VERSION}) reads {SCHEMA[kind]}")
-    return data
+    return schemas.load(STORED[kind], data, f"{kind}.json")
 
 
 def save(d, kind, data, inputs=None):

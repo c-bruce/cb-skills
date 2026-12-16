@@ -1,6 +1,6 @@
 """The shipyard library behind sy.py. Stdlib only."""
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 
 class ShipyardError(Exception):

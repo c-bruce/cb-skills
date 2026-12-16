@@ -1,11 +1,11 @@
 """Pure: the stage file formats, their validation, and parsing of small values. No file or git access."""
-import re
+import dataclasses, re
+from dataclasses import dataclass, field
+from typing import Annotated, Literal, Optional, Union, get_args, get_origin, get_type_hints
 
 from . import ShipyardError
 
 SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
-SEV_ORDER = {"blocking": 0, "important": 1, "nit": 2, "suggestion": 3}
-VERDICTS = ("approve", "approve_with_comments", "changes_requested")
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -14,79 +14,298 @@ RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
 RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
-TEMPLATES = {
-    "grill": {
-        "outcome": "One sentence: what is true when the issue is complete.",
-        "decisions": [{"id": "D1", "decision": "...", "rationale": "...", "rejected": "Alternatives not accepted, or null"}],
-        "acceptance": [{"id": "AC1", "criterion": "...", "test": "The test that proves it, e.g. file > test name"}],
-        "out_of_scope": ["..."],
-        "risks": ["..."],
-    },
-    "plan": {"commits": [{"id": "C1", "title": "...", "why": "...", "files": ["path"], "decisions": ["D1"],
-                          "acceptance": ["AC1"], "tdd": "expected | n/a: <reason>"}]},
-    "review": {
-        "verdict": "approve | approve_with_comments | changes_requested",
-        "summary": "Two or three sentences.",
-        "plan_fidelity": "One or two sentences, or null if there is no plan.",
-        "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
-        "findings": [{"id": "N1, N2, ... for each new finding", "severity": "blocking | important | nit | suggestion",
-                      "category": "correctness | decision | scope | tests | health | security | other",
-                      "file": "path", "line": 0, "commit": "C1 or null", "ac": "AC1 or null",
-                      "finding": "...", "evidence": "...",
-                      "suggestion": "..."}],
-        "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 if superseded, else null",
-                      "evidence": "..."}],
-        "questions": ["Decisions that only the user can make."],
-    },
-}
 
+class Match:
+    """An Annotated marker: the string must match the pattern."""
+    def __init__(self, pattern):
+        self.re = re.compile(pattern)
+
+
+DId, AcId, CId, RId, NId = (Annotated[str, Match(RE_ID[p].pattern)] for p in ("D", "AC", "C", "R", "N"))
+
+
+def load(tp, data, path):
+    """Check JSON data against tp: a dataclass, list[...], Optional[...], Literal[...], Annotated[..., Match] or a
+    plain type. A dataclass object takes only its fields' keys, and needs each one that has no default. Returns data
+    unchanged; raises ShipyardError with the JSON path of the first problem. Raises TypeError for any other type
+    form, so a format can never use one that is not checked."""
+    origin, args = get_origin(tp), get_args(tp)
+    if origin is Annotated:
+        if not all(isinstance(m, Match) for m in args[1:]):
+            raise TypeError(f"schemas.load does not support {tp}: Match is the only Annotated marker it checks")
+        load(args[0], data, path)
+        for m in args[1:]:
+            if not m.re.fullmatch(data):
+                fail(f"{path}: {data!r} does not match {m.re.pattern}")
+    elif origin is Literal:
+        if data not in args:
+            fail(f"{path} must be one of {', '.join(map(str, args))}, not {data!r}")
+    elif origin is Union:
+        members = [a for a in args if a is not type(None)]
+        if len(members) != 1:
+            raise TypeError(f"schemas.load does not support {tp}: of the unions, only Optional[X] is supported")
+        if data is not None:
+            load(members[0], data, path)
+    elif origin is list:
+        if not isinstance(data, list):
+            fail(f"{path} must be a list")
+        for i, x in enumerate(data):
+            load(args[0], x, f"{path}[{i}]")
+    elif dataclasses.is_dataclass(tp):
+        if not isinstance(data, dict):
+            fail(f"{path} must be an object")
+        fields, hints = {f.name: f for f in dataclasses.fields(tp)}, get_type_hints(tp, include_extras=True)
+        for k in data:
+            if k not in fields:
+                fail(f"{path}.{k} is not a known key")
+        missing = [k for k, f in fields.items() if k not in data
+                   and f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING]
+        if missing:
+            fail(f"{path} is missing: {', '.join(missing)}")
+        for k in data:
+            load(hints[k], data[k], f"{path}.{k}")
+    elif origin is not None:
+        raise TypeError(f"schemas.load does not support {tp}")
+    elif not isinstance(data, tp) or (isinstance(data, bool) and tp is not bool):  # bool is a kind of int
+        fail(f"{path} must be {tp.__name__}, not {type(data).__name__}")
+    return data
+
+def text(value):
+    """Field metadata: the value that the field's template shows."""
+    return {"template": value}
+
+
+def template(tp, meta=None):
+    """The JSON template for tp: each field's text from its metadata, else "a | b" for a Literal, one item for a
+    list, the fields of a dataclass, and "..." for anything else."""
+    if meta and "template" in meta:
+        return meta["template"]
+    origin, args = get_origin(tp), get_args(tp)
+    if dataclasses.is_dataclass(tp):
+        hints = get_type_hints(tp, include_extras=True)
+        return {f.name: template(hints[f.name], f.metadata) for f in dataclasses.fields(tp)}
+    if origin is list:
+        return [template(args[0])]
+    if origin is Literal:
+        return " | ".join(args)
+    if origin is Union:
+        return template(next(a for a in args if a is not type(None)))
+    return "..."
+
+
+Severity = Literal["blocking", "important", "nit", "suggestion"]
+Verdict = Literal["approve", "approve_with_comments", "changes_requested"]
+Category = Literal["correctness", "decision", "scope", "tests", "health", "security", "other"]
+ReviewerState = Literal["open", "fixed", "superseded"]  # the states a reviewer may give a finding
+FindingState = Literal[(*get_args(ReviewerState), "accepted")]  # and the one only the user gives
+SEV_ORDER = {k: i for i, k in enumerate(get_args(Severity))}
+VERDICTS = get_args(Verdict)
+
+
+@dataclass
+class Check:
+    name: Annotated[str, Match(RE_CHECK.pattern)]
+    cmd: str
+    when: Literal["commit", "final"] = "commit"
+
+
+@dataclass
+class Config:
+    """.shipyard.json in the repo root."""
+    checks: list[Check] = field(default_factory=list)
+
+
+@dataclass
+class Issue:
+    number: int
+    title: str
+    url: Optional[str]
+    repo: str
+
+
+@dataclass
+class Work:
+    schema: Literal[SCHEMA["work"]]
+    issue: Issue
+    base: str
+    base_sha: str
+    branch: str
+    checks: list[Check]
+
+
+@dataclass
+class Decision:
+    id: DId = field(metadata=text("D1"))
+    decision: str
+    rationale: str
+    rejected: Optional[str] = field(metadata=text("Alternatives not accepted, or null"))
+
+
+@dataclass
+class Criterion:
+    id: AcId = field(metadata=text("AC1"))
+    criterion: str
+    test: str = field(metadata=text("The test that proves it, e.g. file > test name"))
+
+
+@dataclass
+class GrillDraft:
+    outcome: str = field(metadata=text("One sentence: what is true when the issue is complete."))
+    decisions: list[Decision]
+    acceptance: list[Criterion]
+    out_of_scope: list[str]
+    risks: list[str]
+
+
+@dataclass
+class Grill(GrillDraft):
+    schema: Literal[SCHEMA["grill"]]
+
+
+@dataclass
+class Commit:
+    id: CId = field(metadata=text("C1"))
+    title: str
+    why: str
+    files: list[str] = field(metadata=text(["path"]))
+    decisions: list[DId] = field(metadata=text(["D1"]))
+    acceptance: list[AcId] = field(metadata=text(["AC1"]))
+    tdd: Annotated[str, Match(r"^(expected|n/a:.+)$")] = field(metadata=text("expected | n/a: <reason>"))
+
+
+@dataclass
+class PlanDraft:
+    commits: list[Commit]
+
+
+@dataclass
+class Plan(PlanDraft):
+    schema: Literal[SCHEMA["plan"]]
+    approved: bool
+    inputs: dict
+
+
+@dataclass
+class Coverage:
+    ac: AcId = field(metadata=text("AC1"))
+    met: Literal["yes", "partial", "no"]
+    evidence: str
+
+
+@dataclass
+class NewFinding:
+    id: NId = field(metadata=text("N1, N2, ... for each new finding"))
+    severity: Severity
+    category: Category
+    file: Optional[str] = field(metadata=text("path"))
+    line: Optional[int] = field(metadata=text(0))
+    commit: Optional[CId] = field(metadata=text("C1 or null"))
+    ac: Optional[AcId] = field(metadata=text("AC1 or null"))
+    finding: str
+    evidence: str
+    suggestion: Optional[str]
+
+
+@dataclass
+class Previous:
+    id: RId = field(metadata=text("R1"))
+    state: ReviewerState
+    by: Optional[NId] = field(metadata=text("N1 if superseded, else null"))
+    evidence: str
+
+
+@dataclass
+class ReviewAnswer:
+    """The reviewer's answer: one round."""
+    verdict: Verdict
+    summary: str = field(metadata=text("Two or three sentences."))
+    plan_fidelity: Optional[str] = field(metadata=text("One or two sentences, or null if there is no plan."))
+    coverage: list[Coverage]
+    findings: list[NewFinding]
+    previous: list[Previous]
+    questions: list[str] = field(metadata=text(["Decisions that only the user can make."]))
+
+
+@dataclass
+class Range:
+    base_sha: str
+    head_sha: str
+
+
+@dataclass
+class Round:
+    n: int
+    range: Range
+    verdict: Verdict
+    summary: str
+    plan_fidelity: Optional[str]
+    coverage: list[Coverage]
+    questions: list[str]
+
+
+@dataclass
+class History:
+    state: FindingState
+    round: Optional[int] = None
+    by: Optional[Annotated[str, Match(r"^(R\d+|user)$")]] = None
+    note: Optional[str] = None
+
+
+@dataclass
+class Finding(NewFinding):
+    id: RId
+    raised_in: int
+    state: FindingState
+    history: list[History]
+
+
+@dataclass
+class Review:
+    """review.json: the rounds of the review, and every finding with its state."""
+    schema: Literal[SCHEMA["review"]]
+    rounds: list[Round]
+    findings: list[Finding]
+
+
+@dataclass
+class Stop:
+    schema: Literal[SCHEMA["stop"]]
+    commit: Optional[CId]
+    reason: str
+    head_sha: str
+
+
+TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "review": template(ReviewAnswer)}
 
 def fail(msg):
     raise ShipyardError(msg)
 
 
-def need(obj, keys, where):
-    if not isinstance(obj, dict):
-        fail(f"{where} must be an object")
-    missing = [k for k in keys if k not in obj]
-    if missing:
-        fail(f"{where} is missing: {', '.join(missing)}")
-
-
-def check_ids(items, prefix, where):
-    if not isinstance(items, list):
-        fail(f"{where} must be a list")
+def unique_ids(items, where):
+    """The IDs of items, which must not repeat."""
     seen = set()
-    for it in items:
-        i = it.get("id") if isinstance(it, dict) else None
-        if not isinstance(i, str) or not RE_ID[prefix].match(i) or i in seen:
-            fail(f"{where}: bad or duplicate id {i!r} (use {prefix}1, {prefix}2, ...)")
-        seen.add(i)
+    for i, it in enumerate(items):
+        if it["id"] in seen:
+            fail(f"{where}[{i}].id: {it['id']!r} is a duplicate")
+        seen.add(it["id"])
     return seen
 
 
 def validate_grill(g):
-    need(g, ["outcome", "decisions", "acceptance", "out_of_scope", "risks"], "grill (the grill must cover all)")
+    load(GrillDraft, g, "grill")
     if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
         fail("grill needs an outcome, one or more decisions and one or more criteria")
-    check_ids(g["decisions"], "D", "decisions")
-    check_ids(g["acceptance"], "AC", "acceptance")
-    for x in g["decisions"]:
-        need(x, ["decision", "rationale", "rejected"], f"decision {x['id']}")
-    for x in g["acceptance"]:
-        need(x, ["criterion", "test"], f"criterion {x['id']}")
+    unique_ids(g["decisions"], "grill.decisions")
+    unique_ids(g["acceptance"], "grill.acceptance")
 
 
 def validate_plan(p, g):
-    need(p, ["commits"], "plan")
+    load(PlanDraft, p, "plan")
     if not p["commits"]:
         fail("plan needs one or more commits")
-    check_ids(p["commits"], "C", "commits")
+    unique_ids(p["commits"], "plan.commits")
     d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
     for c in p["commits"]:
-        need(c, ["title", "why", "files", "decisions", "acceptance", "tdd"], f"commit {c['id']}")
-        if not (c["tdd"] == "expected" or str(c["tdd"]).startswith("n/a:")):
-            fail(f"commit {c['id']}: tdd must be expected or 'n/a: <reason>'")
         bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
         if bad:
             fail(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
@@ -97,44 +316,36 @@ def validate_plan(p, g):
 
 def validate_review(r, plan, grill, prior=None):
     """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
-    need(r, ["verdict", "summary", "plan_fidelity", "coverage", "findings", "previous", "questions"], "review")
-    if r["verdict"] not in VERDICTS:
-        fail(f"verdict must be one of {', '.join(VERDICTS)}")
-    new_ids = check_ids(r["findings"], "N", "findings")
+    previous = r.get("previous") if isinstance(r, dict) else None
+    for i, p in enumerate(previous if isinstance(previous, list) else []):
+        if isinstance(p, dict) and p.get("state") == "accepted":  # a hint for the reviewer, before load's generic error
+            fail(f"review.previous[{i}].state: only the user can accept a finding; "
+                 f"use {', '.join(get_args(ReviewerState))}")
+    load(ReviewAnswer, r, "review")
+    new_ids = unique_ids(r["findings"], "review.findings")
     c_ids = {c["id"] for c in plan["commits"]} if plan else set()
     for f in r["findings"]:
-        need(f, ["severity", "finding"], f"finding {f['id']}")
-        if f["severity"] not in SEV_ORDER:
-            fail(f"finding {f['id']}: severity must be blocking, important, nit or suggestion")
-        if f.get("commit") and f["commit"] not in c_ids:
+        if f["commit"] and f["commit"] not in c_ids:
             fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
     was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
-    if not isinstance(r["previous"], list):
-        fail("previous must be a list")
     seen = set()
     for p in r["previous"]:
-        need(p, ["id", "state"], "each entry in previous")
         if p["id"] not in was_open or p["id"] in seen:
             fail(f"previous: {p['id']} is not an open finding from an earlier round, or is listed twice")
         seen.add(p["id"])
-        if p["state"] not in ("open", "fixed", "superseded"):
-            fail(f"previous {p['id']}: state must be open, fixed or superseded; only the user can accept a finding")
-        if p["state"] == "superseded" and p.get("by") not in new_ids:
+        if p["state"] == "superseded" and p["by"] not in new_ids:
             fail(f"previous: superseded {p['id']} needs by, naming the new finding (N1, ...) that replaces it")
+        if p["by"] and p["by"] not in new_ids:
+            fail(f"previous {p['id']}: by {p['by']} is not a new finding in this answer")
     missing = [i for i in was_open if i not in seen]
     if missing:
         fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
-    for c in r["coverage"]:
-        if not isinstance(c.get("ac"), str):
-            fail("each coverage entry needs an ac, for example AC1")
-        if c.get("met") not in ("yes", "partial", "no"):
-            fail(f"coverage {c.get('ac')}: met must be yes, partial or no")
     if grill:
-        want, got = [x["id"] for x in grill["acceptance"]], [c.get("ac") for c in r["coverage"]]
+        want, got = [x["id"] for x in grill["acceptance"]], [c["ac"] for c in r["coverage"]]
         if sorted(got) != sorted(want):
-            fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(map(str, got)) or 'none'}")
+            fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
         for f in r["findings"]:
-            if f.get("ac") and f["ac"] not in want:
+            if f["ac"] and f["ac"] not in want:
                 fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
 
 
@@ -166,12 +377,7 @@ def parse_checks(items, when):
 
 def validate_config(cfg):
     """The checks in a parsed .shipyard.json."""
-    if not isinstance(cfg, dict) or set(cfg) - {"checks"}:
-        fail(f"{CONFIG} may only have the key checks")
-    for c in cfg.get("checks", []):
-        if not (isinstance(c, dict) and RE_CHECK.match(str(c.get("name"))) and isinstance(c.get("cmd"), str)
-                and c.get("when", "commit") in ("commit", "final")):
-            fail(f"{CONFIG}: each check needs name, cmd and an optional when (commit or final)")
+    load(Config, cfg, CONFIG)
     return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
 
 

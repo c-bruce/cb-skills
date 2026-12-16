@@ -1,5 +1,7 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
 import copy, json, os, sys, unittest
+from dataclasses import dataclass, field
+from typing import Annotated, Literal, Optional, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -24,9 +26,10 @@ class Grill(unittest.TestCase):
         g = fixture("grill.json")
         for change, error in [(lambda g: g.pop("risks"), "missing: risks"),
                               (lambda g: g.update(decisions=[]), "one or more decisions"),
-                              (lambda g: g["decisions"].append(dict(g["decisions"][0])), "duplicate id 'D1'"),
-                              (lambda g: g["acceptance"][0].update(id="X1"), "bad or duplicate id 'X1'"),
-                              (lambda g: g["acceptance"][0].pop("test"), "criterion AC1 is missing: test")]:
+                              (lambda g: g["decisions"].append(dict(g["decisions"][0])), r"grill\.decisions\[2\]\.id: 'D1' is a duplicate"),
+                              (lambda g: g["acceptance"][0].update(id="X1"), r"grill\.acceptance\[0\]\.id: 'X1' does not match"),
+                              (lambda g: g["acceptance"][0].pop("test"), r"grill\.acceptance\[0\] is missing: test"),
+                              (lambda g: g.update(notes="x"), r"grill\.notes is not a known key")]:
             bad = copy.deepcopy(g)
             change(bad)
             with self.assertRaisesRegex(ShipyardError, error):
@@ -45,7 +48,7 @@ class Plan(unittest.TestCase):
             s.validate_plan(fixture("plan_uncovered.json"), self.grill)
 
     def test_rejects(self):
-        for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), "tdd must be expected"),
+        for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), r"plan\.commits\[0\]\.tdd: 'maybe' does not match"),
                               (lambda p: p["commits"][0]["decisions"].append("D9"), "unknown ids: D9"),
                               (lambda p: p.update(commits=[]), "one or more commits")]:
             bad = copy.deepcopy(self.plan)
@@ -88,10 +91,10 @@ class Review(unittest.TestCase):
         r["coverage"] = r["coverage"][:1]
         self.check(r, "one entry for each criterion")
         del r["coverage"][0]["ac"]
-        self.check(r, "each coverage entry needs an ac")
+        self.check(r, r"review\.coverage\[0\] is missing: ac")
         r = copy.deepcopy(self.review)
         r["coverage"][0]["met"] = "mostly"
-        self.check(r, "met must be yes, partial or no")
+        self.check(r, r"review\.coverage\[0\]\.met must be one of yes, partial, no, not 'mostly'")
 
     def test_finding_for_each_unmet_criterion(self):
         r = copy.deepcopy(self.review)
@@ -108,7 +111,16 @@ class Review(unittest.TestCase):
         self.check(r, "commit C9 is not in the plan")
         r = copy.deepcopy(self.review)
         r["findings"][0]["id"] = "R1"
-        self.check(r, "bad or duplicate id 'R1'")
+        self.check(r, r"review\.findings\[0\]\.id: 'R1' does not match")
+        r = copy.deepcopy(self.review)
+        r["findings"][1]["id"] = "N1"
+        self.check(r, r"review\.findings\[1\]\.id: 'N1' is a duplicate")
+        r = copy.deepcopy(self.review)
+        r["findings"][0]["severty"] = r["findings"][0].pop("severity")
+        self.check(r, r"review\.findings\[0\]\.severty is not a known key")
+        r = copy.deepcopy(self.review)
+        r["findings"][0]["line"] = True
+        self.check(r, r"review\.findings\[0\]\.line must be int, not bool")
         r = copy.deepcopy(self.review)
         r["findings"][0]["severity"] = "blocking"
         self.check_round(r, "needs verdict changes_requested")
@@ -120,11 +132,20 @@ class Review(unittest.TestCase):
         self.check(self.again(R1="open"), "R1 is not an open finding")
 
     def test_previous_states(self):
-        self.check(self.again(R1="accepted", R2="open"), "only the user can accept", self.r1)
+        self.check(self.again(R1="accepted", R2="open"), r"review\.previous\[0\]\.state: only the user can accept a finding", self.r1)
         r = self.again(R1="superseded", R2="open")
         self.check(r, "superseded R1 needs by", self.r1)
         r["previous"][0]["by"] = "N1"
         self.check(r, "superseded R1 needs by", self.r1)
+
+    def test_by_must_be_new_finding_id(self):
+        """A by that is not a new finding's ID is a ShipyardError, never a KeyError in findings.merge."""
+        r = self.again(R1="superseded", R2="open")
+        r["previous"][0]["by"] = "C3"
+        self.check(r, r"review\.previous\[0\]\.by: 'C3' does not match \^N", self.r1)
+        r = self.again(R1="fixed", R2="open")
+        r["previous"][0]["by"] = "N9"
+        self.check(r, "previous R1: by N9 is not a new finding", self.r1)
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
@@ -142,6 +163,122 @@ class Review(unittest.TestCase):
         self.check_round(self.again(R1="open", R2="open"), "needs verdict changes_requested", r1)
 
 
+@dataclass
+class Inner:
+    id: s.NId
+    severity: Literal["blocking", "nit"]
+    line: Optional[int]
+
+
+@dataclass
+class Outer:
+    name: str
+    items: list[Inner]
+    when: Literal["commit", "final"] = "commit"
+
+
+class Loader(unittest.TestCase):
+    def ok(self):
+        return {"name": "x", "items": [{"id": "N1", "severity": "nit", "line": 3}, {"id": "N2", "severity": "nit", "line": None}]}
+
+    def bad(self, change, error):
+        data = self.ok()
+        change(data)
+        with self.assertRaisesRegex(ShipyardError, error):
+            s.load(Outer, data, "outer")
+
+    def test_valid_data_comes_back_unchanged(self):
+        data = self.ok()
+        self.assertIs(s.load(Outer, data, "outer"), data)
+        self.assertEqual(data, self.ok())
+
+    def test_unknown_key(self):
+        self.bad(lambda d: d["items"][1].update(severty="nit"), r"^outer\.items\[1\]\.severty is not a known key$")
+        self.bad(lambda d: d.update(extra=1), r"^outer\.extra is not a known key$")
+
+    def test_missing_key(self):
+        self.bad(lambda d: d["items"][0].pop("line"), r"^outer\.items\[0\] is missing: line$")
+        self.bad(lambda d: d.pop("name"), r"^outer is missing: name$")
+
+    def test_default_lets_a_key_be_left_out(self):
+        s.load(Outer, self.ok(), "outer")
+        self.bad(lambda d: d.update(when="sometimes"), r"^outer\.when must be one of commit, final, not 'sometimes'$")
+
+    def test_wrong_type(self):
+        self.bad(lambda d: d.update(name=1), r"^outer\.name must be str, not int$")
+        self.bad(lambda d: d.update(items={}), r"^outer\.items must be a list$")
+        self.bad(lambda d: d["items"].append("N3"), r"^outer\.items\[2\] must be an object$")
+        self.bad(lambda d: d["items"][0].update(line="3"), r"^outer\.items\[0\]\.line must be int, not str$")
+        with self.assertRaisesRegex(ShipyardError, r"^outer must be an object$"):
+            s.load(Outer, [], "outer")
+
+    def test_wrong_literal(self):
+        self.bad(lambda d: d["items"][0].update(severity="major"),
+                 r"^outer\.items\[0\]\.severity must be one of blocking, nit, not 'major'$")
+
+    def test_bad_id(self):
+        self.bad(lambda d: d["items"][1].update(id="C3"), r"^outer\.items\[1\]\.id: 'C3' does not match \^N\\d\+\$$")
+        self.bad(lambda d: d["items"][1].update(id=3), r"^outer\.items\[1\]\.id must be str, not int$")
+        self.bad(lambda d: d["items"][1].update(id="N2\n"), r"^outer\.items\[1\]\.id: 'N2\\n' does not match")
+
+    def test_bool_is_not_int(self):
+        self.bad(lambda d: d["items"][0].update(line=True), r"^outer\.items\[0\]\.line must be int, not bool$")
+
+    def test_optional_takes_null_or_its_type(self):
+        self.bad(lambda d: d.update(name=None), r"^outer\.name must be str, not NoneType$")
+        self.bad(lambda d: d["items"][1].update(line=1.5), r"line must be int, not float$")
+
+    def test_unsupported_type_forms_fail_loudly(self):
+        """A format that uses a type form the loader cannot check is a programming error, whatever the data."""
+        for tp, data in ((Union[int, str], "x"), (Union[int, str, None], None), (dict[str, str], {"a": "b"}),
+                         (Annotated[str, "not a Match"], "x")):
+            with self.assertRaisesRegex(TypeError, "schemas.load does not support"):
+                s.load(tp, data, "x")
+
+
+class Formats(unittest.TestCase):
+    """The dataclass for each file format."""
+    def test_drafts_load(self):
+        s.load(s.GrillDraft, fixture("grill.json"), "grill")
+        s.load(s.PlanDraft, fixture("plan.json"), "plan")
+        s.load(s.ReviewAnswer, fixture("review.json"), "review")
+        s.load(s.Config, {"checks": [{"name": "e2e", "cmd": "make e2e", "when": "final"}, {"name": "t", "cmd": "x"}]},
+               ".shipyard.json")
+        s.load(s.Config, {}, ".shipyard.json")
+
+    def test_stored_review_loads(self):
+        r1 = findings.resolve(findings.merge(None, fixture("review.json"), RANGE), "R2", "accepted", "Fine.")
+        s.load(s.Review, {"schema": "shipyard/review@1", **r1}, "review")
+
+    def test_tdd(self):
+        plan = fixture("plan.json")
+        for tdd in ("maybe", "n/a:", "expected ", "expected\n"):
+            plan["commits"][0]["tdd"] = tdd
+            with self.assertRaisesRegex(ShipyardError, r"plan\.commits\[0\]\.tdd: .* does not match"):
+                s.load(s.PlanDraft, plan, "plan")
+
+
+class Templates(unittest.TestCase):
+    def test_generated_from_dataclasses(self):
+        self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanDraft),
+                                       "review": s.template(s.ReviewAnswer)})
+        self.assertEqual(s.template(Outer), {"name": "...", "items": [{"id": "...", "severity": "blocking | nit", "line": "..."}],
+                                             "when": "commit | final"})
+
+    def test_field_metadata_gives_the_template_text(self):
+        @dataclass
+        class WithText:
+            id: s.NId = field(metadata=s.text("N1"))
+            lines: list[int] = field(default_factory=list, metadata=s.text([0]))
+        self.assertEqual(s.template(WithText), {"id": "N1", "lines": [0]})
+
+    def test_matches_golden(self):
+        """`sy template <kind>` prints what tests/golden/template-<kind>.json holds, byte for byte."""
+        for kind in ("grill", "plan", "review"):
+            with open(os.path.join(HERE, "golden", f"template-{kind}.json"), encoding="utf-8") as f:
+                self.assertEqual(json.dumps(s.TEMPLATES[kind], indent=2) + "\n", f.read(), kind)
+
+
 class Values(unittest.TestCase):
     def test_parse_checks(self):
         self.assertEqual(s.parse_checks(["test= make test "], "commit"), [{"name": "test", "cmd": "make test", "when": "commit"}])
@@ -152,9 +289,10 @@ class Values(unittest.TestCase):
     def test_validate_config(self):
         self.assertEqual(s.validate_config({"checks": [{"name": "e2e", "cmd": "make e2e", "when": "final"}]}),
                          [{"name": "e2e", "cmd": "make e2e", "when": "final"}])
-        with self.assertRaisesRegex(ShipyardError, "only have the key checks"):
+        with self.assertRaisesRegex(ShipyardError, r"^\.shipyard\.json\.protect is not a known key$"):
             s.validate_config({"checks": [], "protect": []})
-        with self.assertRaisesRegex(ShipyardError, "each check needs"):
+        self.assertEqual(s.validate_config({}), [])
+        with self.assertRaisesRegex(ShipyardError, r"^\.shipyard\.json\.checks\[0\]\.when must be one of commit, final"):
             s.validate_config({"checks": [{"name": "x", "cmd": "y", "when": "sometimes"}]})
 
     def test_parse_deviation(self):

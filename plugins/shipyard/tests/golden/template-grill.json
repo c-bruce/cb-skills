@@ -1,0 +1,24 @@
+{
+  "outcome": "One sentence: what is true when the issue is complete.",
+  "decisions": [
+    {
+      "id": "D1",
+      "decision": "...",
+      "rationale": "...",
+      "rejected": "Alternatives not accepted, or null"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC1",
+      "criterion": "...",
+      "test": "The test that proves it, e.g. file > test name"
+    }
+  ],
+  "out_of_scope": [
+    "..."
+  ],
+  "risks": [
+    "..."
+  ]
+}
