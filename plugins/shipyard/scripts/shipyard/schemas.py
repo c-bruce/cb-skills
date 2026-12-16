@@ -31,9 +31,11 @@ def load(tp, data, path):
     form, so a format can never use one that is not checked."""
     origin, args = get_origin(tp), get_args(tp)
     if origin is Annotated:
+        if not all(isinstance(m, Match) for m in args[1:]):
+            raise TypeError(f"schemas.load does not support {tp}: Match is the only Annotated marker it checks")
         load(args[0], data, path)
         for m in args[1:]:
-            if isinstance(m, Match) and not m.re.fullmatch(data):
+            if not m.re.fullmatch(data):
                 fail(f"{path}: {data!r} does not match {m.re.pattern}")
     elif origin is Literal:
         if data not in args:

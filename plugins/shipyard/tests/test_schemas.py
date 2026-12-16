@@ -1,7 +1,7 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
 import copy, json, os, sys, unittest
 from dataclasses import dataclass, field
-from typing import Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -230,7 +230,8 @@ class Loader(unittest.TestCase):
 
     def test_unsupported_type_forms_fail_loudly(self):
         """A format that uses a type form the loader cannot check is a programming error, whatever the data."""
-        for tp, data in ((Union[int, str], "x"), (Union[int, str, None], None), (dict[str, str], {"a": "b"})):
+        for tp, data in ((Union[int, str], "x"), (Union[int, str, None], None), (dict[str, str], {"a": "b"}),
+                         (Annotated[str, "not a Match"], "x")):
             with self.assertRaisesRegex(TypeError, "schemas.load does not support"):
                 s.load(tp, data, "x")
 
