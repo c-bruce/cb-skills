@@ -206,6 +206,9 @@ class Flow(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             json.dump(g, f)
         self.assertIn("grill.json.decisions[0].id must be str, not int", self.sy("status", "--issue", "10", ok=False))
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump([], f)
+        self.assertIn("grill.json must be an object", self.sy("status", "--issue", "10", ok=False))
 
     def test_bad_config_and_dirty_tree(self):
         self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))

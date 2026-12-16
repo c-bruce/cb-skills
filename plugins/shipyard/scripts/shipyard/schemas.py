@@ -32,7 +32,7 @@ def load(tp, data, path):
     if origin is Annotated:
         load(args[0], data, path)
         for m in args[1:]:
-            if isinstance(m, Match) and not m.re.match(data):
+            if isinstance(m, Match) and not m.re.fullmatch(data):
                 fail(f"{path}: {data!r} does not match {m.re.pattern}")
     elif origin is Literal:
         if data not in args:
@@ -306,6 +306,10 @@ def validate_plan(p, g):
 
 def validate_review(r, plan, grill, prior=None):
     """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
+    previous = r.get("previous") if isinstance(r, dict) else None
+    for i, p in enumerate(previous if isinstance(previous, list) else []):
+        if isinstance(p, dict) and p.get("state") == "accepted":  # a hint for the reviewer, before load's generic error
+            fail(f"review.previous[{i}].state: only the user can accept a finding; use open, fixed or superseded")
     load(ReviewAnswer, r, "review")
     new_ids = unique_ids(r["findings"], "review.findings")
     c_ids = {c["id"] for c in plan["commits"]} if plan else set()

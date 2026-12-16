@@ -132,7 +132,7 @@ class Review(unittest.TestCase):
         self.check(self.again(R1="open"), "R1 is not an open finding")
 
     def test_previous_states(self):
-        self.check(self.again(R1="accepted", R2="open"), r"review\.previous\[0\]\.state must be one of open, fixed, superseded", self.r1)
+        self.check(self.again(R1="accepted", R2="open"), r"review\.previous\[0\]\.state: only the user can accept a finding", self.r1)
         r = self.again(R1="superseded", R2="open")
         self.check(r, "superseded R1 needs by", self.r1)
         r["previous"][0]["by"] = "N1"
@@ -219,6 +219,7 @@ class Loader(unittest.TestCase):
     def test_bad_id(self):
         self.bad(lambda d: d["items"][1].update(id="C3"), r"^outer\.items\[1\]\.id: 'C3' does not match \^N\\d\+\$$")
         self.bad(lambda d: d["items"][1].update(id=3), r"^outer\.items\[1\]\.id must be str, not int$")
+        self.bad(lambda d: d["items"][1].update(id="N2\n"), r"^outer\.items\[1\]\.id: 'N2\\n' does not match")
 
     def test_bool_is_not_int(self):
         self.bad(lambda d: d["items"][0].update(line=True), r"^outer\.items\[0\]\.line must be int, not bool$")
@@ -244,7 +245,7 @@ class Formats(unittest.TestCase):
 
     def test_tdd(self):
         plan = fixture("plan.json")
-        for tdd in ("maybe", "n/a:", "expected "):
+        for tdd in ("maybe", "n/a:", "expected ", "expected\n"):
             plan["commits"][0]["tdd"] = tdd
             with self.assertRaisesRegex(ShipyardError, r"plan\.commits\[0\]\.tdd: .* does not match"):
                 s.load(s.PlanDraft, plan, "plan")
