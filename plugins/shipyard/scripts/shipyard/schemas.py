@@ -94,6 +94,8 @@ def template(tp, meta=None):
 Severity = Literal["blocking", "important", "nit", "suggestion"]
 Verdict = Literal["approve", "approve_with_comments", "changes_requested"]
 Category = Literal["correctness", "decision", "scope", "tests", "health", "security", "other"]
+ReviewerState = Literal["open", "fixed", "superseded"]  # the states a reviewer may give a finding
+FindingState = Literal[(*get_args(ReviewerState), "accepted")]  # and the one only the user gives
 SEV_ORDER = {k: i for i, k in enumerate(get_args(Severity))}
 VERDICTS = get_args(Verdict)
 
@@ -205,7 +207,7 @@ class NewFinding:
 @dataclass
 class Previous:
     id: RId = field(metadata=text("R1"))
-    state: Literal["open", "fixed", "superseded"]
+    state: ReviewerState
     by: Optional[NId] = field(metadata=text("N1 if superseded, else null"))
     evidence: str
 
@@ -241,7 +243,7 @@ class Round:
 
 @dataclass
 class History:
-    state: Literal["open", "fixed", "superseded", "accepted"]
+    state: FindingState
     round: Optional[int] = None
     by: Optional[Annotated[str, Match(r"^(R\d+|user)$")]] = None
     note: Optional[str] = None
@@ -251,7 +253,7 @@ class History:
 class Finding(NewFinding):
     id: RId
     raised_in: int
-    state: Literal["open", "fixed", "superseded", "accepted"]
+    state: FindingState
     history: list[History]
 
 
@@ -315,7 +317,8 @@ def validate_review(r, plan, grill, prior=None):
     previous = r.get("previous") if isinstance(r, dict) else None
     for i, p in enumerate(previous if isinstance(previous, list) else []):
         if isinstance(p, dict) and p.get("state") == "accepted":  # a hint for the reviewer, before load's generic error
-            fail(f"review.previous[{i}].state: only the user can accept a finding; use open, fixed or superseded")
+            fail(f"review.previous[{i}].state: only the user can accept a finding; "
+                 f"use {', '.join(get_args(ReviewerState))}")
     load(ReviewAnswer, r, "review")
     new_ids = unique_ids(r["findings"], "review.findings")
     c_ids = {c["id"] for c in plan["commits"]} if plan else set()
