@@ -22,5 +22,5 @@ Closes #
 
 - [ ] `version` bumped in the `.claude-plugin/plugin.json` of each plugin changed
 - [ ] Each new skill added to its plugin's table in `README.md`
-- [ ] Skills kept generic: nothing that names a particular repo or project
+- [ ] Skills kept generic: no personal preferences and nothing that names a particular repo or project
 - [ ] `AGENTS.md` or a plugin README updated if a rule or convention changed
