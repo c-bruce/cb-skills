@@ -1,7 +1,7 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
-import copy, json, os, sys, unittest
+import copy, itertools, json, os, sys, unittest
 from dataclasses import dataclass, field
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union, get_args
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -83,8 +83,9 @@ class Review(unittest.TestCase):
         s.validate_round(self.r1, self.grill)
         s.validate_review(fixture("review_no_plan.json"), None, None)
 
-    def test_bad_verdict(self):
-        self.check_round(fixture("review_bad_verdict.json"), "verdict")
+    def test_verdict_is_not_in_the_answer(self):
+        """The script works out the verdict, so the reviewer's answer has none."""
+        self.check(fixture("review_bad_verdict.json"), r"review\.verdict is not a known key")
 
     def test_coverage(self):
         r = copy.deepcopy(self.review)
@@ -121,9 +122,6 @@ class Review(unittest.TestCase):
         r = copy.deepcopy(self.review)
         r["findings"][0]["line"] = True
         self.check(r, r"review\.findings\[0\]\.line must be int, not bool")
-        r = copy.deepcopy(self.review)
-        r["findings"][0]["severity"] = "blocking"
-        self.check_round(r, "needs verdict changes_requested")
 
     def test_every_open_finding_needs_a_state(self):
         s.validate_review(self.again(R1="open", R2="fixed"), self.plan, self.grill, self.r1)
@@ -136,16 +134,52 @@ class Review(unittest.TestCase):
         r = self.again(R1="superseded", R2="open")
         self.check(r, "superseded R1 needs by", self.r1)
         r["previous"][0]["by"] = "N1"
-        self.check(r, "superseded R1 needs by", self.r1)
+        self.check(r, "previous R1: by N1 is not a new finding", self.r1)
 
     def test_by_must_be_new_finding_id(self):
         """A by that is not a new finding's ID is a ShipyardError, never a KeyError in findings.merge."""
         r = self.again(R1="superseded", R2="open")
         r["previous"][0]["by"] = "C3"
         self.check(r, r"review\.previous\[0\]\.by: 'C3' does not match \^N", self.r1)
-        r = self.again(R1="fixed", R2="open")
+        r = self.again(R1="superseded", R2="open")
         r["previous"][0]["by"] = "N9"
         self.check(r, "previous R1: by N9 is not a new finding", self.r1)
+
+    def test_by_only_for_superseded(self):
+        """by names the finding that supersedes this one, so a fixed or open finding has none."""
+        r = self.again(R1="fixed", R2="open")
+        r["findings"] = copy.deepcopy(self.review["findings"][:1])
+        r["previous"][0]["by"] = "N1"
+        self.check(r, "previous R1: by is only for superseded; set it to null", self.r1)
+        r["previous"][0]["state"] = "open"
+        self.check(r, "previous R1: by is only for superseded; set it to null", self.r1)
+
+    def test_merge_never_crashes_on_a_valid_answer(self):
+        """Over every cross-reference a second-round answer can make, validate_review rejects the answer with a
+        ShipyardError, or merge and validate_round run without raising anything else. Exactly the answers that list
+        R1 and R2 alone, with by only on a superseded one and naming the new N1, reach merge."""
+        r2 = findings.merge(self.r1, dict(self.again(R1="open", R2="open"), findings=self.review["findings"][:1]), RANGE)
+        prior = findings.resolve(r2, "R3", "accepted", "Fine as it is.")  # R1, R2 open; R3 accepted
+        entries = [None] + [(state, by) for state in get_args(s.ReviewerState) for by in (None, "N1", "N9")]
+        unlisted = [None, ("open", None)]  # R3 and R9 are not open, so any entry for them is rejected
+        merged = set()
+        for new in ([], self.review["findings"][:1]):
+            for picks in itertools.product(entries, entries, unlisted, unlisted):
+                r = self.again()
+                r["findings"] = copy.deepcopy(new)
+                r["previous"] = [{"id": i, "state": e[0], "by": e[1], "evidence": "..."}
+                                 for i, e in zip(("R1", "R2", "R3", "R9"), picks) if e]
+                try:
+                    s.validate_review(r, self.plan, self.grill, prior)
+                except ShipyardError:
+                    continue
+                try:
+                    s.validate_round(findings.merge(prior, r, RANGE), self.grill)
+                except ShipyardError:
+                    pass
+                merged.add((len(new), *picks))
+        ok = {0: [("open", None), ("fixed", None)], 1: [("open", None), ("fixed", None), ("superseded", "N1")]}
+        self.assertEqual(merged, {(n, a, b, None, None) for n, states in ok.items() for a in states for b in states})
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
@@ -156,11 +190,6 @@ class Review(unittest.TestCase):
         r1 = findings.resolve(self.r1, "R1", "accepted", "Weaker test is fine.")
         s.validate_round(findings.merge(r1, self.again(R2="open"), RANGE), self.grill)
         self.check(self.again(R1="open", R2="open"), "R1 is not an open finding", r1)
-
-    def test_earlier_open_blocking_needs_changes_requested(self):
-        r1 = copy.deepcopy(self.r1)
-        r1["findings"][0]["severity"] = "blocking"
-        self.check_round(self.again(R1="open", R2="open"), "needs verdict changes_requested", r1)
 
 
 @dataclass

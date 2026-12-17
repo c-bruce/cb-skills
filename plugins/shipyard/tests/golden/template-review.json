@@ -1,5 +1,4 @@
 {
-  "verdict": "approve | approve_with_comments | changes_requested",
   "summary": "Two or three sentences.",
   "plan_fidelity": "One or two sentences, or null if there is no plan.",
   "coverage": [

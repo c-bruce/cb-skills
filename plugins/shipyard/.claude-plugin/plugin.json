@@ -1,6 +1,6 @@
 {
   "name": "shipyard",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Take a GitHub issue from a grill to a reviewed branch: plan commits, implement with TDD, and review with a fresh agent, with one HTML report for all stages.",
   "license": "MIT",
   "author": {

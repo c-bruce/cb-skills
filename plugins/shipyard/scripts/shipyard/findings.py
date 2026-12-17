@@ -3,13 +3,14 @@ import copy
 
 from . import ShipyardError
 
-ROUND_KEYS = ("verdict", "summary", "plan_fidelity", "coverage", "questions")
+ROUND_KEYS = ("summary", "plan_fidelity", "coverage", "questions")
 
 
 def merge(stored, answer, rng):
     """Return review.json with the reviewer's answer added as a new round over rng. stored: the current review, or
     None. The answer's new findings (N1, N2, ...) take the next R IDs. Each earlier finding in answer["previous"]
-    takes the state given there; a change of state is added to its history."""
+    takes the state given there; a change of state is added to its history. The round's verdict is the one that the
+    findings give after the merge."""
     review = copy.deepcopy(stored) if stored else {"rounds": [], "findings": []}
     n = len(review["rounds"]) + 1
     start = max((int(f["id"][1:]) for f in review["findings"]), default=0)
@@ -24,6 +25,7 @@ def merge(stored, answer, rng):
     review["findings"] += [{**copy.deepcopy(f), "id": new_id[f["id"]], "raised_in": n, "state": "open",
                             "history": [{"round": n, "state": "open"}]} for f in answer["findings"]]
     review["rounds"].append({"n": n, "range": rng, **copy.deepcopy({k: answer[k] for k in ROUND_KEYS})})
+    review["rounds"][-1]["verdict"] = verdict(review)
     return review
 
 

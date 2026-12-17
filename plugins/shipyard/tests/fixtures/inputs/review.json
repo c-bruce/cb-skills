@@ -1,5 +1,4 @@
 {
-  "verdict": "approve_with_comments",
   "summary": "Matches the plan. One weak test.",
   "plan_fidelity": "Both commits match the plan.",
   "coverage": [
