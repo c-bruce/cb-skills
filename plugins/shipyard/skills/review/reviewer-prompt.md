@@ -5,10 +5,10 @@ Review the branch as the `code-review` method says, with the input and additions
 `PACKET`: a JSON file with:
 
 - `issue` (its `number`, `title` and `url`), `checks`, and `range` (`base_sha`, `head_sha`). Read the issue with `gh issue view <number> --comments`.
-- `grill` (or null): `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
-- `plan` (or null): the commits (C1...) that were planned.
+- `grill`: `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
+- `plan`: the commits (C1...) that were planned.
 - `previous_findings`: the findings from earlier rounds of review that are still open or that the user accepted, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`. An open one has `fix_claims`: the commits whose `Fixes:` trailer claims to fix it. A claim is not evidence: check it against the code. An accepted one has the user's `reason`. Empty in the first round.
-- `implementation` (or null): the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each commit outside the plan, with its deviations.
+- `implementation`: the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each commit outside the plan, with its deviations.
 
 ## Additions
 
@@ -38,7 +38,7 @@ Return only JSON in this format, with no other text:
 
 ```json
 {"summary": "Two or three sentences.",
- "plan_fidelity": "One or two sentences, or null.",
+ "plan_fidelity": "One or two sentences.",
  "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
  "findings": [{"id": "N1", "severity": "blocking | important | nit | suggestion",
    "category": "correctness | decision | scope | tests | health | security | other",
@@ -50,8 +50,6 @@ Return only JSON in this format, with no other text:
 `findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings` whose `state` is `open`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. `by` is null for `open` and `fixed`. Give the evidence from the code for each state.
 
 `coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
-
-If `grill` is null, set `coverage` to `[]` and `ac` to null in each finding. If `plan` is null, set `plan_fidelity` to null and `commit` to null in each finding.
 
 ## Methods
 

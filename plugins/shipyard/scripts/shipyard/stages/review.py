@@ -7,7 +7,7 @@ from ..store import issue_dir, load, locked, read_json, write_json
 
 
 def strip(x):
-    return None if x is None else {k: v for k, v in x.items() if k not in ("schema", "inputs")}
+    return {k: v for k, v in x.items() if k not in ("schema", "inputs")}
 
 
 def earlier(review, prog):
@@ -23,26 +23,37 @@ def earlier(review, prog):
             for f in review["findings"] if f["state"] in ("open", "accepted")]
 
 
+def needed(d, kind):
+    """A stage file that the review needs. Shipyard reviews a branch against its grill and plan."""
+    data = load(d, kind)
+    if not data:
+        raise ShipyardError(f"Shipyard reviews a branch against its grill and plan, and {kind}.json does not exist for "
+                            f"this issue. To review a branch made outside Shipyard, use a general code review")
+    return data
+
+
 def cmd_packet(a):
     d = issue_dir(a.issue)
+    work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
-        work, plan, stop = load(d, "work", required=True), load(d, "plan"), load(d, "stop")
+        grill, plan = needed(d, "grill"), needed(d, "plan")
+        if store.changed_inputs(d, plan):
+            raise ShipyardError("plan.json is stale: grill.json changed after it was made. Plan the commits again first")
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")
-        prog = store.progress(d)
-        if plan:
-            if stop:
-                raise ShipyardError(f"the implementation is stopped: {stop['reason']}")
-            if prog["errors"]:
-                raise ShipyardError("the commit trailers have problems; run sy progress to see them")
-            if prog["next"]:
-                raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
-        titles = {c["id"]: c["title"] for c in plan["commits"]} if plan else {}
+        prog, stop = store.progress(d), load(d, "stop")
+        if stop:
+            raise ShipyardError(f"the implementation is stopped: {stop['reason']}")
+        if prog["errors"]:
+            raise ShipyardError("the commit trailers have problems; run sy progress to see them")
+        if prog["next"]:
+            raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
+        titles = {c["id"]: c["title"] for c in plan["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": work["base_sha"], "head_sha": prog["head"]},
-               "grill": strip(load(d, "grill")), "plan": strip(plan),
+               "grill": strip(grill), "plan": strip(plan),
                "previous_findings": earlier(load(d, "review"), prog),
-               "implementation": None if not plan else {
+               "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
                                 "title": titles[c["id"]]} for c in prog["commits"]],
                    "extra": prog["extra"]}}
@@ -63,9 +74,9 @@ def put_review(a, d, data):
             + (f" and {len(files) - 10} more" if len(files) > 10 else "")
             + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
     prior = load(d, "review")
-    validate_review(data, pkt.get("plan"), pkt.get("grill"), prior)
+    validate_review(data, pkt["plan"], pkt["grill"], prior)
     review = findings.merge(prior, data, pkt["range"])
-    validate_round(review, pkt.get("grill"))
+    validate_round(review)
     store.save(d, "review", review)
 
 

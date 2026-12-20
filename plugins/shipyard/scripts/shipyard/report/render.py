@@ -157,8 +157,7 @@ def render(files, prog, st):
         o.append(f'<div class="card">{pill(*VERDICT_PILL[verdict(rv)])} {e(last["summary"])}'
                  f'<div class="meta">{f"Round {n} · " if n > 1 else ""}'
                  f'Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
-                 + (f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div>'
-                    if last["plan_fidelity"] else "") + "</div>")
+                 f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div></div>')
         if n > 1:
             o.append("<div class='card'><ul class='tight'>" + "".join(
                 f"<li>Round {r['n']} · <span class='mono'>{e(r['range']['base_sha'][:7])}..{e(r['range']['head_sha'][:7])}</span> "

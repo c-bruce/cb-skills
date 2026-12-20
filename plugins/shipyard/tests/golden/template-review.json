@@ -1,6 +1,6 @@
 {
   "summary": "Two or three sentences.",
-  "plan_fidelity": "One or two sentences, or null if there is no plan.",
+  "plan_fidelity": "One or two sentences.",
   "coverage": [
     {
       "ac": "AC1",

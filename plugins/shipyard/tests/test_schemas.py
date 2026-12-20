@@ -69,7 +69,7 @@ class Review(unittest.TestCase):
 
     def check_round(self, r, error, prior=None):
         with self.assertRaisesRegex(ShipyardError, error):
-            s.validate_round(findings.merge(prior, r, RANGE), self.grill)
+            s.validate_round(findings.merge(prior, r, RANGE))
 
     def again(self, **previous):
         """A second-round answer with no new findings, and the given state for R1 and R2."""
@@ -80,8 +80,11 @@ class Review(unittest.TestCase):
 
     def test_valid(self):
         s.validate_review(self.review, self.plan, self.grill)
-        s.validate_round(self.r1, self.grill)
-        s.validate_review(fixture("review_no_plan.json"), None, None)
+        s.validate_round(self.r1)
+
+    def test_plan_fidelity_required(self):
+        """Every review has a plan, so plan_fidelity is never null."""
+        self.check({**self.review, "plan_fidelity": None}, r"review\.plan_fidelity must be str")
 
     def test_verdict_is_not_in_the_answer(self):
         """The script works out the verdict, so the reviewer's answer has none."""
@@ -174,7 +177,7 @@ class Review(unittest.TestCase):
                 except ShipyardError:
                     continue
                 try:
-                    s.validate_round(findings.merge(prior, r, RANGE), self.grill)
+                    s.validate_round(findings.merge(prior, r, RANGE))
                 except ShipyardError:
                     pass
                 merged.add((len(new), *picks))
@@ -183,12 +186,12 @@ class Review(unittest.TestCase):
 
     def test_round_counts_earlier_open_findings(self):
         """AC2 is partial: R1 from round 1 still covers it while it is open, but not once it is fixed."""
-        s.validate_round(findings.merge(self.r1, self.again(R1="open", R2="open"), RANGE), self.grill)
+        s.validate_round(findings.merge(self.r1, self.again(R1="open", R2="open"), RANGE))
         self.check_round(self.again(R1="fixed", R2="open"), "AC2 is partial", self.r1)
 
     def test_accepted_finding_covers_its_criterion(self):
         r1 = findings.resolve(self.r1, "R1", "accepted", "Weaker test is fine.")
-        s.validate_round(findings.merge(r1, self.again(R2="open"), RANGE), self.grill)
+        s.validate_round(findings.merge(r1, self.again(R2="open"), RANGE))
         self.check(self.again(R1="open", R2="open"), "R1 is not an open finding", r1)
 
 
