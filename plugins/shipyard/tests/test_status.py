@@ -53,6 +53,18 @@ class Progress(unittest.TestCase):
         self.assertEqual((p["commits"][0]["fixes"], p["extra"][0]["fixes"]), (["R2"], ["R1", "R3"]))
         self.assertEqual(p["errors"], [])
 
+    def test_fix_commit_needs_no_deviation(self):
+        fix = commit(3, "Refs: #2", "Fixes: R1", subject="fix: R1")
+        p = match_progress(PLAN, [C1, fix], "h")
+        self.assertEqual(p["errors"], [])
+        self.assertEqual(p["extra"][0]["fixes"], ["R1"])
+
+    def test_fix_commit_tdd(self):
+        p = match_progress(PLAN, [C1, commit(3, "Fixes: R1", "TDD: red-seen"), commit(4, "Fixes: R2")], "h")
+        self.assertEqual(([x["tdd"] for x in p["extra"]], p["errors"]), (["red-seen", None], []))
+        errors = match_progress(PLAN, [C1, commit(3, "Fixes: R1", "TDD: maybe")], "h")["errors"]
+        self.assertTrue(any("TDD: trailer" in x for x in errors), errors)
+
     def test_errors(self):
         for commits, error in [([commit(2, "Plan: C2", "TDD: red-seen")], "out of plan order"),
                                ([C1, commit(2, "Plan: C9", "TDD: red-seen")], "not in the plan"),
@@ -61,6 +73,7 @@ class Progress(unittest.TestCase):
                                ([commit(1, "Plan: C1", "Plan: C2", "TDD: red-seen")], "more than one Plan:"),
                                ([commit(1, "Plan: C1", "TDD: red-seen", "Deviation: big")], "Deviation: trailer must"),
                                ([commit(1)], "no Plan: trailer"),
+                               ([commit(1, "Refs: #2")], "no Plan: trailer"),
                                ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must")]:
             errors = match_progress(PLAN, commits, "h")["errors"]
             self.assertTrue(any(error in x for x in errors), (error, errors))
