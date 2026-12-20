@@ -272,6 +272,7 @@ class Stop:
     commit: Optional[CId]
     reason: str
     head_sha: str
+    finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
 TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "review": template(ReviewAnswer)}

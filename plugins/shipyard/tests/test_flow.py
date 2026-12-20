@@ -186,6 +186,23 @@ class Flow(unittest.TestCase):
         self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
         self.sy("stop", "--issue", "10", "--clear")
         self.assertEqual(self.status()["implement"], "not_started")
+        # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
+        self.assertIn("review.json does not exist",
+                      self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.sy("packet", "--issue", "10")
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
+        for bad in ("R9", "R2"):
+            self.assertIn(f"{bad} is not an open finding",
+                          self.sy("stop", "--issue", "10", "--finding", bad, "--reason", "x", ok=False))
+        self.assertIn("not allowed with",
+                      self.sy("stop", "--issue", "10", "--finding", "R1", "--commit", "C1", "--reason", "x", ok=False))
+        self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix for R1 would change D2.")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "stop.json")))["finding"], "R1")
+        self.assertEqual(self.status()["implement"], "stopped")
+        self.assertIn("stopped", self.sy("packet", "--issue", "10", ok=False))
 
     def test_review_needs_grill_and_plan(self):
         """Shipyard reviews a branch against its grill and plan; without them sy packet refuses and says why."""
