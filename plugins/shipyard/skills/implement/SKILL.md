@@ -1,28 +1,31 @@
 ---
 name: implement
-description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one commit at a time, with TDD. Use when a shipyard plan exists and the user asks to implement it, optionally reviewing each commit."
+description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one commit at a time, with TDD, or fix the review findings that the user names. Use when a shipyard plan exists and the user asks to implement it or to fix review findings, optionally reviewing each commit."
 ---
 
 # Implement
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In fix mode, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
+**Fix mode:** when the user asks to fix review findings, for example `/shipyard:implement #1234 fix R1 R3`. It makes fix commits as **Fix findings** says, in either mode.
+
 ## 1. Begin
 
-If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end.
+If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end. In fix mode, if `.shipyard/<n>/review.json` does not exist, tell the user that fix mode needs a review, and end.
 
 Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that `plan.json` is stale: `grill.json` changed after it was made. End.
 
 Run `sy progress --issue <n>`. It matches the commits on the branch to the plan by their trailers. If it reports errors, tell the user, and end.
 
-If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask them to choose: carry on from `next`, start over, or leave it (end). To carry on, run `sy stop --clear --issue <n>`. To start over, show them the commits since `base_sha` in `work.json`, confirm that they can be discarded, run `git reset --hard <base_sha>`, `sy stop --clear --issue <n>` and `sy progress --issue <n>` again.
+If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask them to choose: carry on from `next`, start over, or leave it (end). To carry on, run `sy stop --clear --issue <n>`. To start over, show them the commits since `base_sha` in `work.json`, confirm that they can be discarded, run `git reset --hard <base_sha>`, `sy stop --clear --issue <n>` and `sy progress --issue <n>` again. In fix mode, offer only carry on or leave it: start over would discard the planned commits too.
 
 Then, by `next` in the latest `sy progress` output:
 
+- In fix mode: if `next` is null, go to **Fix findings**. Otherwise tell the user that fix mode needs every planned commit, and end.
 - If `next` is null, go to **Finish**.
 - Otherwise start at `next`. Keep uncommitted changes to the files in its `files`: they are an earlier run's work. If any other file has changed, tell the user, and end.
 
@@ -68,11 +71,11 @@ For each commit in the plan, in sequence:
 The last paragraph of each commit message holds its trailers, one `Key: value` on each line:
 
 - `Refs: #<n>`
-- `Plan: <C>`
-- `TDD: red-seen` if you saw the test fail in **Red**, `TDD: n/a: test passed before the change` if step 2.2 says so, otherwise the entry's `tdd` text (`n/a: <reason>`).
+- `Plan: <C>`, in a planned commit only.
+- `TDD: red-seen` if you saw the test fail in **Red**, `TDD: n/a: test passed before the change` if step 2.2 says so, otherwise the entry's `tdd` text (`n/a: <reason>`). A fix commit has `TDD:` as **Fix findings** says.
 - `Deviation: <impact>: <what> Why: <why>`, once for each deviation (see **Deviations**).
 - `Reviewed-by: <name> <<email>>`, in user-review mode only.
-- `Fixes: R<n>`, once for each review finding that the commit fixes. It is a claim: the next review checks it.
+- `Fixes: R<n>`, once for each review finding that the commit fixes. It is a claim: the next review checks it. A fix commit needs no `Deviation:`: the finding says why it exists.
 
 ## 4. Deviations
 
@@ -89,9 +92,10 @@ Stop if:
 - the change needs work in the grill's `out_of_scope`, or work that no decision or criterion asks for;
 - a commit needs more than one git commit: that changes the plan;
 - a check still fails when the `fix-loop` method says to stop;
-- a file that you did not change has changed while you work.
+- a file that you did not change has changed while you work;
+- in fix mode, a fix would change a decision, or needs work in `out_of_scope`.
 
-Run `sy stop --issue <n> [--commit <C>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a commit is in progress. Tell the user.
+Run `sy stop --issue <n> [--commit <C> | --finding <R>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, or `--finding` with the first finding of a fix commit in progress. Tell the user.
 
 ## 6. Finish
 
@@ -130,6 +134,40 @@ The report is at:
 ```
 
 List the fix commits after the planned commits, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each sub-bullet that would be empty. Done when every commit, every fix and every flagged deviation is in the summary.
+
+## 8. Fix findings
+
+Fix mode does this in place of steps 2, 6 and 7.
+
+1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`. Leave out each one that already has a commit with its `Fixes:` trailer in the `sy progress` output: an earlier run fixed it.
+2. Make one commit for each finding. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
+3. For each commit, in the order of the findings:
+   1. Read each finding's `file`, `line`, `finding`, `evidence` and `suggestion` in `review.json`, and the code that it names.
+   2. Make the change as the `red-green-refactor` method says, with the finding as the criterion to test. Do **Red** and **Green** when a test can show the finding. Its `TDD:` is `red-seen` if you saw that test fail, `n/a: test passed before the change` if it passed, otherwise `n/a: <reason>`.
+   3. Run every check whose `when` is `commit`, as the `fix-loop` method says.
+   4. Stage only the files this commit changed, each by path.
+   5. **User-review mode only:** show the review block as step 2.5 says, headed `Fix for R1` (or `Fix for R1, R3`), with `**Fixes:** R1` in place of **Covers**. After the last fix, write `Next: /shipyard:review`.
+   6. Commit in the message style of the repo, with `Refs: #<n>`, a `Fixes:` trailer for each finding, its `TDD:`, and `Reviewed-by:` in user-review mode. No `Plan:`.
+   7. Run `sy progress --issue <n>`. Done when it reports no errors and the commit is in `extra` with its findings in `fixes`. If it reports an error in this commit's trailers, fix the message with `git commit --amend`.
+4. Show this summary as Markdown, outside any code block, with code names in backticks:
+
+   ```markdown
+   **Fixed findings for #12: <issue title>**
+
+   **Commits**
+   - `<short sha>` <subject>
+     - *Fixes:* R1 · R3
+     - *TDD:* red-seen
+
+   **Checks:** <commit checks> passed after each commit.
+
+   Run `/shipyard:review #12` for the next round: it checks each fix.
+
+   The report is at:
+   <where the report is>
+   ```
+
+   Done when every fix commit is in the summary.
 
 ## Methods
 

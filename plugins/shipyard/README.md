@@ -5,10 +5,10 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 | Skill | Does | Writes |
 |---|---|---|
 | `/shipyard:plan` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `grill.json`, `plan.json` |
-| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. Autonomous, or user-review per commit. | commits with trailers |
-| `/shipyard:review` | A separate agent with a new context reviews the branch. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
+| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In fix mode, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | commits with trailers |
+| `/shipyard:review` | A separate agent with a new context reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
-Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first.
+Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's `Fixes:` claim.
 
 The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
 
@@ -20,12 +20,12 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 
 - `work.json`: issue, base, branch and checks. Written by `sy init`.
 - One stage file for each skill. Each stage file has one owner.
-- `stop.json`: why implement stopped. Written by `sy stop`, removed by `sy stop --clear`.
+- `stop.json`: why implement stopped, and the plan commit or finding it stopped on. Written by `sy stop`, removed by `sy stop --clear`.
 - `report.html`: made again after each change.
 
 Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
-Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit.
+Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit. A commit with no `Plan:` needs a `Fixes:` or a `Deviation:` trailer that says why it exists.
 
 Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 
