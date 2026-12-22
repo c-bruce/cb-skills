@@ -7,27 +7,27 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In fix mode, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
-**Fix mode:** when the user asks to fix review findings, for example `/shipyard:implement #1234 fix R1 R3`. It makes fix commits as **Fix findings** says, in either mode.
+**Fix run:** when the user asks to fix review findings, for example `/shipyard:implement #1234 fix R1 R3`. It makes fix commits as **Fix findings** says, in either mode.
 
 ## 1. Begin
 
-If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end. In fix mode, if `.shipyard/<n>/review.json` does not exist or has no open findings, tell the user that fix mode needs a review with open findings, and end.
+If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end. In a fix run, if `.shipyard/<n>/review.json` does not exist or has no open findings, tell the user that a fix run needs a review with open findings, and end.
 
 Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that `plan.json` is stale: `grill.json` changed after it was made. End.
 
 Run `sy progress --issue <n>`. It matches the commits on the branch to the plan by their trailers. If it reports errors, tell the user, and end.
 
-In fix mode, if `next` is not null, tell the user that fix mode needs every planned commit, and end. If any file has changed, list the changed files, ask the user to commit or discard them, and end. A stop stays in place when either check ends the run.
+In a fix run, if `next` is not null, tell the user that a fix run needs every planned commit, and end. If any file has changed, list the changed files, ask the user to commit or discard them, and end. A stop stays in place when either check ends the run.
 
-If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask them to choose: carry on from `next`, start over, or leave it (end). To carry on, run `sy stop --clear --issue <n>`. To start over, show them the commits since `base_sha` in `work.json`, confirm that they can be discarded, run `git reset --hard <base_sha>`, `sy stop --clear --issue <n>` and `sy progress --issue <n>` again. In fix mode, offer only restart or leave it: start over would discard the planned commits too. To restart, run `sy stop --clear --issue <n>`: fix mode starts again from step 1 of **Fix findings**, and works out what is left from the trailers.
+If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask them to choose: carry on from `next`, start over, or leave it (end). To carry on, run `sy stop --clear --issue <n>`. To start over, show them the commits since `base_sha` in `work.json`, confirm that they can be discarded, run `git reset --hard <base_sha>`, `sy stop --clear --issue <n>` and `sy progress --issue <n>` again. In a fix run, offer only restart or leave it: start over would discard the planned commits too. To restart, run `sy stop --clear --issue <n>`: the fix run starts again from step 1 of **Fix findings**, and works out what is left from the trailers.
 
 Then, by `next` in the latest `sy progress` output:
 
-- In fix mode, go to **Fix findings**.
+- In a fix run, go to **Fix findings**.
 - If `next` is null, go to **Finish**.
 - Otherwise start at `next`. Keep uncommitted changes to the files in its `files`: they are an earlier run's work. If any other file has changed, tell the user, and end.
 
@@ -95,7 +95,7 @@ Stop if:
 - a commit needs more than one git commit: that changes the plan;
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work;
-- in fix mode, a fix would change a decision, or needs work in `out_of_scope`.
+- in a fix run, a fix would change a decision, or needs work in `out_of_scope`.
 
 Run `sy stop --issue <n> [--commit <C> | --finding <R>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, or `--finding` with the first finding of a fix commit in progress. Tell the user.
 
@@ -139,7 +139,7 @@ List the repairs after the planned commits, in the order they were made. Leave o
 
 ## 8. Fix findings
 
-Fix mode does this in place of steps 2, 6 and 7. Its step 4 runs the final checks as step 6 does.
+A fix run does this in place of steps 2, 6 and 7. Its step 4 runs the final checks as step 6 does.
 
 1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`: leave out each one that is not, and tell the user its state (`accepted`, `fixed`, `superseded`, or not in the review). Leave out each one that already has a commit with its `Fixes:` trailer in the `sy progress` output: an earlier run fixed it. If none is left, tell the user, and go to step 4: the final checks still run.
 2. Make one commit for each finding. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
