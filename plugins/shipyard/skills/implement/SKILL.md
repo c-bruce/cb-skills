@@ -25,7 +25,7 @@ If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask 
 
 Then, by `next` in the latest `sy progress` output:
 
-- In fix mode: if `next` is not null, tell the user that fix mode needs every planned commit, and end. If the user chose to carry on a stopped fix run, keep uncommitted changes: they are its work on the finding that it stopped on, so fix that finding first. Otherwise, if any file has changed, tell the user, and end. Then go to **Fix findings**.
+- In fix mode: if `next` is not null, tell the user that fix mode needs every planned commit, and end. If the user chose to carry on a stopped fix run, keep uncommitted changes as its work. If it stopped on a finding, fix that finding first. If it stopped on no finding, it stopped in the final checks: go to step 4 of **Fix findings**, and keep the changes as repair work. Otherwise, if any file has changed, tell the user, and end. Then go to **Fix findings**.
 - If `next` is null, go to **Finish**.
 - Otherwise start at `next`. Keep uncommitted changes to the files in its `files`: they are an earlier run's work. If any other file has changed, tell the user, and end.
 
