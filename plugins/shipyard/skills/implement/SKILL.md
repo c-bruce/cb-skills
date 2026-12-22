@@ -21,11 +21,13 @@ Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that `plan.json
 
 Run `sy progress --issue <n>`. It matches the commits on the branch to the plan by their trailers. If it reports errors, tell the user, and end.
 
+In fix mode, if `next` is not null, tell the user that fix mode needs every planned commit, and end. If any file has changed, list the changed files, ask the user to commit or discard them, and end. A stop stays in place when either check ends the run.
+
 If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask them to choose: carry on from `next`, start over, or leave it (end). To carry on, run `sy stop --clear --issue <n>`. To start over, show them the commits since `base_sha` in `work.json`, confirm that they can be discarded, run `git reset --hard <base_sha>`, `sy stop --clear --issue <n>` and `sy progress --issue <n>` again. In fix mode, offer only restart or leave it: start over would discard the planned commits too. To restart, run `sy stop --clear --issue <n>`: fix mode starts again from step 1 of **Fix findings**, and works out what is left from the trailers.
 
 Then, by `next` in the latest `sy progress` output:
 
-- In fix mode: if `next` is not null, tell the user that fix mode needs every planned commit, and end. If any file has changed, list the changed files, ask the user to commit or discard them, and end. Otherwise go to **Fix findings**.
+- In fix mode, go to **Fix findings**.
 - If `next` is null, go to **Finish**.
 - Otherwise start at `next`. Keep uncommitted changes to the files in its `files`: they are an earlier run's work. If any other file has changed, tell the user, and end.
 
