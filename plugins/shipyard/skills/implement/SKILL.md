@@ -137,7 +137,7 @@ List the fix commits after the planned commits, in the order they were made. Lea
 
 ## 8. Fix findings
 
-Fix mode does this in place of steps 2, 6 and 7.
+Fix mode does this in place of steps 2, 6 and 7. Its step 4 runs the final checks as step 6 does.
 
 1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`: leave out each one that is not, and tell the user its state (`accepted`, `fixed`, `superseded`, or not in the review). Leave out each one that already has a commit with its `Fixes:` trailer in the `sy progress` output: an earlier run fixed it. If none is left, tell the user, and end.
 2. Make one commit for each finding. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
@@ -146,10 +146,11 @@ Fix mode does this in place of steps 2, 6 and 7.
    2. Make the change as the `red-green-refactor` method says, with the finding as the criterion to test. Do **Red** and **Green** when a test can show the finding. Its `TDD:` is `red-seen` if you saw that test fail, `n/a: test passed before the change` if it passed, otherwise `n/a: <reason>`.
    3. Run every check whose `when` is `commit`, as the `fix-loop` method says.
    4. Stage only the files this commit changed, each by path.
-   5. **User-review mode only:** show the review block as step 2.5 says, headed `Fix for R1` (or `Fix for R1, R3`), with `**Fixes:** R1` in place of **Covers**. After the last fix, write `Next: /shipyard:review`.
+   5. **User-review mode only:** show the review block as step 2.5 says, headed `Fix for R1` (or `Fix for R1, R3`), with `**Fixes:** R1` in place of **Covers**. After the last fix, write `Next: final checks`.
    6. Commit in the message style of the repo, with `Refs: #<n>`, a `Fixes:` trailer for each finding, its `TDD:`, and `Reviewed-by:` in user-review mode. No `Plan:`.
    7. Run `sy progress --issue <n>`. Done when it reports no errors and the commit is in `extra` with its findings in `fixes`. If it reports an error in this commit's trailers, fix the message with `git commit --amend`.
-4. Show this summary as Markdown, outside any code block, with code names in backticks:
+4. Run every check whose `when` is `final`, as step 6 says. A repair for a fix commit has `Deviation: minor: Repair for R<n>: <what> Why: <check> failed.` and no `Fixes:`: it fixes no finding. In user-review mode, head its review block `Repair for R<n>` with no **Fixes** line.
+5. Show this summary as Markdown, outside any code block, with code names in backticks:
 
    ```markdown
    **Fixed findings for #12: <issue title>**
@@ -158,8 +159,10 @@ Fix mode does this in place of steps 2, 6 and 7.
    - `<short sha>` <subject>
      - *Fixes:* R1 · R3
      - *TDD:* red-seen
+   - **Repair for R1** `<short sha>` <subject>
+     - *Why:* <check> failed.
 
-   **Checks:** <commit checks> passed after each commit.
+   **Checks:** <commit checks> passed after each commit. <final checks> passed at the end.
 
    Run `/shipyard:review #12` for the next round: it checks each fix.
 
@@ -167,7 +170,7 @@ Fix mode does this in place of steps 2, 6 and 7.
    <where the report is>
    ```
 
-   Done when every fix commit is in the summary.
+   List the repairs after the fix commits. Done when every fix commit and every repair is in the summary.
 
 ## Methods
 
