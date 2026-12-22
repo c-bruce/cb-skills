@@ -15,7 +15,7 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 ## 1. Begin
 
-If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end. In fix mode, if `.shipyard/<n>/review.json` does not exist, tell the user that fix mode needs a review, and end.
+If `.shipyard/<n>/plan.json` does not exist, tell the user that this needs `plan.json`, and end. In fix mode, if `.shipyard/<n>/review.json` does not exist or has no open findings, tell the user that fix mode needs a review with open findings, and end.
 
 Run `sy status --issue <n>`. If `plan` is `stale`, tell the user that `plan.json` is stale: `grill.json` changed after it was made. End.
 
@@ -139,7 +139,7 @@ List the fix commits after the planned commits, in the order they were made. Lea
 
 Fix mode does this in place of steps 2, 6 and 7.
 
-1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`. Leave out each one that already has a commit with its `Fixes:` trailer in the `sy progress` output: an earlier run fixed it.
+1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`: leave out each one that is not, and tell the user its state (`accepted`, `fixed`, `superseded`, or not in the review). Leave out each one that already has a commit with its `Fixes:` trailer in the `sy progress` output: an earlier run fixed it. If none is left, tell the user, and end.
 2. Make one commit for each finding. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
 3. For each commit, in the order of the findings:
    1. Read each finding's `file`, `line`, `finding`, `evidence` and `suggestion` in `review.json`, and the code that it names.
