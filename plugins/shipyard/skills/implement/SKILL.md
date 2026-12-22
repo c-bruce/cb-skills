@@ -99,7 +99,7 @@ Run `sy stop --issue <n> [--commit <C> | --finding <R>] --reason "<what happened
 
 ## 6. Finish
 
-Run every check whose `when` is `final`. If one fails, fix it as the `fix-loop` method says. Make each fix a new commit in the message style of the repo, with `Refs: #<n>`, no `Plan:` or `TDD:`, and `Deviation: minor: Fix for <C>: <what> Why: <check> failed.`, where <C> is the commit whose change it repairs. Use `flag` if the fix changes what the user would see. Run the commit checks before you commit it. In user-review mode, show its review block as step 2.5 says, headed `Fix for <C>`, with no `Covers` line.
+Run every check whose `when` is `final`. If one fails, fix it as the `fix-loop` method says. Make each repair a new commit in the message style of the repo, with `Refs: #<n>`, no `Plan:` or `TDD:`, and `Deviation: minor: Repair for <C>: <what> Why: <check> failed.`, where <C> is the commit whose change it repairs. Use `flag` if the repair changes what the user would see. Run the commit checks before you commit it. In user-review mode, show its review block as step 2.5 says, headed `Repair for <C>`, with no `Covers` line.
 
 When the final checks pass, run `sy progress --issue <n>`. Done when it reports no errors and `next` is null.
 
@@ -110,7 +110,7 @@ Show this summary as Markdown, outside any code block, with code names in backti
 ```markdown
 **Implemented #12: <issue title>**
 
-**Result:** <n> planned commits and <n> fixes. The final checks pass.
+**Result:** <n> planned commits and <n> repairs. The final checks pass.
 
 **Commits**
 - **C1** `<short sha>` <title>
@@ -121,7 +121,7 @@ Show this summary as Markdown, outside any code block, with code names in backti
   - *Minor deviations:* <n>
 - **C3** `<short sha>` <title>
   - *TDD:* red-seen
-- **Fix for C2** `<short sha>` <subject>
+- **Repair for C2** `<short sha>` <subject>
   - *Why:* <check> failed.
 
 **Flagged for you**
@@ -133,7 +133,7 @@ The report is at:
 <where the report is>
 ```
 
-List the fix commits after the planned commits, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each sub-bullet that would be empty. Done when every commit, every fix and every flagged deviation is in the summary.
+List the repairs after the planned commits, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each sub-bullet that would be empty. Done when every commit, every repair and every flagged deviation is in the summary.
 
 ## 8. Fix findings
 
