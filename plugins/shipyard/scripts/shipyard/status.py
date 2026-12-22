@@ -3,14 +3,16 @@ from .findings import verdict
 from .schemas import RE_ID, parse_deviation, valid_tdd
 
 
-def match_progress(plan, commits, head):
+def match_progress(plan, commits, head, reviewed=None):
     """Match commits (oldest first, each {sha, subject, trailers}) to the plan through their
-    Plan:, TDD:, Deviation:, Reviewed-by: and Fixes: trailers. Returns the `sy progress` result."""
-    out = {"head": head, "next": None, "commits": [], "extra": [], "errors": []}
+    Plan:, TDD:, Deviation:, Reviewed-by: and Fixes: trailers. Returns the `sy progress` result.
+    reviewed: the head_sha of the latest review round. fixed_since_review lists the findings that Fixes: trailers
+    claim after it; it stays empty when reviewed is not on the branch, so no claim is skipped by mistake."""
+    out = {"head": head, "next": None, "commits": [], "extra": [], "errors": [], "fixed_since_review": []}
     if not plan:
         return out
     order = [c["id"] for c in plan["commits"]]
-    got, errors = {}, out["errors"]
+    got, errors, since, after = {}, out["errors"], out["fixed_since_review"], False
     for c in commits:
         t, at = c["trailers"], f"{c['sha'][:7]} {c['subject']!r}"
         devs = []
@@ -26,6 +28,9 @@ def match_progress(plan, commits, head):
                 fixes.append(v)
             else:
                 errors.append(f"{at}: a Fixes: trailer must name one finding, for example 'Fixes: R2', not {v!r}")
+        if after:
+            since += [f for f in fixes if f not in since]
+        after = after or c["sha"] == reviewed
         ids, tdd = t.get("plan", []), (t.get("tdd") or [""])[0]
         if (ids or tdd) and not valid_tdd(tdd):  # a planned commit needs TDD:; any other commit may have it
             errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")

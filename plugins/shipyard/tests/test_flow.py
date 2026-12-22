@@ -128,6 +128,7 @@ class Flow(unittest.TestCase):
         self.assertEqual({f["state"] for f in rv["findings"]}, {"open"})
         # A second round builds on the first. A Fixes: trailer is a claim that the reviewer checks.
         self.commit("fix: assert the count", "Fixes: R1")  # with only Refs: and Fixes:, no Deviation:
+        self.assertEqual(self.progress()["fixed_since_review"], ["R1"])
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertEqual([f["id"] for f in pkt["previous_findings"]], ["R1", "R2"])
@@ -150,6 +151,7 @@ class Flow(unittest.TestCase):
         rv = json.loads(read(os.path.join(self.d, "review.json")))
         self.assertEqual([r["n"] for r in rv["rounds"]], [1, 2])
         self.assertEqual([(f["id"], f["state"]) for f in rv["findings"]], [("R1", "fixed"), ("R2", "open")])
+        self.assertEqual(self.progress()["fixed_since_review"], [])  # round 2 checked the claim
         # Only the user accepts a finding, with a reason; the packet passes the reason on.
         self.sy("resolve", "R2", "--accepted", "--issue", "10", ok=False)
         self.sy("resolve", "R2", "--accepted", "--reason", "A Set is not worth it here.", "--issue", "10")

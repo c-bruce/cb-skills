@@ -24,7 +24,7 @@ C1 = commit(1, "Plan: C1", "TDD: red-seen")
 class Progress(unittest.TestCase):
     def test_no_plan(self):
         self.assertEqual(match_progress(None, [commit(1)], "h"),
-                         {"head": "h", "next": None, "commits": [], "extra": [], "errors": []})
+                         {"head": "h", "next": None, "commits": [], "extra": [], "errors": [], "fixed_since_review": []})
 
     def test_next(self):
         self.assertEqual(match_progress(PLAN, [], "h")["next"], "C1")
@@ -64,6 +64,15 @@ class Progress(unittest.TestCase):
         self.assertEqual(([x["tdd"] for x in p["extra"]], p["errors"]), (["red-seen", None], []))
         errors = match_progress(PLAN, [C1, commit(3, "Fixes: R1", "TDD: maybe")], "h")["errors"]
         self.assertTrue(any("TDD: trailer" in x for x in errors), errors)
+
+    def test_fixed_since_review(self):
+        """Only the Fixes: claims after the commit that the latest review round ended at count."""
+        before, at, after = commit(3, "Fixes: R1"), commit(4, "Fixes: R2"), commit(5, "Fixes: R3", "Fixes: R1")
+        commits = [C1, before, at, after]
+        self.assertEqual(match_progress(PLAN, commits, "h", reviewed=at["sha"])["fixed_since_review"], ["R3", "R1"])
+        self.assertEqual(match_progress(PLAN, commits, "h", reviewed=after["sha"])["fixed_since_review"], [])
+        self.assertEqual(match_progress(PLAN, commits, "h")["fixed_since_review"], [])  # no review yet
+        self.assertEqual(match_progress(PLAN, commits, "h", reviewed="f" * 40)["fixed_since_review"], [])  # not on the branch
 
     def test_errors(self):
         for commits, error in [([commit(2, "Plan: C2", "TDD: red-seen")], "out of plan order"),

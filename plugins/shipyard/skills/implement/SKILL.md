@@ -141,7 +141,7 @@ List the repairs after the planned commits, in the order they were made. Leave o
 
 A fix run does this in place of steps 2, 6 and 7. Its step 4 runs the final checks as step 6 does.
 
-1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`: leave out each one that is not, and tell the user its state (`accepted`, `fixed`, `superseded`, or not in the review). Leave out each one that already has a commit with its `Fixes:` trailer in the `sy progress` output: an earlier run fixed it. If none is left, tell the user, and go to step 4: the final checks still run.
+1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix. Each must be `open` in `review.json`: leave out each one that is not, and tell the user its state (`accepted`, `fixed`, `superseded`, or not in the review). Leave out each one in `fixed_since_review` in the `sy progress` output: an earlier fix run since the latest review fixed it. If none is left, tell the user, and go to step 4: the final checks still run.
 2. Make one commit for each finding. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
 3. For each commit, in the order of the findings:
    1. Read each finding's `file`, `line`, `finding`, `evidence` and `suggestion` in `review.json`, and the code that it names.
