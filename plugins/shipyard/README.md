@@ -25,7 +25,7 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 
 Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
-Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit. A commit with no `Plan:` needs a `Fixes:` or a `Deviation:` trailer that says why it exists.
+Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit. A commit with no `Plan:` needs a `Fixes:` trailer (`Fixes: R<n>` for a review finding, `Fixes: check <name>` for a failed final check) or a `Deviation:` trailer that says why it exists.
 
 Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 

@@ -14,7 +14,7 @@ Use each term only with the meaning given here.
 - **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records its plan entry, TDD, deviations and the review findings it fixes in trailers, and `sy progress` reads them.
 - **reviewer**: a separate agent with a new context that reviews the result against the grill and plan. Shipyard reviews only a branch that has both.
 - **finding** (R1, ...): one problem that the reviewer found.
-- **fix commit**: a commit that fixes one or more findings that the user named. It has a `Fixes: R<n>` trailer for each, and no `Plan:`. The next review round checks each claim.
+- **fix commit**: a commit outside the plan that fixes one or more findings that the user named, or a failed final check. It has a `Fixes: R<n>` trailer for each finding, or `Fixes: check <name>`, and no `Plan:`. The next review round checks each finding's claim; the check passing proves the other. A failed commit check needs no fix commit: fix it in the same commit.
 - **fix run**: a run of implement that makes fix commits for the findings that the user names, in place of the planned commits. Its mode (`autonomous` or `user-review`) works as in a planned run.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner.
 - **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: the `file://` URL that `sy render --issue <n>` prints. Give it on its own line, not in backticks, so the terminal makes it a link.
