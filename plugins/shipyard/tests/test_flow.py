@@ -97,6 +97,13 @@ class Flow(unittest.TestCase):
         self.git("reset", "-q", "--hard", "HEAD~1")
         self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
         self.commit("fix: e2e", "Deviation: minor: Fixed the e2e setup for C2. Why: e2e failed.")
+        # 'Fixes: check' names a final check in work.json: test is a commit check, e2e a final one.
+        self.commit("fix: test", "Fixes: check test")
+        self.assertTrue(any("Fixes: check test is not a final check" in x for x in self.progress(ok=False)["errors"]))
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.commit("fix: e2e again", "Fixes: check e2e")
+        self.assertEqual(self.progress()["extra"][1]["fixes_checks"], ["e2e"])
+        self.git("reset", "-q", "--hard", "HEAD~1")
         prog = self.progress()
         self.assertIsNone(prog["next"])
         self.assertEqual(prog["extra"][0]["subject"], "fix: e2e")
