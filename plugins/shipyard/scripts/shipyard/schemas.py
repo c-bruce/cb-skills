@@ -12,6 +12,7 @@ RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
 RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
+RE_FIXES_CHECK = re.compile(r"^check ([\w-]+)$")  # Fixes: check <name>, for a failed final check
 RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
 

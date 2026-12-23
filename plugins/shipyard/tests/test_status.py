@@ -65,6 +65,14 @@ class Progress(unittest.TestCase):
         errors = match_progress(PLAN, [C1, commit(3, "Fixes: R1", "TDD: maybe")], "h")["errors"]
         self.assertTrue(any("TDD: trailer" in x for x in errors), errors)
 
+    def test_fix_check(self):
+        """A commit that makes a failed final check pass names the check; it is not a fixed finding."""
+        fix = commit(3, "Fixes: check e2e", subject="fix: e2e")
+        p = match_progress(PLAN, [C1, fix], "h", reviewed=C1["sha"], final_checks={"e2e"})
+        self.assertEqual(p["errors"], [])
+        self.assertEqual((p["extra"][0]["fixes"], p["extra"][0]["fixes_checks"]), ([], ["e2e"]))
+        self.assertEqual(p["fixed_since_review"], [])
+
     def test_fixed_since_review(self):
         """Only the Fixes: claims after the commit that the latest review round ended at count."""
         before, at, after = commit(3, "Fixes: R1"), commit(4, "Fixes: R2"), commit(5, "Fixes: R3", "Fixes: R1")
@@ -83,8 +91,11 @@ class Progress(unittest.TestCase):
                                ([commit(1, "Plan: C1", "TDD: red-seen", "Deviation: big")], "Deviation: trailer must"),
                                ([commit(1)], "no Plan: trailer"),
                                ([commit(1, "Refs: #2")], "no Plan: trailer"),
-                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must")]:
-            errors = match_progress(PLAN, commits, "h")["errors"]
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must"),
+                               ([C1, commit(2, "Fixes: check unit")], "not a final check"),
+                               ([C1, commit(2, "Fixes: check nope")], "not a final check"),
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: check e2e")], "planned commit")]:
+            errors = match_progress(PLAN, commits, "h", final_checks={"e2e"})["errors"]
             self.assertTrue(any(error in x for x in errors), (error, errors))
 
 

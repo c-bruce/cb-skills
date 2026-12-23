@@ -140,7 +140,10 @@ def render(files, prog, st):
                 else f"<span class='mute'>{e('planned' if pc['tdd'] == 'expected' else pc['tdd'])}</span>",
                 e(c.get("reviewed_by") or "—")])
         for c in prog["extra"]:
-            rows.append(["—", f"<b>{e(c['subject'])}</b>" + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
+            fixes = ", ".join(c["fixes"] + [f"check {x}" for x in c["fixes_checks"]])
+            rows.append(["—", f"<b>{e(c['subject'])}</b>"
+                         + (f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>" if fixes else "")
+                         + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
                          sha_link(c["sha"]), "—", "—", "—", "—"])
         o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "Reviewed by"], rows))
         if devs:
