@@ -1,4 +1,5 @@
-"""The files that the skills share: each path that a skill names exists."""
+"""The files that the skills share: every skill reads the terms and rules first, and each path that a skill names
+exists."""
 import glob
 import os
 import re
@@ -6,9 +7,17 @@ import unittest
 
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 PLUGIN_PATH = re.compile(r"<plugin root>/([\w/.-]*\w)")
+READ_FIRST = "Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first."
 
 
 class Shared(unittest.TestCase):
+    def test_skills_read_shared_files_first(self):
+        for file in sorted(glob.glob(os.path.join(PLUGIN, "skills", "*", "SKILL.md"))):
+            with open(file, encoding="utf-8") as f, self.subTest(file=os.path.relpath(file, PLUGIN)):
+                after_title = f.read().split("\n# ", 1)[1]
+                first_paragraph = after_title.split("\n\n")[1]
+                self.assertIn(READ_FIRST, first_paragraph)
+
     def test_paths_exist(self):
         for file in sorted(glob.glob(os.path.join(PLUGIN, "skills", "*", "*.md"))):
             with open(file, encoding="utf-8") as f:

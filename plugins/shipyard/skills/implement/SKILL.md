@@ -5,7 +5,7 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 # Implement
 
-`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
 **Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
 

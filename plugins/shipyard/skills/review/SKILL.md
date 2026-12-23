@@ -5,7 +5,7 @@ description: "Shipyard: review a GitHub issue branch against the issue's grill a
 
 # Review
 
-`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
 **Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `work.json`, `grill.json` and `plan.json`, the plan not stale, every plan entry with its commit, and nothing stopped (`sy packet` checks this). Shipyard reviews a branch only against its grill and plan. **Output:** `review.json`. Each review adds a round to it; the findings of earlier rounds keep their IDs.
 
