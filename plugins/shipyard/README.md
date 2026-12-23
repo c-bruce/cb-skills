@@ -64,5 +64,5 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
   - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
   - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
   - `test_methods.py` checks the method blocks in the skills: their tags and headings, that no body names shipyard, and that each method is named outside its block.
-  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, and that each plugin path a skill names exists.
+  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, and that each plugin path a skill or a shared file names exists.
   - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.

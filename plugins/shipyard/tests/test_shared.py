@@ -1,5 +1,5 @@
-"""The files that the skills share: every skill reads the terms and rules first, and each path that a skill names
-exists."""
+"""The files that the skills share: every skill reads the terms and rules first, and each plugin path that a skill
+or a shared file names exists."""
 import glob
 import os
 import re
@@ -19,7 +19,9 @@ class Shared(unittest.TestCase):
                 self.assertIn(READ_FIRST, first_paragraph)
 
     def test_paths_exist(self):
-        for file in sorted(glob.glob(os.path.join(PLUGIN, "skills", "*", "*.md"))):
+        skill_files = glob.glob(os.path.join(PLUGIN, "skills", "*", "*.md"))
+        shared_files = glob.glob(os.path.join(PLUGIN, "shared", "*.md"))
+        for file in sorted(skill_files + shared_files):
             with open(file, encoding="utf-8") as f:
                 paths = PLUGIN_PATH.findall(f.read())
             for path in paths:
