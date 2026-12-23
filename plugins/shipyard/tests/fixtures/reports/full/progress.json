@@ -31,6 +31,27 @@
       "reviewed_by": "Jane Doe <jane@example.com>"
     }
   ],
-  "extra": [],
+  "extra": [
+    {
+      "sha": "c0ffee0000000000000000000000000000000001",
+      "subject": "Assert the warning count",
+      "tdd": "red-seen",
+      "deviations": [],
+      "fixes": [
+        "R1"
+      ],
+      "fixes_checks": []
+    },
+    {
+      "sha": "c0ffee0000000000000000000000000000000002",
+      "subject": "Restore the e2e fixture",
+      "tdd": null,
+      "deviations": [],
+      "fixes": [],
+      "fixes_checks": [
+        "e2e"
+      ]
+    }
+  ],
   "errors": []
 }

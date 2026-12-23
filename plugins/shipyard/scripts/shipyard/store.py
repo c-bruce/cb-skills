@@ -107,8 +107,10 @@ def exclude_folder():
 
 def progress(d):
     """`sy progress` for the issue: its commits matched to its plan."""
-    work, plan = load(d, "work", required=True), load(d, "plan")
-    return status.match_progress(plan, git.commits(work["base_sha"]) if plan else [], git.head())
+    work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
+    return status.match_progress(plan, git.commits(work["base_sha"]) if plan else [], git.head(),
+                                 review["rounds"][-1]["range"]["head_sha"] if review else None,
+                                 {c["name"] for c in work["checks"] if c["when"] == "final"})
 
 
 def stages(d, prog):

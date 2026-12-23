@@ -24,7 +24,7 @@ C1 = commit(1, "Plan: C1", "TDD: red-seen")
 class Progress(unittest.TestCase):
     def test_no_plan(self):
         self.assertEqual(match_progress(None, [commit(1)], "h"),
-                         {"head": "h", "next": None, "commits": [], "extra": [], "errors": []})
+                         {"head": "h", "next": None, "commits": [], "extra": [], "errors": [], "fixed_since_review": []})
 
     def test_next(self):
         self.assertEqual(match_progress(PLAN, [], "h")["next"], "C1")
@@ -53,6 +53,35 @@ class Progress(unittest.TestCase):
         self.assertEqual((p["commits"][0]["fixes"], p["extra"][0]["fixes"]), (["R2"], ["R1", "R3"]))
         self.assertEqual(p["errors"], [])
 
+    def test_fix_commit_needs_no_deviation(self):
+        fix = commit(3, "Refs: #2", "Fixes: R1", subject="fix: R1")
+        p = match_progress(PLAN, [C1, fix], "h")
+        self.assertEqual(p["errors"], [])
+        self.assertEqual(p["extra"][0]["fixes"], ["R1"])
+
+    def test_fix_commit_tdd(self):
+        p = match_progress(PLAN, [C1, commit(3, "Fixes: R1", "TDD: red-seen"), commit(4, "Fixes: R2")], "h")
+        self.assertEqual(([x["tdd"] for x in p["extra"]], p["errors"]), (["red-seen", None], []))
+        errors = match_progress(PLAN, [C1, commit(3, "Fixes: R1", "TDD: maybe")], "h")["errors"]
+        self.assertTrue(any("TDD: trailer" in x for x in errors), errors)
+
+    def test_fix_check(self):
+        """A commit that makes a failed final check pass names the check; it is not a fixed finding."""
+        fix = commit(3, "Fixes: check e2e", subject="fix: e2e")
+        p = match_progress(PLAN, [C1, fix], "h", reviewed=C1["sha"], final_checks={"e2e"})
+        self.assertEqual(p["errors"], [])
+        self.assertEqual((p["extra"][0]["fixes"], p["extra"][0]["fixes_checks"]), ([], ["e2e"]))
+        self.assertEqual(p["fixed_since_review"], [])
+
+    def test_fixed_since_review(self):
+        """Only the Fixes: claims after the commit that the latest review round ended at count."""
+        before, at, after = commit(3, "Fixes: R1"), commit(4, "Fixes: R2"), commit(5, "Fixes: R3", "Fixes: R1")
+        commits = [C1, before, at, after]
+        self.assertEqual(match_progress(PLAN, commits, "h", reviewed=at["sha"])["fixed_since_review"], ["R3", "R1"])
+        self.assertEqual(match_progress(PLAN, commits, "h", reviewed=after["sha"])["fixed_since_review"], [])
+        self.assertEqual(match_progress(PLAN, commits, "h")["fixed_since_review"], [])  # no review yet
+        self.assertEqual(match_progress(PLAN, commits, "h", reviewed="f" * 40)["fixed_since_review"], [])  # not on the branch
+
     def test_errors(self):
         for commits, error in [([commit(2, "Plan: C2", "TDD: red-seen")], "out of plan order"),
                                ([C1, commit(2, "Plan: C9", "TDD: red-seen")], "not in the plan"),
@@ -61,8 +90,12 @@ class Progress(unittest.TestCase):
                                ([commit(1, "Plan: C1", "Plan: C2", "TDD: red-seen")], "more than one Plan:"),
                                ([commit(1, "Plan: C1", "TDD: red-seen", "Deviation: big")], "Deviation: trailer must"),
                                ([commit(1)], "no Plan: trailer"),
-                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must")]:
-            errors = match_progress(PLAN, commits, "h")["errors"]
+                               ([commit(1, "Refs: #2")], "no Plan: trailer"),
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: R2, R3")], "Fixes: trailer must"),
+                               ([C1, commit(2, "Fixes: check unit")], "not a final check"),
+                               ([C1, commit(2, "Fixes: check nope")], "not a final check"),
+                               ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: check e2e")], "planned commit")]:
+            errors = match_progress(PLAN, commits, "h", final_checks={"e2e"})["errors"]
             self.assertTrue(any(error in x for x in errors), (error, errors))
 
 

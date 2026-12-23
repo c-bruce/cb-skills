@@ -11,9 +11,11 @@ Use each term only with the meaning given here.
 - **commit** (C1, ...): one entry in the plan, and the one git commit that you make from it.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
 - **deviation**: a difference between a commit and its plan entry, recorded as a `Deviation:` trailer. A *flagged* deviation has impact `flag`: the user must see it.
-- **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records its plan entry, TDD, deviations and the review findings it fixes in trailers, and `sy progress` reads them.
-- **reviewer**: a separate agent with a new context that reviews the result.
+- **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records in trailers its plan entry, TDD and deviations, and the review findings or failed final checks that it fixes. `sy progress` reads them.
+- **reviewer**: a separate agent with a new context that reviews the result against the grill and plan. Shipyard reviews only a branch that has both.
 - **finding** (R1, ...): one problem that the reviewer found.
+- **fix commit**: a commit outside the plan that fixes one or more findings that the user named, or a failed final check. It has a `Fixes: R<n>` trailer for each finding, or `Fixes: check <name>`, and no `Plan:`. The next review round checks each finding's claim; the check passing proves the other. A failed commit check needs no fix commit: fix it in the same commit.
+- **fix run**: a run of implement that makes fix commits for the findings that the user names, in place of the planned commits. Its mode (`autonomous` or `user-review`) works as in a planned run.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner.
 - **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: the `file://` URL that `sy render --issue <n>` prints. Give it on its own line, not in backticks, so the terminal makes it a link.
 - **sy**: `python3 <plugin root>/scripts/sy.py`.

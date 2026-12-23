@@ -97,6 +97,13 @@ class Flow(unittest.TestCase):
         self.git("reset", "-q", "--hard", "HEAD~1")
         self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
         self.commit("fix: e2e", "Deviation: minor: Fixed the e2e setup for C2. Why: e2e failed.")
+        # 'Fixes: check' names a final check in work.json: test is a commit check, e2e a final one.
+        self.commit("fix: test", "Fixes: check test")
+        self.assertTrue(any("Fixes: check test is not a final check" in x for x in self.progress(ok=False)["errors"]))
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.commit("fix: e2e again", "Fixes: check e2e")
+        self.assertEqual(self.progress()["extra"][1]["fixes_checks"], ["e2e"])
+        self.git("reset", "-q", "--hard", "HEAD~1")
         prog = self.progress()
         self.assertIsNone(prog["next"])
         self.assertEqual(prog["extra"][0]["subject"], "fix: e2e")
@@ -127,7 +134,8 @@ class Flow(unittest.TestCase):
         self.assertEqual(rv["rounds"][0]["range"], pkt["range"])
         self.assertEqual({f["state"] for f in rv["findings"]}, {"open"})
         # A second round builds on the first. A Fixes: trailer is a claim that the reviewer checks.
-        self.commit("fix: assert the count", "Deviation: minor: Asserted the count. Why: review.", "Fixes: R1")
+        self.commit("fix: assert the count", "Fixes: R1")  # with only Refs: and Fixes:, no Deviation:
+        self.assertEqual(self.progress()["fixed_since_review"], ["R1"])
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertEqual([f["id"] for f in pkt["previous_findings"]], ["R1", "R2"])
@@ -150,6 +158,7 @@ class Flow(unittest.TestCase):
         rv = json.loads(read(os.path.join(self.d, "review.json")))
         self.assertEqual([r["n"] for r in rv["rounds"]], [1, 2])
         self.assertEqual([(f["id"], f["state"]) for f in rv["findings"]], [("R1", "fixed"), ("R2", "open")])
+        self.assertEqual(self.progress()["fixed_since_review"], [])  # round 2 checked the claim
         # Only the user accepts a finding, with a reason; the packet passes the reason on.
         self.sy("resolve", "R2", "--accepted", "--issue", "10", ok=False)
         self.sy("resolve", "R2", "--accepted", "--reason", "A Set is not worth it here.", "--issue", "10")
@@ -174,7 +183,7 @@ class Flow(unittest.TestCase):
         self.commit("later", "Deviation: minor: Later change. Why: test.")
         self.assertEqual(self.status()["review"], "stale")
 
-    def test_stop_and_review_only(self):
+    def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
@@ -186,16 +195,50 @@ class Flow(unittest.TestCase):
         self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
         self.sy("stop", "--issue", "10", "--clear")
         self.assertEqual(self.status()["implement"], "not_started")
-        # Review-only: a fresh issue folder with no plan or implementation.
-        self.sy("init", "--issue", "10", "--check", "test=make test", "--force")
-        for k in ("grill", "plan"):
-            os.remove(os.path.join(self.d, f"{k}.json"))
-        self.commit("fix: small change")
+        # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
+        self.assertIn("review.json does not exist",
+                      self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.sy("packet", "--issue", "10")
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
+        for bad in ("R9", "R2"):
+            self.assertIn(f"{bad} is not an open finding",
+                          self.sy("stop", "--issue", "10", "--finding", bad, "--reason", "x", ok=False))
+        self.assertIn("not allowed with",
+                      self.sy("stop", "--issue", "10", "--finding", "R1", "--commit", "C1", "--reason", "x", ok=False))
+        self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix for R1 would change D2.")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "stop.json")))["finding"], "R1")
+        self.assertEqual(self.status()["implement"], "stopped")
+        self.assertIn("stopped", self.sy("packet", "--issue", "10", ok=False))
+
+    def test_review_needs_grill_and_plan(self):
+        """Shipyard reviews a branch against its grill and plan; without them sy packet refuses and says why."""
+        def refused(name):
+            out = self.sy("packet", "--issue", "10", ok=False)
+            self.assertIn(f"{name} does not exist", out)
+            self.assertIn("against its grill and plan", out)
+            self.assertIn("general code review", out)
+            self.assertNotRegex(out, r"/[a-z]")  # names no skill
+        refused("work.json")
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        refused("grill.json")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        refused("plan.json")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")  # not approved
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
-        self.assertIsNone(pkt["plan"])
-        self.sy("put", "review", os.path.join(FIX, "review_no_plan.json"), "--issue", "10")
-        self.assertEqual(self.status()["review"], "done")
+        self.assertFalse(pkt["plan"].get("approved"))
+        g = json.loads(read(os.path.join(FIX, "grill.json")))
+        g["outcome"] = "Changed."
+        p = os.path.join(self.tmp, "g2.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(g, f)
+        self.sy("put", "grill", p, "--issue", "10")
+        self.assertIn("plan.json is stale", self.sy("packet", "--issue", "10", ok=False))
 
     def test_bad_stage_file_on_read(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")

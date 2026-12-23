@@ -37,9 +37,6 @@ class Report(unittest.TestCase):
     def test_stopped(self):
         self.check("stopped")
 
-    def test_review_only(self):
-        self.check("review-only")
-
     def test_escapes_untrusted_text(self):
         html = render("full")
         self.assertNotIn("<script>alert", html)

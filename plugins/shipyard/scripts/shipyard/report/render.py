@@ -140,7 +140,10 @@ def render(files, prog, st):
                 else f"<span class='mute'>{e('planned' if pc['tdd'] == 'expected' else pc['tdd'])}</span>",
                 e(c.get("reviewed_by") or "—")])
         for c in prog["extra"]:
-            rows.append(["—", f"<b>{e(c['subject'])}</b>" + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
+            fixes = ", ".join(c["fixes"] + [f"check {x}" for x in c["fixes_checks"]])
+            rows.append(["—", f"<b>{e(c['subject'])}</b>"
+                         + (f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>" if fixes else "")
+                         + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
                          sha_link(c["sha"]), "—", "—", "—", "—"])
         o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "Reviewed by"], rows))
         if devs:
@@ -157,8 +160,7 @@ def render(files, prog, st):
         o.append(f'<div class="card">{pill(*VERDICT_PILL[verdict(rv)])} {e(last["summary"])}'
                  f'<div class="meta">{f"Round {n} · " if n > 1 else ""}'
                  f'Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
-                 + (f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div>'
-                    if last["plan_fidelity"] else "") + "</div>")
+                 f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div></div>')
         if n > 1:
             o.append("<div class='card'><ul class='tight'>" + "".join(
                 f"<li>Round {r['n']} · <span class='mono'>{e(r['range']['base_sha'][:7])}..{e(r['range']['head_sha'][:7])}</span> "

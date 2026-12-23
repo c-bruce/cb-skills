@@ -1,16 +1,19 @@
 """Pure: where an issue stands. Matches commits to the plan, and works out the state of each stage."""
 from .findings import verdict
-from .schemas import RE_ID, parse_deviation, valid_tdd
+from .schemas import RE_FIXES_CHECK, RE_ID, parse_deviation, valid_tdd
 
 
-def match_progress(plan, commits, head):
+def match_progress(plan, commits, head, reviewed=None, final_checks=()):
     """Match commits (oldest first, each {sha, subject, trailers}) to the plan through their
-    Plan:, TDD:, Deviation:, Reviewed-by: and Fixes: trailers. Returns the `sy progress` result."""
-    out = {"head": head, "next": None, "commits": [], "extra": [], "errors": []}
+    Plan:, TDD:, Deviation:, Reviewed-by: and Fixes: trailers. Returns the `sy progress` result.
+    reviewed: the head_sha of the latest review round. fixed_since_review lists the findings that Fixes: trailers
+    claim after it; it stays empty when reviewed is not on the branch, so no claim is skipped by mistake.
+    final_checks: the names of the final checks, which 'Fixes: check <name>' may name."""
+    out = {"head": head, "next": None, "commits": [], "extra": [], "errors": [], "fixed_since_review": []}
     if not plan:
         return out
     order = [c["id"] for c in plan["commits"]]
-    got, errors = {}, out["errors"]
+    got, errors, since, after = {}, out["errors"], out["fixed_since_review"], False
     for c in commits:
         t, at = c["trailers"], f"{c['sha'][:7]} {c['subject']!r}"
         devs = []
@@ -20,18 +23,32 @@ def match_progress(plan, commits, head):
                 devs.append(dev)
             else:
                 errors.append(f"{at}: a Deviation: trailer must be '<minor|flag>: <what> Why: <why>', not {v!r}")
-        fixes = []
+        fixes, fixes_checks = [], []
         for v in t.get("fixes", []):
+            m = RE_FIXES_CHECK.match(v)
             if RE_ID["R"].match(v):
                 fixes.append(v)
+            elif m and m[1] in final_checks:
+                fixes_checks.append(m[1])
+            elif m:
+                errors.append(f"{at}: Fixes: check {m[1]} is not a final check in work.json")
             else:
-                errors.append(f"{at}: a Fixes: trailer must name one finding, for example 'Fixes: R2', not {v!r}")
-        ids = t.get("plan", [])
+                errors.append(f"{at}: a Fixes: trailer must name one finding or one final check, for example "
+                              f"'Fixes: R2' or 'Fixes: check e2e', not {v!r}")
+        if after:
+            since += [f for f in fixes if f not in since]
+        after = after or c["sha"] == reviewed
+        ids, tdd = t.get("plan", []), (t.get("tdd") or [""])[0]
+        if (ids or tdd) and not valid_tdd(tdd):  # a planned commit needs TDD:; any other commit may have it
+            errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")
         if not ids:
-            if not devs:
-                errors.append(f"{at} has no Plan: trailer, so it needs a Deviation: trailer that says why it exists")
-            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "deviations": devs, "fixes": fixes})
+            if not (devs or fixes or fixes_checks):
+                errors.append(f"{at} has no Plan: trailer, so it needs a Fixes: or Deviation: trailer that says why it exists")
+            out["extra"].append({"sha": c["sha"], "subject": c["subject"], "tdd": tdd or None, "deviations": devs,
+                                 "fixes": fixes, "fixes_checks": fixes_checks})
             continue
+        if fixes_checks:
+            errors.append(f"{at}: a planned commit cannot have a 'Fixes: check' trailer; fix a failed check in its own commit")
         cid, want = ids[0], order[len(got)] if len(got) < len(order) else None
         if len(ids) > 1:
             errors.append(f"{at} has more than one Plan: trailer")
@@ -43,9 +60,6 @@ def match_progress(plan, commits, head):
             continue
         if cid != want:
             errors.append(f"{at}: Plan: {cid} is out of plan order; the next commit in the plan is {want}")
-        tdd = (t.get("tdd") or [""])[0]
-        if not valid_tdd(tdd):
-            errors.append(f"{at}: the TDD: trailer must be red-seen or 'n/a: <reason>'")
         got[cid] = {"id": cid, "sha": c["sha"], "subject": c["subject"], "tdd": tdd or None, "deviations": devs,
                     "reviewed_by": (t.get("reviewed-by") or [None])[0], "fixes": fixes}
     out["commits"] = [got.get(cid, {"id": cid, "sha": None}) for cid in order]

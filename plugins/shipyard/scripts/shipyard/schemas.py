@@ -12,6 +12,7 @@ RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
 RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
+RE_FIXES_CHECK = re.compile(r"^check ([\w-]+)$")  # Fixes: check <name>, for a failed final check
 RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
 
@@ -218,7 +219,7 @@ class Previous:
 class ReviewAnswer:
     """The reviewer's answer: one round. The script works out its verdict."""
     summary: str = field(metadata=text("Two or three sentences."))
-    plan_fidelity: Optional[str] = field(metadata=text("One or two sentences, or null if there is no plan."))
+    plan_fidelity: str = field(metadata=text("One or two sentences."))
     coverage: list[Coverage]
     findings: list[NewFinding]
     previous: list[Previous]
@@ -237,7 +238,7 @@ class Round:
     range: Range
     verdict: Verdict
     summary: str
-    plan_fidelity: Optional[str]
+    plan_fidelity: str
     coverage: list[Coverage]
     questions: list[str]
 
@@ -272,6 +273,7 @@ class Stop:
     commit: Optional[CId]
     reason: str
     head_sha: str
+    finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
 TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "review": template(ReviewAnswer)}
@@ -322,7 +324,7 @@ def validate_review(r, plan, grill, prior=None):
                  f"use {', '.join(get_args(ReviewerState))}")
     load(ReviewAnswer, r, "review")
     new_ids = unique_ids(r["findings"], "review.findings")
-    c_ids = {c["id"] for c in plan["commits"]} if plan else set()
+    c_ids = {c["id"] for c in plan["commits"]}
     for f in r["findings"]:
         if f["commit"] and f["commit"] not in c_ids:
             fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
@@ -341,27 +343,25 @@ def validate_review(r, plan, grill, prior=None):
     missing = [i for i in was_open if i not in seen]
     if missing:
         fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
-    if grill:
-        want, got = [x["id"] for x in grill["acceptance"]], [c["ac"] for c in r["coverage"]]
-        if sorted(got) != sorted(want):
-            fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
-        for f in r["findings"]:
-            if f["ac"] and f["ac"] not in want:
-                fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
+    want, got = [x["id"] for x in grill["acceptance"]], [c["ac"] for c in r["coverage"]]
+    if sorted(got) != sorted(want):
+        fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
+    for f in r["findings"]:
+        if f["ac"] and f["ac"] not in want:
+            fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
 
 
-def validate_round(review, grill):
+def validate_round(review):
     """Check the latest round of a merged review against the findings that are open, or accepted, after it."""
     last, still = review["rounds"][-1], [f for f in review["findings"] if f["state"] == "open"]
-    if grill:
-        known = still + [f for f in review["findings"] if f["state"] == "accepted"]
-        for c in last["coverage"]:
-            sevs = {f["severity"] for f in known if f.get("ac") == c["ac"]}
-            if c["met"] == "no" and "blocking" not in sevs:
-                fail(f'coverage {c["ac"]} is not met, so it needs an open or accepted blocking finding with "ac": "{c["ac"]}"')
-            if c["met"] == "partial" and not sevs & {"blocking", "important"}:
-                fail(f'coverage {c["ac"]} is partial, so it needs an open or accepted blocking or important finding with '
-                     f'"ac": "{c["ac"]}"')
+    known = still + [f for f in review["findings"] if f["state"] == "accepted"]
+    for c in last["coverage"]:
+        sevs = {f["severity"] for f in known if f.get("ac") == c["ac"]}
+        if c["met"] == "no" and "blocking" not in sevs:
+            fail(f'coverage {c["ac"]} is not met, so it needs an open or accepted blocking finding with "ac": "{c["ac"]}"')
+        if c["met"] == "partial" and not sevs & {"blocking", "important"}:
+            fail(f'coverage {c["ac"]} is partial, so it needs an open or accepted blocking or important finding with '
+                 f'"ac": "{c["ac"]}"')
 
 
 def parse_checks(items, when):
