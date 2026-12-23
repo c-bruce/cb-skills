@@ -52,6 +52,7 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
+- `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill reads first, and `setup.md`, the setup for an issue. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
 - Skills keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a plan entry or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
 - To change a format, edit its dataclass in `schemas.py`. A field's type is its check: `Literal`, `Optional`
   (the value may be null), `list[...]`, a dataclass, or `Annotated[str, Match(...)]`. A key may be left out only
@@ -63,4 +64,5 @@ Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
   - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
   - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
   - `test_methods.py` checks the method blocks in the skills: their tags and headings, that no body names shipyard, and that each method is named outside its block.
+  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, and that each plugin path a skill names exists.
   - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.
