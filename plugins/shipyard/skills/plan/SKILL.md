@@ -5,13 +5,13 @@ description: "Shipyard: grill the user about a GitHub issue, then plan its commi
 
 # Plan
 
-`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/references/terms.md` first.
+`<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
 **Input:** an issue number, for example `/shipyard:plan #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `grill.json` and `plan.json`.
 
 ## 1. Setup
 
-If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/references/setup.md`.
+If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/shared/setup.md`.
 
 ## 2. Read
 
