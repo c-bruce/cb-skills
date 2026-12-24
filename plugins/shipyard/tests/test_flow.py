@@ -183,6 +183,18 @@ class Flow(unittest.TestCase):
         self.commit("later", "Deviation: minor: Later change. Why: test.")
         self.assertEqual(self.status()["review"], "stale")
 
+    def test_latest_commit_without_trailers(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.git("commit", "-q", "--allow-empty", "-m", "bare")
+        out = self.sy("progress", "--issue", "10", ok=False)
+        self.assertIn("'bare' has no Plan: trailer", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(self.status()["implement"], "not_started")
+        self.sy("render", "--issue", "10")
+        self.assertIn("the commit trailers have problems", self.sy("packet", "--issue", "10", ok=False))
+
     def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")

@@ -10,7 +10,7 @@ def run(args, check=True):
     p = subprocess.run(args, capture_output=True, text=True)
     if check and p.returncode != 0:
         raise ShipyardError(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
-    return p.stdout.strip()
+    return p.stdout.strip("\n")  # only newlines: strip() also removes the separators in LOG_FORMAT
 
 
 def repo_root():
