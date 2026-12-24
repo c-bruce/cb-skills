@@ -19,7 +19,7 @@ class Shared(unittest.TestCase):
                 self.assertIn(READ_FIRST, first_paragraph)
 
     def test_paths_exist(self):
-        skill_files = glob.glob(os.path.join(PLUGIN, "skills", "*", "*.md"))
+        skill_files = glob.glob(os.path.join(PLUGIN, "skills", "**", "*.md"), recursive=True)
         shared_files = glob.glob(os.path.join(PLUGIN, "shared", "*.md"))
         for file in sorted(skill_files + shared_files):
             with open(file, encoding="utf-8") as f:
