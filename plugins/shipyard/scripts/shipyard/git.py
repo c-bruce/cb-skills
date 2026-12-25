@@ -68,18 +68,14 @@ def tree_clean():
     return run(["git", "status", "--porcelain"]) == ""
 
 
-def uncommitted():
-    """(changed files, untracked files). `git reset --hard` discards the first and leaves the second."""
+def uncommitted(*options):
+    """(changed files, untracked files). `git reset --hard` discards the first and leaves the second. options: more
+    options for git status, which shows an untracked folder as one entry by default."""
     changed, untracked = [], []
-    for line in run(["git", "status", "--porcelain"]).splitlines():
+    for line in run(["git", "status", "--porcelain", *options]).splitlines():
         state, name = line.split(None, 1)
         (untracked if state == "??" else changed).append(name)
     return changed, untracked
-
-
-def changed_files():
-    changed, untracked = uncommitted()
-    return changed + untracked
 
 
 def reset_hard(sha):
