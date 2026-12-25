@@ -4,7 +4,7 @@ import json, os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 from shipyard.git import parse_log  # noqa: E402
-from shipyard.status import match_progress, stages  # noqa: E402
+from shipyard.status import match_entries, match_progress, stages  # noqa: E402
 
 with open(os.path.join(HERE, "fixtures", "inputs", "plan.json"), encoding="utf-8") as f:
     PLAN = json.load(f)  # C1 then C2
@@ -116,6 +116,94 @@ class Progress(unittest.TestCase):
                                ([commit(1, "Plan: C1", "TDD: red-seen", "Fixes: check e2e")], "planned commit")]:
             errors = match_progress(PLAN, commits, "h", final_checks={"e2e"})["errors"]
             self.assertTrue(any(error in x for x in errors), (error, errors))
+
+
+def entry(eid, plan=None, fixes=(), **more):
+    return {"id": eid, "plan": plan, "fixes": list(fixes), "tdd": "red-seen", "deviations": [], "reviewed_by": None,
+            **more}
+
+
+def with_ids(n, *ids, parents=()):
+    return {"sha": f"{n:040x}", "parents": [f"{p:040x}" for p in parents], "subject": f"commit {n}", "ids": list(ids)}
+
+
+E1, E2 = entry("10-c1", "C1"), entry("10-c2", "C2")
+FIRST, SECOND = with_ids(1, "10-c1"), with_ids(2, "10-c2")
+
+
+def match(commits, *fixes, plan=PLAN, reviewed=None):
+    return match_entries(10, plan, [E1, E2, *fixes], commits, "h", reviewed)
+
+
+class Entries(unittest.TestCase):
+    """Commits matched to the entries of issue 10."""
+    def test_no_plan(self):
+        self.assertEqual(match([with_ids(1)], plan=None),
+                         {"head": "h", "next": None, "commits": [], "extra": [], "by_hand": [], "merges": [],
+                          "errors": [], "fixed_since_review": []})
+
+    def test_next(self):
+        """An entry with no commit leaves its plan commit as next."""
+        self.assertEqual([match(commits)["next"] for commits in ([], [FIRST], [FIRST, SECOND])], ["C1", "C2", None])
+
+    def test_record(self):
+        deviations = [{"impact": "flag", "what": "Changed the API.", "why": "AC2."}]
+        e1 = entry("10-c1", "C1", tdd="n/a: glue", deviations=deviations, reviewed_by="Jane <j@x>")
+        p = match_entries(10, PLAN, [e1], [FIRST], "h")
+        self.assertEqual(p["commits"], [
+            {"id": "C1", "sha": FIRST["sha"], "subject": "commit 1", "entry": "10-c1", "tdd": "n/a: glue",
+             "deviations": deviations, "reviewed_by": "Jane <j@x>"}, {"id": "C2", "sha": None}])
+
+    def test_fixes(self):
+        p = match([FIRST, with_ids(3, "10-f1")], entry("10-f1", fixes=["R1", "check e2e", "R3"]))
+        self.assertEqual(p["extra"], [{"sha": f"{3:040x}", "subject": "commit 3", "entry": "10-f1", "tdd": "red-seen",
+                                       "deviations": [], "reviewed_by": None, "fixes": ["R1", "R3"],
+                                       "fixes_checks": ["e2e"]}])
+        self.assertEqual((p["errors"], p["next"]), ([], "C2"))
+
+    def test_fixed_since_review(self):
+        """Only the fixes after the commit that the latest review round ended at count."""
+        fixes = [entry("10-f1", fixes=["R1"]), entry("10-f2", fixes=["R2", "check e2e"]),
+                 entry("10-f3", fixes=["R3", "R1"])]
+        before, at, after = (with_ids(n, f"10-f{n - 2}") for n in (3, 4, 5))
+        commits = [FIRST, before, at, after]
+        for reviewed, fixed in [(before["sha"], ["R2", "R3", "R1"]), (at["sha"], ["R3", "R1"]), (after["sha"], []),
+                                (None, []), ("f" * 40, [])]:  # no review yet, and one that is not on the branch
+            self.assertEqual(match(commits, *fixes, reviewed=reviewed)["fixed_since_review"], fixed)
+
+    def test_by_hand(self):
+        """No ID, or only one of another issue."""
+        p = match([FIRST, with_ids(3), with_ids(4, "11-c1")])
+        self.assertEqual(p["by_hand"], [{"sha": f"{n:040x}", "subject": f"commit {n}"} for n in (3, 4)])
+        self.assertEqual((p["errors"], p["extra"], p["next"]), ([], [], "C2"))
+
+    def test_squash(self):
+        p = match([with_ids(1, "10-c1", "10-c2", "10-f1", "11-zz")], entry("10-f1", fixes=["R1"]))
+        self.assertEqual({c["sha"] for c in p["commits"] + p["extra"]}, {FIRST["sha"]})
+        self.assertEqual((len(p["extra"]), p["errors"], p["by_hand"], p["next"]), (1, [], [], None))
+
+    def test_merges(self):
+        """A merge from the base is one whose merged commit is not in the branch's own commits."""
+        base = with_ids(3, parents=(1, 99))
+        p = match([FIRST, base, with_ids(4, "10-f1", parents=(3,))], entry("10-f1", fixes=["R1"]), reviewed=base["sha"])
+        self.assertEqual((p["errors"], p["merges"], p["by_hand"]), ([], [{"sha": base["sha"], "subject": "commit 3"}], []))
+        self.assertEqual(p["fixed_since_review"], ["R1"])  # the review ended at the merge
+        p = match([FIRST, with_ids(2, "10-c2", parents=(1, 99))])
+        self.assertEqual((p["merges"], p["next"]), ([], None))
+        p = match([FIRST, with_ids(2), with_ids(3, parents=(1, 2))])  # a merge of another branch
+        self.assertEqual((p["merges"], len(p["by_hand"])), ([], 2))
+
+    def test_errors(self):
+        at = lambda n: f"{n:040x}"[:7] + f" 'commit {n}'"
+        for commits, error in [([FIRST, with_ids(2, "10-zz")], f"{at(2)}: implementation.json has no entry 10-zz"),
+                               ([FIRST, with_ids(2, "10-c1")], f"{at(1)} and {at(2)} both have the ID 10-c1"),
+                               ([FIRST, with_ids(2, "10-again")], f"{at(2)}: C1 already has commit {FIRST['sha'][:7]}"),
+                               ([SECOND, FIRST], f"{at(2)}: C2 is out of plan order; the next commit in the plan is C1"),
+                               ([FIRST, with_ids(2, "10-old")], f"{at(2)}: C9 is not in the plan")]:
+            with self.subTest(error=error):
+                p = match(commits, entry("10-again", "C1"), entry("10-old", "C9"))
+                self.assertEqual(p["errors"][0], error)
+                self.assertEqual(p["by_hand"], [])
 
 
 def logged(sha, parents="", subject="s", trailers="", message=""):
