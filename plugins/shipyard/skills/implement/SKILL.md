@@ -66,7 +66,7 @@ There are two kinds of commit: a planned commit, and a fix commit, which fixes f
 | **Read** | the plan entry, the text of its `decisions` and `acceptance` in `grill.json`, and its `files` | each finding's `file`, `line`, `finding`, `evidence` and `suggestion`, and the code that it names | the output of the check, and the change that made it fail |
 | **Method** | `red-green-refactor` method | `red-green-refactor` method | `fix-loop` method |
 | **Specification** | the issue and `grill.json` | the finding | the failed check |
-| **Criteria** | the entry's `acceptance` | the finding | none |
+| **Criteria** | the plan entry's `acceptance` | the finding | none |
 | **Red and Green** | when `tdd` is `expected` | when a test can show the finding | never |
 | **Heading** | `C2 of 5: <title>` | `Fix for R1` or `Fix for R1, R3` | `Fix for check e2e` |
 | **Source line** | `**Covers:** D2 · AC1` | `**Fixes:** R1` | `**Fixes:** check e2e` |
