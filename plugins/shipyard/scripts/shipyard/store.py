@@ -7,8 +7,8 @@ from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
-STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan, "review": schemas.Review,
-          "stop": schemas.Stop}
+STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan,
+          "implementation": schemas.Implementation, "review": schemas.Review, "stop": schemas.Stop}
 
 
 def issue_dir(n):

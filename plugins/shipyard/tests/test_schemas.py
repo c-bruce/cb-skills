@@ -1,6 +1,6 @@
 """Unit tests for the pure stage file formats in shipyard.schemas."""
 import copy, itertools, json, os, sys, unittest
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Annotated, Literal, Optional, Union, get_args
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +55,57 @@ class Plan(unittest.TestCase):
             change(bad)
             with self.assertRaisesRegex(ShipyardError, error):
                 s.validate_plan(bad, self.grill)
+
+
+class Entry(unittest.TestCase):
+    """One entry of implementation.json."""
+    PLANNED = {"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None}
+    FIX = {**PLANNED, "plan": None, "fixes": ["R1", "check e2e"]}
+
+    def validate(self, entry):
+        review = findings.merge(None, fixture("review.json"), RANGE)
+        s.validate_entry(entry, fixture("plan.json"), review, {"e2e"})
+
+    def test_valid(self):
+        deviation = {"impact": "flag", "what": "Changed `$API`.\nTwice.", "why": "AC2."}
+        for entry in (self.PLANNED, self.FIX, {**self.PLANNED, "deviations": [deviation], "tdd": "n/a: glue"},
+                      {**self.FIX, "fixes": ["R1", "R2"]}, {**self.FIX, "fixes": ["check e2e"], "tdd": None}):
+            self.validate(entry)
+
+    def test_rejects(self):
+        deviation = {"impact": "minor", "what": "Renamed.", "why": "Clearer."}
+        for change, error in [({"fixes": ["R1"]}, "either plan or fixes"),
+                              ({"plan": None}, "either plan or fixes"),
+                              ({"plan": "C9"}, "C9 is not in the plan"),
+                              ({"plan": None, "fixes": ["R9"]}, "R9 is neither a finding"),
+                              ({"plan": None, "fixes": ["check test"]}, "check test is neither a finding in review.json nor a final check"),
+                              ({"plan": None, "fixes": ["R1, R2"]}, r"entry\.fixes\[0\]: .* does not match"),
+                              ({"tdd": None}, "tdd may be null only"),
+                              ({"plan": None, "fixes": ["check e2e", "R1"], "tdd": None}, "tdd may be null only"),
+                              ({"tdd": "green"}, r"entry\.tdd: 'green' does not match"),
+                              ({"tdd": "n/a: "}, r"entry\.tdd: .* does not match"),
+                              ({"deviations": [{**deviation, "impact": "big"}]}, "must be one of minor, flag"),
+                              ({"deviations": [{**deviation, "what": ""}]}, r"deviations\[0\]\.what: .* does not match"),
+                              ({"deviations": [{**deviation, "why": " \n"}]}, r"deviations\[0\]\.why: .* does not match")]:
+            with self.subTest(change=change), self.assertRaisesRegex(ShipyardError, error):
+                self.validate({**self.PLANNED, **change})
+
+    def test_fix_of_a_finding_needs_a_review(self):
+        with self.assertRaisesRegex(ShipyardError, "R1 is neither a finding"):
+            s.validate_entry(self.FIX, fixture("plan.json"), None, {"e2e"})
+
+    def test_stored_file_holds_nothing_that_git_knows(self):
+        entry = {"id": "10-k7f2", **self.PLANNED}
+        stored = {"schema": "shipyard/implementation@1", "entries": [entry]}
+        s.load(s.Implementation, stored, "implementation")
+        self.assertEqual([f.name for f in fields(s.Implementation)], ["schema", "entries"])
+        self.assertEqual({f.name for f in fields(s.Entry)},
+                         {"id", "plan", "fixes", "tdd", "deviations", "reviewed_by"})
+        for key in ("sha", "state", "head"):
+            with self.assertRaisesRegex(ShipyardError, f"{key} is not a known key"):
+                s.load(s.Implementation, {**stored, "entries": [{**entry, key: "x"}]}, "implementation")
+        with self.assertRaisesRegex(ShipyardError, r"entries\[0\]\.id: 'k7f2' does not match"):
+            s.load(s.Implementation, {**stored, "entries": [{**entry, "id": "k7f2"}]}, "implementation")
 
 
 class Review(unittest.TestCase):
@@ -293,6 +344,7 @@ class Formats(unittest.TestCase):
 class Templates(unittest.TestCase):
     def test_generated_from_dataclasses(self):
         self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanDraft),
+                                       "implementation": s.template(s.EntryDraft),
                                        "review": s.template(s.ReviewAnswer)})
         self.assertEqual(s.template(Outer), {"name": "...", "items": [{"id": "...", "severity": "blocking | nit", "line": "..."}],
                                              "when": "commit | final"})
@@ -306,7 +358,7 @@ class Templates(unittest.TestCase):
 
     def test_matches_golden(self):
         """`sy template <kind>` prints what tests/golden/template-<kind>.json holds, byte for byte."""
-        for kind in ("grill", "plan", "review"):
+        for kind in ("grill", "plan", "implementation", "review"):
             with open(os.path.join(HERE, "golden", f"template-{kind}.json"), encoding="utf-8") as f:
                 self.assertEqual(json.dumps(s.TEMPLATES[kind], indent=2) + "\n", f.read(), kind)
 
