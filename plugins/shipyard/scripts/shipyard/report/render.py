@@ -147,7 +147,7 @@ def render(files, prog, st):
         for c in prog["extra"]:
             fixes = ", ".join(c["fixes"] + [f"check {x}" for x in c["fixes_checks"]])
             rows.append(["—", f"<b>{e(c['subject'])}</b>"
-                         + (f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>" if fixes else "")
+                         + f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>"
                          + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
                          sha_link(c["sha"]), "—", "—", "—", "—"])
         rows += [["—", f"<b>{e(c['subject'])}</b>", pill("By hand", "s-cross"), sha_link(c["sha"]), "—", "—", "—", "—"]
