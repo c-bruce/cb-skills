@@ -1,5 +1,5 @@
 """Implement: progress from the commit trailers, stop.json, and starting over."""
-import json, os
+import hashlib, json, os
 
 from .. import ShipyardError, findings, git, report, store
 from ..store import issue_dir, load, locked
@@ -44,6 +44,10 @@ def cmd_start_over(a):
         archive = store.archive_name(d, "review")
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
                "discards": discards, "leaves": leaves, "archives": archive}
+        out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
+        if a.confirm and a.confirm != out["preview"]:
+            raise ShipyardError("the branch or its uncommitted files changed since that preview; run sy start-over "
+                                "again and confirm the new one with the user")
         if a.confirm:
             git.reset_hard(to)
             if archive:
@@ -62,4 +66,5 @@ def register(sub, put):
     on.add_argument("--finding", help="the open finding that a fix run stopped on")
     p.add_argument("--clear", action="store_true")
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
-    p.add_argument("--confirm", action="store_true", help="the user agreed: reset the branch, archive the review, clear the stop")
+    p.add_argument("--confirm", metavar="PREVIEW",
+                   help="the preview that the user agreed to: reset the branch, archive the review, clear the stop")

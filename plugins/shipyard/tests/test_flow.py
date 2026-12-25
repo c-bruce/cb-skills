@@ -305,10 +305,33 @@ class Flow(unittest.TestCase):
     def start_over(self, *args):
         return json.loads(self.sy("start-over", "--issue", "10", *args))
 
+    def confirm_start_over(self):
+        return self.start_over("--confirm", self.start_over()["preview"])
+
+    def test_start_over_refuses_when_the_preview_is_old(self):
+        self.start()
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        def refused(preview):
+            head = self.git("rev-parse", "HEAD")
+            self.assertIn("changed since that preview",
+                          self.sy("start-over", "--issue", "10", "--confirm", preview, ok=False))
+            self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        preview = self.start_over()["preview"]
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")  # the same commit to reset to, but more to remove
+        refused(preview)
+        preview = self.start_over()["preview"]
+        self.write("a.txt", "new work\n")
+        refused(preview)
+        self.assertEqual(read(os.path.join(self.repo, "a.txt")), "new work\n")
+        self.confirm_start_over()
+        self.assertEqual(self.progress()["next"], "C1")
+
     def test_start_over_preview(self):
         self.start()
         head = self.git("rev-parse", "HEAD")
-        self.assertEqual(self.start_over(), {"to": head, "removes": [], "discards": [], "leaves": [], "archives": None})
+        out = self.start_over()
+        self.assertTrue(out.pop("preview"))
+        self.assertEqual(out, {"to": head, "removes": [], "discards": [], "leaves": [], "archives": None})
         self.implement_and_review()
         self.update_origin_main()
         self.git("merge", "-q", "--no-edit", "origin/main")
@@ -334,7 +357,7 @@ class Flow(unittest.TestCase):
         self.write("a.txt", "half done\n")
         self.write("new.txt", "new\n")
         review = read(os.path.join(self.d, "review.json"))
-        self.start_over("--confirm")
+        self.confirm_start_over()
         self.assertEqual(self.git("rev-parse", "HEAD"), by_hand)
         self.assertEqual(self.git("log", "-1", "--format=%s"), "by hand")
         self.assertEqual(self.git("status", "--porcelain"), "?? new.txt")
@@ -345,7 +368,7 @@ class Flow(unittest.TestCase):
         # A second start over keeps the first archive.
         os.remove(os.path.join(self.repo, "new.txt"))
         self.implement_and_review()
-        self.assertEqual(self.start_over("--confirm")["archives"], "review-2.json")
+        self.assertEqual(self.confirm_start_over()["archives"], "review-2.json")
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
 
     def test_stop(self):
