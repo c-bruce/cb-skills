@@ -1,16 +1,18 @@
 """git and gh input/output. Every call passes an argument list, never a shell string."""
-import json, subprocess
+import json, re, subprocess
 
 from . import ShipyardError
 
-LOG_FORMAT = "%H%x1f%P%x1f%s%x1f%(trailers:only,unfold)%x1e"
+# NUL is the one character that a commit message cannot contain.
+LOG_FORMAT = "%H%x00%P%x00%s%x00%(trailers:only,unfold)%x00%B%x00"
+RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 
 def run(args, check=True):
     p = subprocess.run(args, capture_output=True, text=True)
     if check and p.returncode != 0:
         raise ShipyardError(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
-    return p.stdout.strip("\n")  # only newlines: strip() also removes the separators in LOG_FORMAT
+    return p.stdout.strip("\n")
 
 
 def repo_root():
@@ -83,19 +85,17 @@ def reset_hard(sha):
 
 
 def parse_log(text):
-    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, trailers}], trailer
-    keys in lower case."""
-    commits = []
-    for rec in text.split("\x1e"):
-        if not rec.strip():
-            continue
-        sha, parents, subject, tr = rec.strip("\n").split("\x1f")
+    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, trailers, ids}], trailer
+    keys in lower case. ids: each different ID in a Shipyard-Id line of the message, of any issue, in message order."""
+    commits, fields = [], text.split("\0")
+    for sha, parents, subject, tr, message in zip(*(fields[i::5] for i in range(5))):
         trailers = {}
         for line in tr.splitlines():
             k, sep, v = line.partition(":")
             if sep:
                 trailers.setdefault(k.strip().lower(), []).append(v.strip())
-        commits.append({"sha": sha, "parents": parents.split(), "subject": subject, "trailers": trailers})
+        commits.append({"sha": sha.strip("\n"), "parents": parents.split(), "subject": subject, "trailers": trailers,
+                        "ids": list(dict.fromkeys(RE_ID_LINE.findall(message)))})
     return commits
 
 

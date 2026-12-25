@@ -118,18 +118,39 @@ class Progress(unittest.TestCase):
             self.assertTrue(any(error in x for x in errors), (error, errors))
 
 
+def logged(sha, parents="", subject="s", trailers="", message=""):
+    """One commit as git log prints it with LOG_FORMAT."""
+    return "\0".join((sha, parents, subject, trailers, message, "\n"))
+
+
 class Log(unittest.TestCase):
     def test_parse_log(self):
-        text = ("a" * 40 + "\x1f" + "c" * 40 + " " + "d" * 40 + "\x1ffeat: C1\x1fPlan: C1\nTDD: red-seen\nDeviation: minor: x Why: y\n\x1e\n"
-                + "b" * 40 + "\x1f\x1ffix: e2e\x1f\x1e")
+        text = (logged("a" * 40, "c" * 40 + " " + "d" * 40, "feat: C1", "Plan: C1\nTDD: red-seen\nDeviation: minor: x Why: y\n",
+                       "feat: C1\n\nShipyard-Id: 10-aaaa\n")
+                + logged("b" * 40, subject="fix: \x1f e2e \x1e", message="fix: \x1f e2e \x1e\n"))
         self.assertEqual(parse_log(text), [
             {"sha": "a" * 40, "parents": ["c" * 40, "d" * 40], "subject": "feat: C1",
-             "trailers": {"plan": ["C1"], "tdd": ["red-seen"], "deviation": ["minor: x Why: y"]}},
-            {"sha": "b" * 40, "parents": [], "subject": "fix: e2e", "trailers": {}}])
+             "trailers": {"plan": ["C1"], "tdd": ["red-seen"], "deviation": ["minor: x Why: y"]}, "ids": ["10-aaaa"]},
+            {"sha": "b" * 40, "parents": [], "subject": "fix: \x1f e2e \x1e", "trailers": {}, "ids": []}])
+        self.assertEqual(parse_log(""), [])
 
     def test_trailer_keys_ignore_case(self):
-        self.assertEqual(parse_log("c" * 40 + "\x1f\x1fs\x1fREVIEWED-BY: Jane <j@x>\x1e")[0]["trailers"],
+        self.assertEqual(parse_log(logged("c" * 40, trailers="REVIEWED-BY: Jane <j@x>"))[0]["trailers"],
                          {"reviewed-by": ["Jane <j@x>"]})
+
+    def test_ids(self):
+        """An ID is a whole line anywhere in the message, whatever comes after it."""
+        line = "Shipyard-Id: 10-aaaa"
+        for message, ids in [(f"s\n\n{line}\n\nCo-Authored-By: C <c@x>\n", ["10-aaaa"]),
+                             (f"s\n\n{line}\n\n# Conflicts:\n#\ta.txt\n", ["10-aaaa"]),
+                             (f"s\n\nText.\n{line}  \nMore text.\n", ["10-aaaa"]),
+                             (f"s\n\nShipyard-Id: 10-bbbb\n\nt\n\n{line}\n{line}\n", ["10-bbbb", "10-aaaa"]),
+                             ("s\n\nShipyard-Id: 10-Typo!\n", ["10-Typo!"]),  # sy progress reports it
+                             (f"s\n\n    {line}\n", []),
+                             (f"s\n\nThe line {line}\n", []),
+                             (f"s\n\n{line} is the ID.\n", [])]:
+            with self.subTest(message=message):
+                self.assertEqual(parse_log(logged("c" * 40, message=message))[0]["ids"], ids)
 
 
 GRILL = {"decisions": [{}], "acceptance": []}
