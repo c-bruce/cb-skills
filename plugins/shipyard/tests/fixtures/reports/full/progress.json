@@ -25,7 +25,7 @@
       "deviations": [
         {
           "impact": "flag",
-          "what": "Changed the public warn() signature.",
+          "what": "Changed the public warn() signature.\nIt takes the format name.",
           "why": "AC2 needs the format name."
         }
       ],
@@ -52,6 +52,12 @@
       "fixes_checks": [
         "e2e"
       ]
+    }
+  ],
+  "by_hand": [
+    {
+      "sha": "c0ffee0000000000000000000000000000000003",
+      "subject": "Correct a typo"
     }
   ],
   "errors": []

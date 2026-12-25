@@ -1,7 +1,7 @@
-"""Implement: implementation.json, progress from the commit trailers, stop.json, and starting over."""
+"""Implement: implementation.json, progress from its entries, stop.json, and starting over."""
 import hashlib, json, os, secrets, string
 
-from .. import ShipyardError, findings, git, report, store
+from .. import ShipyardError, findings, git, report, status, store
 from ..schemas import validate_entry
 from ..store import issue_dir, load, locked, read_json
 
@@ -21,7 +21,7 @@ def cmd_record(a):
     with locked(d):
         work, plan = load(d, "work", required=True), load(d, "plan", required=True)
         validate_entry(draft, plan, load(d, "review"), store.final_checks(work))
-        entries = (load(d, "implementation") or {"entries": []})["entries"]
+        entries = store.entries(d)
         taken = [e["id"] for e in entries]
         if a.id:
             if a.id not in taken:
@@ -44,7 +44,7 @@ def cmd_progress(a):
         report.write(d, prog)
     print(json.dumps(prog, indent=2))
     if prog["errors"]:
-        raise ShipyardError(f"{len(prog['errors'])} problem(s) in the commit trailers; see errors")
+        raise ShipyardError(f"{len(prog['errors'])} problem(s) in the commits; see errors")
 
 
 def cmd_stop(a):
@@ -66,12 +66,13 @@ def cmd_stop(a):
 
 
 def cmd_start_over(a):
-    """Reset to just before the first planned commit. Trailers find it, because they survive a rebase."""
+    """Reset to just before the first commit with an ID of the issue. Commits made by hand before it stay."""
     d = issue_dir(a.issue)
     work = load(d, "work", required=True)
-    base_sha = git.fork_point(work["base"], work["issue"]["number"])
+    issue = work["issue"]["number"]
+    base_sha = git.fork_point(work["base"], issue)
     with locked(d):
-        to = next((c["parents"][0] for c in git.commits(base_sha) if "plan" in c["trailers"]), git.head())
+        to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
         archive = store.archive_name(d, "review")
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
@@ -93,7 +94,7 @@ def register(sub, put):
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")
-    sub("progress", cmd_progress, "match the branch's commits to the plan through their trailers")
+    sub("progress", cmd_progress, "match the branch's commits to the entries of implementation.json and the plan")
     p = sub("stop", cmd_stop, "record why the implementation stopped, or --clear it")
     p.add_argument("--reason")
     on = p.add_mutually_exclusive_group()

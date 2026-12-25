@@ -122,13 +122,17 @@ def final_checks(work):
     return {c["name"] for c in work["checks"] if c["when"] == "final"}
 
 
+def entries(d):
+    return (load(d, "implementation") or {"entries": []})["entries"]
+
+
 def progress(d):
-    """`sy progress` for the issue: its fork point from the base, and its commits matched to its plan."""
+    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and plan."""
     work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
-    base_sha = git.fork_point(work["base"], work["issue"]["number"])
-    prog = status.match_progress(plan, git.commits(base_sha) if plan else [], git.head(),
-                                 review["rounds"][-1]["range"]["head_sha"] if review else None,
-                                 final_checks(work))
+    issue = work["issue"]["number"]
+    base_sha = git.fork_point(work["base"], issue)
+    prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
+                                review["rounds"][-1]["range"]["head_sha"] if review else None)
     return {"base_sha": base_sha, **prog}
 
 

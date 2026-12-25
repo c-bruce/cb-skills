@@ -12,14 +12,13 @@ def strip(x):
 
 def earlier(review, prog):
     """The open and accepted findings of the stored review, with only what the reviewer needs to check them again:
-    for each open one the commits whose Fixes: trailer claims to fix it, and for each accepted one the user's reason."""
+    for each open one the commits that claim to fix it, and for each accepted one the user's reason."""
     if not review:
         return []
-    claims = [c for c in prog["commits"] + prog["extra"] if c.get("fixes")]
     keep = ("id", "severity", "category", "file", "line", "finding", "state")
     return [{**{k: f.get(k) for k in keep},
              **({"reason": findings.reason(f)} if f["state"] == "accepted" else
-                {"fix_claims": [{"sha": c["sha"], "subject": c["subject"]} for c in claims if f["id"] in c["fixes"]]})}
+                {"fix_claims": [{"sha": c["sha"], "subject": c["subject"]} for c in prog["extra"] if f["id"] in c["fixes"]]})}
             for f in review["findings"] if f["state"] in ("open", "accepted")]
 
 
@@ -45,7 +44,7 @@ def cmd_packet(a):
         if stop:
             raise ShipyardError(f"the implementation is stopped: {stop['reason']}")
         if prog["errors"]:
-            raise ShipyardError("the commit trailers have problems; run sy progress to see them")
+            raise ShipyardError("the commits have problems; run sy progress to see them")
         if prog["next"]:
             raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
         titles = {c["id"]: c["title"] for c in plan["commits"]}
@@ -56,7 +55,7 @@ def cmd_packet(a):
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
                                 "title": titles[c["id"]]} for c in prog["commits"]],
-                   "extra": prog["extra"], "merges": prog["merges"]}}
+                   "extra": prog["extra"], "by_hand": prog["by_hand"], "merges": prog["merges"]}}
         write_json(os.path.join(d, "review-packet.json"), pkt)
     print(os.path.join(d, "review-packet.json"))
 

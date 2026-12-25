@@ -1,5 +1,5 @@
 """End-to-end test: a temp git repo, a bare origin and a stub gh on PATH."""
-import json, os, re, shutil, subprocess, sys, tempfile, textwrap, unittest
+import html, json, os, re, shutil, subprocess, sys, tempfile, textwrap, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SY = [sys.executable, os.path.join(HERE, "..", "scripts", "sy.py")]
@@ -60,11 +60,24 @@ class Flow(unittest.TestCase):
             self.fail(f"{args} should fail")
         return p.stdout + p.stderr
 
-    def commit(self, subject, *trailers):
+    def record(self, *args, ok=True, **entry):
+        """Run sy record on a draft of a planned C1 entry, changed by entry."""
+        draft = os.path.join(self.tmp, "entry.json")
+        with open(draft, "w", encoding="utf-8") as f:
+            json.dump({"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None, **entry}, f)
+        return self.sy("record", draft, "--issue", "10", *args, ok=ok).strip()
+
+    def entries(self):
+        return json.loads(read(os.path.join(self.d, "implementation.json")))["entries"]
+
+    def commit(self, subject, plan=None, fixes=(), end="", **entry):
+        """Record and make a commit for a plan entry or for fixes. With neither, it is a commit made by hand.
+        end: text after the ID line."""
+        line = self.record(plan=plan, fixes=list(fixes), **entry) if plan or fixes else ""
         with open(os.path.join(self.repo, "a.txt"), "a") as f:
             f.write(subject + "\n")
         self.git("add", "a.txt")
-        self.git("commit", "-qm", subject, "-m", "\n".join(("Refs: #10",) + trailers))
+        self.git("commit", "-qm", subject, "-m", f"Refs: #10\n{line}{end}")
 
     def progress(self, ok=True):
         out = self.sy("progress", "--issue", "10", ok=ok)
@@ -80,8 +93,8 @@ class Flow(unittest.TestCase):
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
 
     def implement_and_review(self):
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
-        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
 
@@ -120,31 +133,26 @@ class Flow(unittest.TestCase):
         self.assertTrue(json.loads(read(os.path.join(self.d, "plan.json")))["approved"])
         self.assertEqual(self.status()["implement"], "not_started")
         self.assertEqual(self.progress()["next"], "C1")
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen", "Reviewed-by: Jane <j@x>",
-                    "Deviation: minor: Renamed helper. Why: Clearer.",
-                    "Deviation: flag: Changed the public API. Why: AC2 needs it.")
+        self.commit("feat: C1", "C1", reviewed_by="Jane <j@x>", deviations=[
+            {"impact": "minor", "what": "Renamed helper.", "why": "Clearer."},
+            {"impact": "flag", "what": "Changed the public API.", "why": "AC2 needs it."}])
         prog = self.progress()
         self.assertEqual(prog["next"], "C2")
         self.assertEqual([x["impact"] for x in prog["commits"][0]["deviations"]], ["minor", "flag"])
         self.assertEqual(prog["commits"][0]["reviewed_by"], "Jane <j@x>")
         self.assertEqual(self.status()["implement"], "in_progress")
         self.sy("packet", "--issue", "10", ok=False)  # C2 has no commit
-        # A bad trailer is an error, and sy progress fails. test_status covers each kind.
-        self.commit("bad")
-        self.assertTrue(any("no Plan: trailer" in x for x in self.progress(ok=False)["errors"]))
+        # An ID with no entry is an error, and sy progress fails. test_status covers each kind.
+        self.commit("bad", end="Shipyard-Id: 10-none")
+        self.assertTrue(any("no entry 10-none" in x for x in self.progress(ok=False)["errors"]))
+        self.assertIn("run sy progress to see them", self.sy("packet", "--issue", "10", ok=False))
         self.git("reset", "-q", "--hard", "HEAD~1")
-        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
-        self.commit("fix: e2e", "Deviation: minor: Fixed the e2e setup for C2. Why: e2e failed.")
-        # 'Fixes: check' names a final check in work.json: test is a commit check, e2e a final one.
-        self.commit("fix: test", "Fixes: check test")
-        self.assertTrue(any("Fixes: check test is not a final check" in x for x in self.progress(ok=False)["errors"]))
-        self.git("reset", "-q", "--hard", "HEAD~1")
-        self.commit("fix: e2e again", "Fixes: check e2e")
-        self.assertEqual(self.progress()["extra"][1]["fixes_checks"], ["e2e"])
-        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        self.commit("fix: e2e", fixes=["check e2e"], tdd=None,
+                    deviations=[{"impact": "flag", "what": "Fixed the e2e setup for C2.", "why": "e2e failed."}])
         prog = self.progress()
         self.assertIsNone(prog["next"])
-        self.assertEqual(prog["extra"][0]["subject"], "fix: e2e")
+        self.assertEqual((prog["extra"][0]["subject"], prog["extra"][0]["fixes_checks"]), ("fix: e2e", ["e2e"]))
         self.assertEqual(self.status()["implement"], "done")
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
@@ -167,8 +175,8 @@ class Flow(unittest.TestCase):
         self.assertEqual([r["n"] for r in rv["rounds"]], [1])
         self.assertEqual(rv["rounds"][0]["range"], pkt["range"])
         self.assertEqual({f["state"] for f in rv["findings"]}, {"open"})
-        # A second round builds on the first. A Fixes: trailer is a claim that the reviewer checks.
-        self.commit("fix: assert the count", "Fixes: R1")  # with only Refs: and Fixes:, no Deviation:
+        # A second round builds on the first. A fix is a claim that the reviewer checks.
+        self.commit("fix: assert the count", fixes=["R1"])
         self.assertEqual(self.progress()["fixed_since_review"], ["R1"])
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
@@ -214,20 +222,101 @@ class Flow(unittest.TestCase):
         self.assertEqual(json.loads(self.sy("status", "--issue", "10"))["plan"]["changed"], ["grill.json"])
         self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
         # A new commit leaves the review stale.
-        self.commit("later", "Deviation: minor: Later change. Why: test.")
+        self.commit("later")
         self.assertEqual(self.status()["review"], "stale")
 
-    def test_latest_commit_without_trailers(self):
-        self.sy("init", "--issue", "10", "--check", "test=make test")
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
-        self.git("commit", "-q", "--allow-empty", "-m", "bare")
-        out = self.sy("progress", "--issue", "10", ok=False)
-        self.assertIn("'bare' has no Plan: trailer", out)
-        self.assertNotIn("Traceback", out)
+    def test_commit_by_hand(self):
+        self.start()
+        self.commit("by hand")
+        by_hand = [{"sha": self.git("rev-parse", "HEAD"), "subject": "by hand"}]
+        prog = self.progress()
+        self.assertEqual((prog["by_hand"], prog["extra"], prog["next"]), (by_hand, [], "C1"))
         self.assertEqual(self.status()["implement"], "not_started")
-        self.sy("render", "--issue", "10")
-        self.assertIn("the commit trailers have problems", self.sy("packet", "--issue", "10", ok=False))
+        self.implement_and_review()
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(pkt["implementation"]["by_hand"], by_hand)
+        self.assertIn("By hand", read(os.path.join(self.d, "report.html")))
+
+    def test_text_after_the_id_line(self):
+        self.start()
+        self.commit("feat: C1", "C1", end="\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+        self.commit("feat: C2", "C2", end="\n\n# Conflicts:\n#\ta.txt")
+        self.assertIn("# Conflicts:", self.git("log", "-1", "--format=%B"))
+        self.assertEqual(self.planned(), [("C1", "feat: C1"), ("C2", "feat: C2")])
+
+    def test_deviation_text_is_unchanged(self):
+        self.start()
+        what = "Changed `warn()` to take \"$NAME\" and $(name).\nIt also takes 'null' <now>."
+        deviation = {"impact": "flag", "what": what, "why": "`AC2`\n\nneeds \"$1\"."}
+        self.commit("feat: C1", "C1", deviations=[deviation])
+        self.commit("feat: C2", "C2")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(pkt["implementation"]["commits"][0]["deviations"], [deviation])
+        report = read(os.path.join(self.d, "report.html"))
+        for text in (deviation["what"], deviation["why"]):
+            self.assertRegex(report, r"class='lines[^']*'>" + re.escape(html.escape(text)) + "<")
+        self.assertRegex(report, r"\.lines\{white-space:pre-line\}")
+
+    def recorded(self):
+        """What sy progress gives for the planned commits, without what git can change."""
+        return [{k: v for k, v in c.items() if k not in ("sha", "subject")} for c in self.progress()["commits"]]
+
+    def test_rewritten_commits_keep_their_entries(self):
+        self.start()
+        self.commit("feat: C1", "C1", deviations=[{"impact": "minor", "what": "Renamed.", "why": "Clearer."}])
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        before, stored = self.recorded(), read(os.path.join(self.d, "implementation.json"))
+        def rewritten(change):
+            old = [c["sha"] for c in self.progress()["commits"]]
+            change()
+            new = [c["sha"] for c in self.progress()["commits"]]
+            self.assertNotEqual(old[1], new[1])
+            self.assertEqual(self.recorded(), before)
+            self.assertEqual(read(os.path.join(self.d, "implementation.json")), stored)
+        def amend():
+            self.write("a.txt", "amended\n")
+            self.git("commit", "-qa", "--amend", "--no-edit")
+        def reword():
+            self.git("commit", "-q", "--amend", "-m", f"New words\n\nShipyard-Id: {before[1]['entry']}\n\nThe end.")
+        def rebase():
+            self.update_origin_main()
+            self.git("rebase", "-q", "origin/main")
+        for change in (amend, reword, rebase):
+            with self.subTest(change=change.__name__):
+                rewritten(change)
+
+    def test_squash(self):
+        self.start()
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2")
+        both = self.git("log", "--reverse", "-2", "--format=%B")
+        self.git("reset", "-q", "--soft", "HEAD~2")
+        self.git("commit", "-qm", both)
+        prog = self.progress()
+        self.assertEqual([c["sha"] for c in prog["commits"]], [self.git("rev-parse", "HEAD")] * 2)
+        self.assertEqual([c["entry"] for c in prog["commits"]], [e["id"] for e in self.entries()])
+
+    def test_finding_fixed_again(self):
+        self.start()
+        self.implement_and_review()
+        self.commit("fix: both", fixes=["R1", "R2"])
+        self.assertEqual(self.progress()["fixed_since_review"], ["R1", "R2"])
+        self.sy("packet", "--issue", "10")
+        answer = {**json.loads(read(os.path.join(FIX, "review.json"))), "findings": [], "previous": [
+            {"id": i, "state": state, "by": None, "evidence": "..."} for i, state in (("R1", "open"), ("R2", "fixed"))]}
+        p = os.path.join(self.tmp, "round2.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(answer, f)
+        self.sy("put", "review", p, "--issue", "10")
+        self.commit("fix: again", fixes=["R1"])
+        prog = self.progress()
+        self.assertEqual([c["fixes"] for c in prog["extra"]], [["R1", "R2"], ["R1"]])
+        self.assertEqual(len({c["entry"] for c in prog["extra"]}), 2)
+        self.assertEqual(prog["fixed_since_review"], ["R1"])
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual([c["subject"] for c in pkt["previous_findings"][0]["fix_claims"]], ["fix: both", "fix: again"])
 
     def test_rebase_onto_updated_base(self):
         self.start()
@@ -277,7 +366,7 @@ class Flow(unittest.TestCase):
         """A git pull that merges on main makes origin's commits the second parent. That merge did not merge the issue."""
         self.write("other.txt", "other\n")
         self.git("add", "other.txt")
-        self.git("commit", "-qm", "for another issue", "-m", "Refs: #11\nPlan: C1\nTDD: red-seen")
+        self.git("commit", "-qm", "for another issue", "-m", "Refs: #11\n\nShipyard-Id: 11-aaaa")
         self.git("push", "-q", "origin", "main")
         self.start()  # the issue branch starts at origin/main
         head = self.git("rev-parse", "HEAD")
@@ -291,7 +380,7 @@ class Flow(unittest.TestCase):
 
     def test_fork_point_offline_from_local_base(self):
         self.start()
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C1", "C1")
         self.commit_on_main()
         self.git("remote", "set-url", "origin", os.path.join(self.tmp, "gone.git"))
         self.git("rebase", "-q", "main")
@@ -307,14 +396,14 @@ class Flow(unittest.TestCase):
 
     def test_start_over_refuses_when_the_preview_is_old(self):
         self.start()
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C1", "C1")
         def refused(preview):
             head = self.git("rev-parse", "HEAD")
             self.assertIn("changed since that preview",
                           self.sy("start-over", "--issue", "10", "--confirm", preview, ok=False))
             self.assertEqual(self.git("rev-parse", "HEAD"), head)
         preview = self.start_over()["preview"]
-        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")  # the same commit to reset to, but more to remove
+        self.commit("feat: C2", "C2", tdd="n/a: glue")  # the same commit to reset to, but more to remove
         refused(preview)
         preview = self.start_over()["preview"]
         self.write("a.txt", "new work\n")
@@ -344,7 +433,7 @@ class Flow(unittest.TestCase):
 
     def test_start_over(self):
         self.git("switch", "-qc", "by-hand")
-        self.commit("by hand", "Deviation: minor: Earlier work. Why: made before Shipyard.")
+        self.commit("by hand")
         self.start()
         self.implement_and_review()
         self.update_origin_main()
@@ -368,16 +457,6 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.confirm_start_over()["archives"], "review-2.json")
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
 
-    def record(self, *args, ok=True, **entry):
-        """Run sy record on a draft of a planned C1 entry, changed by entry."""
-        draft = os.path.join(self.tmp, "entry.json")
-        with open(draft, "w", encoding="utf-8") as f:
-            json.dump({"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None, **entry}, f)
-        return self.sy("record", draft, "--issue", "10", *args, ok=ok).strip()
-
-    def entries(self):
-        return json.loads(read(os.path.join(self.d, "implementation.json")))["entries"]
-
     def test_record(self):
         self.start()
         line = self.record()
@@ -386,6 +465,7 @@ class Flow(unittest.TestCase):
                  "reviewed_by": None}
         self.assertEqual(self.entries(), [first])
         # An entry with no commit does not give up its ID: the commit could be on another branch.
+        self.assertEqual(self.progress()["next"], "C1")
         second = self.record().split()[1]
         self.assertNotEqual(second, first["id"])
         # --id replaces the whole entry and keeps its ID.
@@ -407,7 +487,7 @@ class Flow(unittest.TestCase):
             with self.subTest(entry=entry, args=args):
                 self.assertIn(error, self.record(*args, ok=False, **entry))
         self.assertEqual(read(os.path.join(self.d, "implementation.json")), before)
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C1", "C1")
         self.assertIn("C1 is not the next commit in the plan, which is C2", self.record(ok=False))
         self.record("--id", c1, tdd="n/a: glue")  # an entry can change after its commit
         self.record(plan=None, fixes=["check e2e"], tdd=None)
@@ -427,8 +507,8 @@ class Flow(unittest.TestCase):
         # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
         self.assertIn("review.json does not exist",
                       self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
-        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
@@ -456,8 +536,8 @@ class Flow(unittest.TestCase):
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
         refused("plan.json")
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")  # not approved
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
-        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertFalse(pkt["plan"].get("approved"))
@@ -475,8 +555,8 @@ class Flow(unittest.TestCase):
         for name in tracked:
             self.write(name, "before\n")
         self.git("add", ".")
-        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
-        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
         os.mkdir(os.path.join(self.repo, "new"))
         for name in tracked + untracked:
