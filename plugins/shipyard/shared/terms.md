@@ -13,7 +13,7 @@ Use each term only with the meaning given here.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
 - **deviation**: a difference between a commit and its plan entry, recorded as a `Deviation:` trailer. A *flagged* deviation has impact `flag`: the user must see it.
 - **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records in trailers its plan entry, TDD and deviations, and the review findings or failed final checks that it fixes. `sy progress` reads them.
-- **reviewer**: a separate agent with a new context that reviews the result against the grill and plan. Shipyard reviews only a branch that has both.
+- **reviewer**: the `shipyard:reviewer` agent. It has a new context, and reviews the result against the grill and plan. Shipyard reviews only a branch that has both.
 - **finding** (R1, ...): one problem that the reviewer found.
 - **fix commit**: a commit outside the plan that fixes one or more findings that the user named, or a failed final check. It has a `Fixes: R<n>` trailer for each finding, or `Fixes: check <name>`, and no `Plan:`. The next review round checks each finding's claim; the check passing proves the other. A failed commit check needs no fix commit: fix it in the same commit.
 - **fix run**: a run of implement that makes fix commits for the findings that the user names, in place of the planned commits. Its mode (`autonomous` or `user-review`) works as in a planned run.

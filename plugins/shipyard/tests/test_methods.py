@@ -1,11 +1,12 @@
-"""Method blocks in the skills: balanced tags, a heading for each, general bodies, and each method named outside
-its block."""
+"""Method blocks in the skills and agents: balanced tags, a heading for each, general bodies, each method named
+outside its block, and each defined in one file."""
 import glob
 import os
 import re
 import unittest
 
-SKILLS = os.path.join(os.path.dirname(__file__), "..", "skills")
+PLUGIN = os.path.join(os.path.dirname(__file__), "..")
+FILES = ("skills/*/*.md", "agents/*.md")
 OPEN = re.compile(r'<method name="([a-z-]+)">')
 LEAK = re.compile(r"shipyard|\bsy\b|\.json\b|\bgrill\b|\bplan entry\b", re.I)
 
@@ -45,12 +46,18 @@ class Methods(unittest.TestCase):
             self.assertIn(f"`{name}` method", outside, f"method {name} is not named outside its block")
         return found
 
-    def test_skills(self):
-        names = set()
-        for path in sorted(glob.glob(os.path.join(SKILLS, "*", "*.md"))):
-            with open(path, encoding="utf-8") as f, self.subTest(path=os.path.relpath(path, SKILLS)):
-                names |= set(self.check(f.read()))
-        self.assertEqual(names, {"commit-planning", "red-green-refactor", "fix-loop", "code-review"})
+    def test_files(self):
+        defined = {}
+        for path in sorted(p for pattern in FILES for p in glob.glob(os.path.join(PLUGIN, pattern))):
+            file = os.path.relpath(path, PLUGIN)
+            with open(path, encoding="utf-8") as f, self.subTest(file=file):
+                for name in self.check(f.read()):
+                    self.assertNotIn(name, defined, f"method {name} is also defined in {defined.get(name)}")
+                    defined[name] = file
+        self.assertEqual(defined, {"commit-planning": "skills/plan/SKILL.md",
+                                   "red-green-refactor": "skills/implement/SKILL.md",
+                                   "fix-loop": "skills/implement/SKILL.md",
+                                   "code-review": "agents/reviewer.md"})
 
     def test_rejects_bad_blocks(self):
         ok = 'Plan as the `x` method says.\n\n### x\n\n<method name="x">\n\nRead the specification.\n\n</method>\n'

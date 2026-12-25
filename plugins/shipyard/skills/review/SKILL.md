@@ -17,9 +17,11 @@ Run `sy packet --issue <n>`. If it fails, tell the user its error in its own wor
 
 ## 2. Start the reviewer
 
-Start a separate agent with a new context. Use the strongest model that is available. Prefer an agent type that can read files and run shell commands but has no edit tools.
+Start the `shipyard:reviewer` agent. Pass no `model` or `effort`: they would override the ones that the agent sets.
 
-Give it the text of `reviewer-prompt.md` (in this skill's folder) with `PACKET` replaced by the path of the packet. Give it nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: step 3 sends its errors back to this same reviewer.
+The task message is the path of the packet and nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: step 3 sends its errors back to this same reviewer.
+
+If `shipyard:reviewer` is not available, do not use another agent: tell the user to run `/reload-plugins` or restart Claude Code, and stop.
 
 ## 3. Store the review
 

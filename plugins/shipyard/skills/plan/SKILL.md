@@ -15,7 +15,7 @@ If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/shared/setup.md`.
 
 ## 2. Read
 
-1. Read the issue: `gh issue view <n> --comments`.
+1. Read the issue: `gh issue view <n> --json title,body,comments`.
 2. Read the code that the issue touches, and any design or architecture docs near it.
 
 If `grill.json` exists and the user did not ask for a grill, go to **Plan the commits**. A grill always starts the tree from the issue alone, even when `grill.json` exists.
