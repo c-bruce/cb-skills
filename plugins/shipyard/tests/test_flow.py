@@ -68,7 +68,7 @@ class Flow(unittest.TestCase):
         return self.sy("record", draft, "--issue", "10", *args, ok=ok).strip()
 
     def entries(self):
-        return json.loads(read(os.path.join(self.d, "implementation.json")))["entries"]
+        return json.loads(read(os.path.join(self.d, "implement.json")))["entries"]
 
     def commit(self, subject, plan=None, fixes=(), end="", **entry):
         """Record and make a commit for a plan entry or for fixes. With neither, it is a commit made by hand.
@@ -266,14 +266,14 @@ class Flow(unittest.TestCase):
         self.start()
         self.commit("feat: C1", "C1", deviations=[{"impact": "minor", "what": "Renamed.", "why": "Clearer."}])
         self.commit("feat: C2", "C2", tdd="n/a: glue")
-        before, stored = self.recorded(), read(os.path.join(self.d, "implementation.json"))
+        before, stored = self.recorded(), read(os.path.join(self.d, "implement.json"))
         def rewritten(change):
             old = [c["sha"] for c in self.progress()["commits"]]
             change()
             new = [c["sha"] for c in self.progress()["commits"]]
             self.assertNotEqual(old[1], new[1])
             self.assertEqual(self.recorded(), before)
-            self.assertEqual(read(os.path.join(self.d, "implementation.json")), stored)
+            self.assertEqual(read(os.path.join(self.d, "implement.json")), stored)
         def amend():
             self.write("a.txt", "amended\n")
             self.git("commit", "-qa", "--amend", "--no-edit")
@@ -428,7 +428,7 @@ class Flow(unittest.TestCase):
         out = self.start_over()
         self.assertEqual(out["to"], head)
         self.assertEqual([c["subject"][:8] for c in out["removes"]], ["feat: C1", "feat: C2", "Merge re"])  # none of the base's
-        self.assertEqual((out["discards"], out["leaves"], out["archives"]), (["a.txt"], ["new.txt"], ["implementation-1.json", "review-1.json"]))
+        self.assertEqual((out["discards"], out["leaves"], out["archives"]), (["a.txt"], ["new.txt"], ["implement-1.json", "review-1.json"]))
         self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), sorted(os.listdir(self.d))), before)
 
     def test_start_over(self):
@@ -442,7 +442,7 @@ class Flow(unittest.TestCase):
         self.sy("stop", "--issue", "10", "--reason", "x")
         self.write("a.txt", "half done\n")
         self.write("new.txt", "new\n")
-        review, implementation = (read(os.path.join(self.d, f"{k}.json")) for k in ("review", "implementation"))
+        review, implementation = (read(os.path.join(self.d, f"{k}.json")) for k in ("review", "implement"))
         self.confirm_start_over()
         self.assertEqual(self.git("rev-parse", "HEAD"), by_hand)
         self.assertEqual(self.git("log", "-1", "--format=%s"), "by hand")
@@ -451,12 +451,12 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "not_started", "review": "not_started"})
         self.assertIn("Review not started.", read(os.path.join(self.d, "report.html")))
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
-        self.assertEqual(read(os.path.join(self.d, "implementation-1.json")), implementation)
-        self.assertFalse(os.path.exists(os.path.join(self.d, "implementation.json")))
+        self.assertEqual(read(os.path.join(self.d, "implement-1.json")), implementation)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "implement.json")))
         # A second start over keeps the first archive.
         os.remove(os.path.join(self.repo, "new.txt"))
         self.implement_and_review()
-        self.assertEqual(self.confirm_start_over()["archives"], ["implementation-2.json", "review-2.json"])
+        self.assertEqual(self.confirm_start_over()["archives"], ["implement-2.json", "review-2.json"])
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
 
     def test_start_over_removes_a_commit_with_an_id_before_c1(self):
@@ -473,10 +473,10 @@ class Flow(unittest.TestCase):
         self.start()
         self.commit("feat: C1", "C1")
         before, old_head = self.planned(), self.git("rev-parse", "HEAD")
-        self.assertEqual(self.confirm_start_over()["archives"], ["implementation-1.json"])
+        self.assertEqual(self.confirm_start_over()["archives"], ["implement-1.json"])
         self.assertEqual(self.progress()["next"], "C1")
         self.git("reset", "-q", "--hard", old_head)
-        os.rename(os.path.join(self.d, "implementation-1.json"), os.path.join(self.d, "implementation.json"))
+        os.rename(os.path.join(self.d, "implement-1.json"), os.path.join(self.d, "implement.json"))
         self.assertEqual(self.planned(), before)
 
     def test_archives_share_one_number(self):
@@ -485,7 +485,7 @@ class Flow(unittest.TestCase):
         self.commit("feat: C1", "C1")
         self.confirm_start_over()
         self.implement_and_review()
-        self.assertEqual(self.confirm_start_over()["archives"], ["implementation-2.json", "review-2.json"])
+        self.assertEqual(self.confirm_start_over()["archives"], ["implement-2.json", "review-2.json"])
 
     def test_record(self):
         self.start()
@@ -509,14 +509,14 @@ class Flow(unittest.TestCase):
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
         c1 = self.record().split()[1]
-        before = read(os.path.join(self.d, "implementation.json"))
+        before = read(os.path.join(self.d, "implement.json"))
         for entry, args, error in [({"plan": "C2"}, (), "C2 is not the next commit in the plan, which is C1"),
                                    ({"plan": None, "fixes": ["check test"]}, (), "check test is neither"),
                                    ({"plan": None, "fixes": ["R1"]}, (), "R1 is neither"),
-                                   ({}, ("--id", "10-none"), "no entry 10-none in implementation.json")]:
+                                   ({}, ("--id", "10-none"), "no entry 10-none in implement.json")]:
             with self.subTest(entry=entry, args=args):
                 self.assertIn(error, self.record(*args, ok=False, **entry))
-        self.assertEqual(read(os.path.join(self.d, "implementation.json")), before)
+        self.assertEqual(read(os.path.join(self.d, "implement.json")), before)
         self.commit("feat: C1", "C1")
         self.assertIn("C1 is not the next commit in the plan, which is C2", self.record(ok=False))
         self.record("--id", c1, tdd="n/a: glue")  # an entry can change after its commit

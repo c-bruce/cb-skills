@@ -16,7 +16,7 @@ def issue_ids(commit, issue):
 
 
 def match_entries(issue, plan, entries, commits, head, reviewed=None):
-    """Match commits (oldest first, each {sha, parents, subject, ids}) to the entries of implementation.json, and
+    """Match commits (oldest first, each {sha, parents, subject, ids}) to the entries of implement.json, and
     through them to the plan. Returns the `sy progress` result.
     commits: each plan commit, with a null sha until it is made. extra: the fix commits. by_hand: the commits with no
     ID of this issue. merges: the merges from the base.
@@ -35,7 +35,7 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
             out["merges" if is_base_merge(c, shas) else "by_hand"].append(what)
         for i in ids:
             if i not in by_id:
-                errors.append(f"{at}: implementation.json has no entry {i}")
+                errors.append(f"{at}: implement.json has no entry {i}")
                 continue
             if i in id_at:
                 errors.append(f"{id_at[i]} and {at} both have the ID {i}")

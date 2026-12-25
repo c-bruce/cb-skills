@@ -7,7 +7,7 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implementation.json`.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
@@ -78,7 +78,7 @@ There are two kinds of commit: a planned commit, and a fix commit, which fixes f
 4. Stage only the files this commit changed, each by path.
 5. Write the draft entry as **Entry** says, and the commit message in the message style of the repo (see `git log --oneline -20`). When the entry has a `flag` deviation, the body says in ordinary prose what it changes.
 6. **User-review mode only:** do **User review**.
-7. Run `sy record .shipyard/<n>/implementation.draft.json --issue <n>`. If it rejects the entry, correct the draft and run it again. It prints the ID line, for example `Shipyard-Id: 12-k7f2`.
+7. Run `sy record .shipyard/<n>/implement.draft.json --issue <n>`. If it rejects the entry, correct the draft and run it again. It prints the ID line, for example `Shipyard-Id: 12-k7f2`.
 8. Commit, with the ID line on a line of its own in the message, exactly as printed. Git hooks are checks: handle a failed hook as the `fix-loop` method says, then commit with the same ID line.
 9. Run `sy progress --issue <n>`. Done when it reports no errors and the **Done when** row is true. If this commit is in `by_hand`, or its ID has no entry, the ID line is missing or wrong. Correct the message with `git commit --amend`.
 
@@ -116,7 +116,7 @@ Ask the user to approve it or to say what to change. Change the code, the draft 
 
 ## 4. Entry
 
-Each commit has one entry in `implementation.json`, which `sy record` makes from the draft `.shipyard/<n>/implementation.draft.json`. Run `sy template implementation` to get the format. Write the draft with a file tool, not through the shell, so that no quoting changes its text.
+Each commit has one entry in `implement.json`, which `sy record` makes from the draft `.shipyard/<n>/implement.draft.json`. Run `sy template implement` to get the format. Write the draft with a file tool, not through the shell, so that no quoting changes its text.
 
 | Key | Planned commit | Fix commit |
 |---|---|---|

@@ -58,7 +58,7 @@ class Plan(unittest.TestCase):
 
 
 class Entry(unittest.TestCase):
-    """One entry of implementation.json."""
+    """One entry of implement.json."""
     PLANNED = {"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None}
     FIX = {**PLANNED, "plan": None, "fixes": ["R1", "check e2e"]}
 
@@ -96,16 +96,16 @@ class Entry(unittest.TestCase):
 
     def test_stored_file_holds_nothing_that_git_knows(self):
         entry = {"id": "10-k7f2", **self.PLANNED}
-        stored = {"schema": "shipyard/implementation@1", "entries": [entry]}
-        s.load(s.Implementation, stored, "implementation")
-        self.assertEqual([f.name for f in fields(s.Implementation)], ["schema", "entries"])
+        stored = {"schema": "shipyard/implement@1", "entries": [entry]}
+        s.load(s.Implement, stored, "implement")
+        self.assertEqual([f.name for f in fields(s.Implement)], ["schema", "entries"])
         self.assertEqual({f.name for f in fields(s.Entry)},
                          {"id", "plan", "fixes", "tdd", "deviations", "reviewed_by"})
         for key in ("sha", "state", "head"):
             with self.assertRaisesRegex(ShipyardError, f"{key} is not a known key"):
-                s.load(s.Implementation, {**stored, "entries": [{**entry, key: "x"}]}, "implementation")
+                s.load(s.Implement, {**stored, "entries": [{**entry, key: "x"}]}, "implement")
         with self.assertRaisesRegex(ShipyardError, r"entries\[0\]\.id: 'k7f2' does not match"):
-            s.load(s.Implementation, {**stored, "entries": [{**entry, "id": "k7f2"}]}, "implementation")
+            s.load(s.Implement, {**stored, "entries": [{**entry, "id": "k7f2"}]}, "implement")
 
 
 class Review(unittest.TestCase):
@@ -344,7 +344,7 @@ class Formats(unittest.TestCase):
 class Templates(unittest.TestCase):
     def test_generated_from_dataclasses(self):
         self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanDraft),
-                                       "implementation": s.template(s.EntryDraft),
+                                       "implement": s.template(s.EntryDraft),
                                        "review": s.template(s.ReviewAnswer)})
         self.assertEqual(s.template(Outer), {"name": "...", "items": [{"id": "...", "severity": "blocking | nit", "line": "..."}],
                                              "when": "commit | final"})
@@ -358,7 +358,7 @@ class Templates(unittest.TestCase):
 
     def test_matches_golden(self):
         """`sy template <kind>` prints what tests/golden/template-<kind>.json holds, byte for byte."""
-        for kind in ("grill", "plan", "implementation", "review"):
+        for kind in ("grill", "plan", "implement", "review"):
             with open(os.path.join(HERE, "golden", f"template-{kind}.json"), encoding="utf-8") as f:
                 self.assertEqual(json.dumps(s.TEMPLATES[kind], indent=2) + "\n", f.read(), kind)
 

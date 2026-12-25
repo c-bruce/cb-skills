@@ -12,7 +12,7 @@ Use each term only with the meaning given here.
 - **fork point**: the commit where the issue branch left the base branch. `sy` finds it again on each command, so the user can rebase the branch onto the base branch, or merge the base branch into it, at any time. A merge from the base branch needs no entry.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
 - **deviation**: a difference between a commit and its plan entry, recorded in the commit's entry. A *flagged* deviation has impact `flag`: the user must see it.
-- **entry**: what implement records about one commit, in `implementation.json`: its plan entry or the review findings or failed final checks that it fixes, its TDD, its deviations, and who reviewed it. `sy record` makes it before the commit. An entry holds nothing that git knows, such as the SHA.
+- **entry**: what implement records about one commit, in `implement.json`: its plan entry or the review findings or failed final checks that it fixes, its TDD, its deviations, and who reviewed it. `sy record` makes it before the commit. An entry holds nothing that git knows, such as the SHA.
 - **ID**: `<n>-<random suffix>`, for example `12-k7f2`. The line `Shipyard-Id: <ID>` in a commit message points to the commit's entry. `sy progress` finds that line anywhere in the message, so the ID moves with the commit through an amend, a rebase or a squash.
 - **reviewer**: the `shipyard:reviewer` agent. It has a new context, and reviews the result against the grill and plan. Shipyard reviews only a branch that has both.
 - **finding** (R1, ...): one problem that the reviewer found.

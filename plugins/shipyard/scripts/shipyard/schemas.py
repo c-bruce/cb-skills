@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implementation", "review", "stop")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implement", "review", "stop")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -210,8 +210,8 @@ class Entry(EntryDraft):
 
 
 @dataclass
-class Implementation:
-    schema: Literal[SCHEMA["implementation"]]
+class Implement:
+    schema: Literal[SCHEMA["implement"]]
     entries: list[Entry]
 
 
@@ -305,7 +305,7 @@ class Stop:
     finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
-TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "implementation": template(EntryDraft),
+TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "implement": template(EntryDraft),
              "review": template(ReviewAnswer)}
 
 def fail(msg):

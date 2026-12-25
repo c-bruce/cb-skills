@@ -8,7 +8,7 @@ from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
 STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan,
-          "implementation": schemas.Implementation, "review": schemas.Review, "stop": schemas.Stop}
+          "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop}
 
 
 def issue_dir(n):
@@ -122,7 +122,7 @@ def final_checks(work):
 
 
 def entries(d):
-    return (load(d, "implementation") or {"entries": []})["entries"]
+    return (load(d, "implement") or {"entries": []})["entries"]
 
 
 def progress(d):

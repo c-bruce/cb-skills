@@ -5,7 +5,7 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 | Skill | Does | Writes |
 |---|---|---|
 | `/shipyard:plan` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `grill.json`, `plan.json` |
-| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implementation.json`, commits |
+| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
 | `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
 Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
@@ -21,20 +21,20 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `work.json`: issue, base, branch and checks. Written by `sy init`.
 - One stage file for each skill. Each stage file has one owner.
 - `stop.json`: why implement stopped, and the plan commit or finding it stopped on. Written by `sy stop`, removed by `sy stop --clear`.
-- `implementation-1.json`, `review-1.json`, ...: the entries and the review from before each start over, under one number. Written by `sy start-over`.
+- `implement-1.json`, `review-1.json`, ...: the entries and the review from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
 Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
-`implementation.json` has one entry for each commit that implement makes: `plan` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date.
+`implement.json` has one entry for each commit that implement makes: `plan` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date.
 
 `sy progress` finds the ID lines in the commit messages, matches each commit to its entry and the plan, and prints the next commit. It lists a commit with no ID, such as one made by hand, in `by_hand`. It gives an error for an ID of the issue with no entry, the same ID on two commits, two commits for one plan entry, and planned commits out of plan order. An entry with no commit is ignored.
 
 You can rebase the issue branch onto its base branch, or merge the base branch into it, at any time. `sy` finds the fork point again on each command, from the local `<base>` and `origin/<base>`, without a fetch. A merge from the base branch needs no entry: `sy progress` lists it in `merges`, and the reviewer checks its conflict fixes. Either update makes the review stale.
 
-`sy start-over` prints what starting over would remove: the first commit with an ID of the issue and everything after it. With `--confirm <preview>` it resets the branch, archives `implementation.json` and the review, and clears the stop, but only while the branch and the list of uncommitted files are as that preview showed them. Untracked files stay.
+`sy start-over` prints what starting over would remove: the first commit with an ID of the issue and everything after it. With `--confirm <preview>` it resets the branch, archives `implement.json` and the review, and clears the stop, but only while the branch and the list of uncommitted files are as that preview showed them. Untracked files stay.
 
-Run `python3 scripts/sy.py template <grill|plan|implementation|review>` to see a format.
+Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a format.
 
 ## Repo config (optional)
 
@@ -73,5 +73,5 @@ Run `python3 scripts/sy.py template <grill|plan|implementation|review>` to see a
   - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
-  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implementation.json`.
+  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implement.json`.
   - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.

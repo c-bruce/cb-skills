@@ -31,7 +31,7 @@ class Shared(unittest.TestCase):
                     self.assertTrue(os.path.isfile(os.path.join(PLUGIN, path)))
 
     def test_no_doc_names_the_old_trailers(self):
-        """The record of a commit is its entry in implementation.json."""
+        """The record of a commit is its entry in implement.json."""
         for file in sorted(p for pattern in DOCS for p in glob.glob(os.path.join(PLUGIN, pattern), recursive=True)):
             with open(file, encoding="utf-8") as f:
                 found = [line.strip() for line in f if OLD_TRAILER.search(line)]

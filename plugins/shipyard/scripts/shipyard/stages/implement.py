@@ -1,4 +1,4 @@
-"""Implement: implementation.json, progress from its entries, stop.json, and starting over."""
+"""Implement: implement.json, progress from its entries, stop.json, and starting over."""
 import hashlib, json, os, secrets, string
 
 from .. import ShipyardError, findings, git, report, status, store
@@ -7,7 +7,7 @@ from ..store import issue_dir, load, locked, read_json
 
 
 def new_id(issue, taken):
-    """An ID that is not in taken. The suffix is random, not a counter: when implementation.json is made again, a new
+    """An ID that is not in taken. The suffix is random, not a counter: when implement.json is made again, a new
     entry must not match an old commit."""
     while True:
         suffix = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(4))
@@ -25,14 +25,14 @@ def cmd_record(a):
         taken = [e["id"] for e in entries]
         if a.id:
             if a.id not in taken:
-                raise ShipyardError(f"no entry {a.id} in implementation.json")
+                raise ShipyardError(f"no entry {a.id} in implement.json")
             entries[taken.index(a.id)] = {"id": a.id, **draft}
         else:
             following = store.progress(d)["next"]
             if draft["plan"] and draft["plan"] != following:
                 raise ShipyardError(f"{draft['plan']} is not the next commit in the plan, which is {following or 'none'}")
             entries.append({"id": new_id(a.issue, taken), **draft})
-        store.save(d, "implementation", {"entries": entries})
+        store.save(d, "implement", {"entries": entries})
         report.write(d)
     print(f"Shipyard-Id: {a.id or entries[-1]['id']}")
 
@@ -74,7 +74,7 @@ def cmd_start_over(a):
     with locked(d):
         to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
-        archives = store.archive_names(d, ("implementation", "review"))
+        archives = store.archive_names(d, ("implement", "review"))
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
                "discards": discards, "leaves": leaves, "archives": list(archives.values())}
         out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
@@ -94,7 +94,7 @@ def register(sub, put):
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")
-    sub("progress", cmd_progress, "match the branch's commits to the entries of implementation.json and the plan")
+    sub("progress", cmd_progress, "match the branch's commits to the entries of implement.json and the plan")
     p = sub("stop", cmd_stop, "record why the implementation stopped, or --clear it")
     p.add_argument("--reason")
     on = p.add_mutually_exclusive_group()

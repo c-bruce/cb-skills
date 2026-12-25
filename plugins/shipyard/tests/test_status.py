@@ -87,7 +87,7 @@ class Entries(unittest.TestCase):
 
     def test_errors(self):
         at = lambda n: f"{n:040x}"[:7] + f" 'commit {n}'"
-        for commits, error in [([FIRST, commit(2, "10-zz")], f"{at(2)}: implementation.json has no entry 10-zz"),
+        for commits, error in [([FIRST, commit(2, "10-zz")], f"{at(2)}: implement.json has no entry 10-zz"),
                                ([FIRST, commit(2, "10-c1")], f"{at(1)} and {at(2)} both have the ID 10-c1"),
                                ([FIRST, commit(2, "10-again")], f"{at(2)}: C1 already has commit {FIRST['sha'][:7]}"),
                                ([SECOND, FIRST], f"{at(2)}: C2 is out of plan order; the next commit in the plan is C1"),
