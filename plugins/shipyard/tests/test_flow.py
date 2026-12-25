@@ -258,6 +258,24 @@ class Flow(unittest.TestCase):
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertEqual(pkt["implementation"]["merges"], [merge])
 
+    def test_branch_merged_into_base(self):
+        """As after a pull request is merged and fetched: the base then contains HEAD."""
+        self.start()
+        self.assertEqual(self.progress()["next"], "C1")  # no commits yet, so the base contains HEAD here too
+        self.implement_and_review()
+        before, base_sha, branch = self.planned(), self.progress()["base_sha"], self.git("branch", "--show-current")
+        self.commit_on_main()
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "--no-edit", branch)
+        self.write("later.txt", "later\n")
+        self.git("add", "later.txt")
+        self.git("commit", "-qm", "later work")
+        self.git("push", "-q", "origin", "main")
+        self.git("switch", "-q", branch)
+        self.assertEqual(self.planned(), before)
+        self.assertEqual(self.progress()["base_sha"], base_sha)
+        self.assertEqual(self.status()["review"], "done")
+
     def test_fork_point_offline_from_local_base(self):
         self.start()
         self.commit("feat: C1", "Plan: C1", "TDD: red-seen")

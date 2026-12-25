@@ -44,7 +44,19 @@ def fork_point(base):
     fork = run(["git", "merge-base", "HEAD", *refs], check=False) if refs else ""
     if not fork:
         raise ShipyardError(f"cannot find where the branch left {base}; fetch {base} and run this command again")
-    return fork
+    return fork if fork != head() else fork_before_merge(refs) or fork
+
+
+def fork_before_merge(refs):
+    """The fork point from before a merge commit put HEAD in one of the base refs, or None when none did: HEAD is
+    then a commit of the base itself."""
+    for ref in refs:
+        since = run(["git", "rev-list", "--first-parent", "--ancestry-path", f"HEAD..{ref}"]).splitlines()
+        if since:
+            fork = run(["git", "merge-base", "HEAD", f"{since[-1]}^1"])  # the oldest: the one that added HEAD
+            if fork != head():
+                return fork
+    return None
 
 
 def git_path(name):
