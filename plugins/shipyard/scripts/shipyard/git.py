@@ -67,8 +67,22 @@ def tree_clean():
     return run(["git", "status", "--porcelain"]) == ""
 
 
+def uncommitted():
+    """(changed files, untracked files). `git reset --hard` discards the first and leaves the second."""
+    changed, untracked = [], []
+    for line in run(["git", "status", "--porcelain"]).splitlines():
+        state, name = line.split(None, 1)
+        (untracked if state == "??" else changed).append(name)
+    return changed, untracked
+
+
 def changed_files():
-    return [x.split(None, 1)[1] for x in run(["git", "status", "--porcelain"]).splitlines() if x.strip()]
+    changed, untracked = uncommitted()
+    return changed + untracked
+
+
+def reset_hard(sha):
+    run(["git", "reset", "--hard", sha])
 
 
 def parse_log(text):
@@ -88,9 +102,9 @@ def parse_log(text):
     return commits
 
 
-def commits(base):
-    """Each commit after base, oldest first."""
-    return parse_log(run(["git", "log", "--reverse", f"--format={LOG_FORMAT}", f"{base}..HEAD"]))
+def commits(*after):
+    """Each commit on the branch that none of the commits in after contains, oldest first."""
+    return parse_log(run(["git", "log", "--reverse", f"--format={LOG_FORMAT}", "HEAD", "--not", *after]))
 
 
 def gh_auth():

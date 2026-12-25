@@ -73,6 +73,16 @@ def remove(d, kind):
     return True
 
 
+def archive_name(d, kind):
+    """The first free name of <kind>-1.json, <kind>-2.json, ..., or None when there is no stage file to archive."""
+    if not os.path.exists(os.path.join(d, f"{kind}.json")):
+        return None
+    k = 1
+    while os.path.exists(os.path.join(d, f"{kind}-{k}.json")):
+        k += 1
+    return f"{kind}-{k}.json"
+
+
 def file_hash(d, kind):
     p = os.path.join(d, f"{kind}.json")
     if not os.path.exists(p):
