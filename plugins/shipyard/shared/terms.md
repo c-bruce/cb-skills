@@ -8,7 +8,7 @@ Use each term only with the meaning given here.
 - **decision** (D1, D2, ...): a choice that the grill made. A decision reopens only through the grill, before `plan.json` is stored. After that, it is fixed.
 - **criterion** (AC1, ...): an acceptance criterion. Each criterion names the test that proves it.
 - **plan**: the list of commits for the issue.
-- **commit** (C1, ...): one entry in the plan, and the one git commit that you make from it.
+- **commit** (C1, ...): one plan entry, and the one git commit that you make from it.
 - **fork point**: the commit where the issue branch left the base branch. `sy` finds it again on each command, so the user can rebase the branch onto the base branch, or merge the base branch into it, at any time. A merge from the base branch needs no entry.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
 - **deviation**: a difference between a commit and its plan entry, recorded in the commit's entry. A *flagged* deviation has impact `flag`: the user must see it.
