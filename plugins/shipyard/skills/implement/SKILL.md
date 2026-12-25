@@ -7,7 +7,7 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with the trailers in **Trailers**.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implementation.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
@@ -35,12 +35,12 @@ If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask 
 |---|---|---|
 | Carry on | planned run | Run `sy stop --clear --issue <n>`. Go on from `next`. |
 | Start over | planned run | Do **Start over**. |
-| Restart | fix run | Run `sy stop --clear --issue <n>`. The trailers show what is left. |
+| Restart | fix run | Run `sy stop --clear --issue <n>`. `fixed_since_review` in `sy progress` shows what is already fixed. |
 | Leave it | both | End. |
 
 **Start over:**
 
-1. Run `sy start-over --issue <n>`. It changes nothing. Show the user its output: the commit that the branch goes back to (`to`), the commits that it `removes` (with any merges from the base branch and commits made by hand), the uncommitted changes that it `discards`, the untracked files that it `leaves`, and the name that it `archives` the review under.
+1. Run `sy start-over --issue <n>`. It changes nothing. Show the user its output: the commit that the branch goes back to (`to`), the commits that it `removes` (with any merges from the base branch and commits made by hand), the uncommitted changes that it `discards`, the untracked files that it `leaves`, and the names that it `archives` the record of the commits and the review under.
 2. Ask the user to confirm that these commits and changes can go, and which of the files in `leaves` to delete, if any. If they do not confirm, end.
 3. Run `sy start-over --confirm <preview> --issue <n>`, with the `preview` value from step 1. It also clears the stop. If it says that the branch or the files changed since the preview, go back to step 1. Delete only the untracked files that the user named.
 4. Go through the checks in **Begin** again.
@@ -76,13 +76,15 @@ There are two kinds of commit: a planned commit, and a fix commit, which fixes f
 2. Make the change as the **Method** row says, with the **Specification** and **Criteria** rows as its specification and criteria. Do **Red** and **Green** only as that row says.
 3. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`, as the `fix-loop` method says.
 4. Stage only the files this commit changed, each by path.
-5. **User-review mode only:** do **User review**.
-6. Commit in the message style of the repo (see `git log --oneline -20`), with the trailers in **Trailers**. In user-review mode, use the message that the user approved. Git hooks are checks: handle a failed hook as the `fix-loop` method says.
-7. Run `sy progress --issue <n>`. Done when it reports no errors and the **Done when** row is true. If it reports an error in this commit's trailers, fix the message with `git commit --amend`.
+5. Write the draft entry as **Entry** says, and the commit message in the message style of the repo (see `git log --oneline -20`). When the entry has a `flag` deviation, the body says in ordinary prose what it changes.
+6. **User-review mode only:** do **User review**.
+7. Run `sy record .shipyard/<n>/implementation.draft.json --issue <n>`. If it rejects the entry, correct the draft and run it again. It prints the ID line, for example `Shipyard-Id: 12-k7f2`.
+8. Commit, with the ID line on a line of its own in the message, exactly as printed. Git hooks are checks: handle a failed hook as the `fix-loop` method says, then commit with the same ID line.
+9. Run `sy progress --issue <n>`. Done when it reports no errors and the **Done when** row is true. If this commit is in `by_hand`, or its ID has no entry, the ID line is missing or wrong. Correct the message with `git commit --amend`.
 
 ### User review
 
-The user reads the diff in their editor. Show them this review block as Markdown, with the line counts from `git diff --cached --numstat`. Take its heading and its source line from the table. Put only the commit message, written as step 6 says, in a code block, so its line breaks and trailers show exactly:
+The user reads the diff in their editor. Show them this review block as Markdown, with the line counts from `git diff --cached --numstat`. Take its heading and its source line from the table. Take the TDD and the deviations from the draft entry. Put only the commit message in a code block, so its line breaks show exactly. It has no ID line yet:
 
 ````markdown
 **C2 of 5: <title>**
@@ -93,40 +95,42 @@ The user reads the diff in their editor. Show them this review block as Markdown
 
 **Covers:** D2 · AC1
 
+**TDD:** red-seen
+
+**Deviations**
+- *(flag)* <what> *Why:* <why>
+
 **Commit message**
 ```text
 <subject>
 
 <body>
-
-Refs: #12
-Plan: C2
-TDD: red-seen
 ```
 
 **Next:** C3 <title>
 ````
 
-After the last planned commit, or the last fix of a finding, write `Next: final checks`. Leave out **Next** when the commit fixes a failed check.
+After the last planned commit, or the last fix of a finding, write `Next: final checks`. Leave out **Next** when the commit fixes a failed check, and **TDD** and **Deviations** when the entry has none.
 
-Ask the user to approve it or to say what to change. Change the code or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from its plan entry, add a deviation. When they approve, add the `Reviewed-by:` trailer.
+Ask the user to approve it or to say what to change. Change the code, the draft entry or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from its plan entry, add a deviation to the draft. When they approve, set `reviewed_by` in the draft.
 
-## 4. Trailers
+## 4. Entry
 
-The last paragraph of each commit message holds its trailers, one `Key: value` on each line:
+Each commit has one entry in `implementation.json`, which `sy record` makes from the draft `.shipyard/<n>/implementation.draft.json`. Run `sy template implementation` to get the format. Write the draft with a file tool, not through the shell, so that no quoting changes its text.
 
-| Trailer | Planned commit | Fix commit |
+| Key | Planned commit | Fix commit |
 |---|---|---|
-| `Refs: #<n>` | yes | yes |
-| `Plan: <C>` | yes | no |
-| `TDD: <value>` | yes | for findings only |
-| `Fixes: R<n>` or `Fixes: check <name>` | no | one for each finding, or for the check |
-| `Deviation: <impact>: <what> Why: <why>` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
-| `Reviewed-by: <name> <<email>>` | user-review mode | user-review mode |
+| `plan` | `"C2"` | null |
+| `fixes` | `[]` | each finding (`"R1"`), or the check (`"check e2e"`) |
+| `tdd` | yes | for findings; null for a check |
+| `deviations` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
+| `reviewed_by` | `"<name> <<email>>"` in user-review mode, otherwise null | the same |
 
-- **`TDD:`** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, the entry's `tdd` text.
-- **`Fixes:`** on a finding is a claim: the next review checks it. On a check, `<name>` is the name of a final check in `work.json`, and the commit body says which commit made it fail.
-- **`Reviewed-by:`** comes from `git config user.name` and `git config user.email`.
+- **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, the plan entry's `tdd` text.
+- **`fixes`:** a finding is a claim: the next review checks it. For a check, use the name of a final check in `work.json`, and say in the commit body which commit made it fail.
+- **`reviewed_by`:** from `git config user.name` and `git config user.email`.
+
+To change an entry after `sy record`, change the draft and run `sy record` again with `--id <id>`. It replaces the whole entry and keeps the ID, so the commit stays as it is. An entry whose commit was never made, for example after an interrupted run, is ignored: record a new one.
 
 A deviation is a difference from the plan entry. Its impact is one of:
 
