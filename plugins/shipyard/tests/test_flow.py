@@ -446,9 +446,18 @@ class Flow(unittest.TestCase):
         rows = [case for case in table if case.lower() in message]
         self.assertEqual(rows, ["The working tree changed during the review"])
         self.assertRegex(table[rows[0]], "^Tell the user .*and stop")
+        # A list with no files is left out.
+        self.git("checkout", "--", ".")
+        only_untracked = self.sy(*put, ok=False)
+        self.assertIn("Untracked:", only_untracked)
+        self.assertNotIn("Changed:", only_untracked)
+        shutil.rmtree(os.path.join(self.repo, "new"))
+        self.write("a.txt", "after\n")
+        only_changed = self.sy(*put, ok=False)
+        self.assertIn("Changed:", only_changed)
+        self.assertNotIn("Untracked:", only_changed)
         # The same draft is stored once the user has cleaned the tree.
         self.git("checkout", "--", ".")
-        shutil.rmtree(os.path.join(self.repo, "new"))
         self.sy(*put)
         self.assertEqual(self.status()["review"], "done")
 
