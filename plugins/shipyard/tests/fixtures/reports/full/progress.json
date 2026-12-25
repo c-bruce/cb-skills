@@ -38,6 +38,7 @@
       "subject": "Assert the warning count",
       "tdd": "red-seen",
       "deviations": [],
+      "reviewed_by": "Jane Doe <jane@example.com>",
       "fixes": [
         "R1"
       ],
@@ -48,6 +49,7 @@
       "subject": "Restore the e2e fixture",
       "tdd": null,
       "deviations": [],
+      "reviewed_by": null,
       "fixes": [],
       "fixes_checks": [
         "e2e"

@@ -130,9 +130,10 @@ def render(files, prog, st):
             o.append("<p class='mute'>Plan approved by the user.</p>")
         sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
         dev_lines = lambda dvs: "".join(f"<div style='font-size:13px'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
+        tdd_cell = lambda tdd: pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>"
         rows = []
         for c in prog["commits"]:
-            pc, tdd = plan_c[c["id"]], c.get("tdd")
+            pc = plan_c[c["id"]]
             rows.append([
                 f"<span class='sid'>{e(c['id'])}</span>",
                 f"<b>{e(pc['title'])}</b><div class='mute' style='font-size:13px'>{e(pc['why'])}</div>"
@@ -141,15 +142,15 @@ def render(files, prog, st):
                 pill("Committed", "s-ready") if c["sha"] else pill("Planned", "s-blocked"),
                 sha_link(c["sha"]) if c["sha"] else "—",
                 ids(pc["decisions"]), ids(pc["acceptance"]),
-                (pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>") if tdd
-                else f"<span class='mute'>{e('planned' if pc['tdd'] == 'expected' else pc['tdd'])}</span>",
+                tdd_cell(c.get("tdd") or ("planned" if pc["tdd"] == "expected" else pc["tdd"])),
                 e(c.get("reviewed_by") or "—")])
         for c in prog["extra"]:
             fixes = ", ".join(c["fixes"] + [f"check {x}" for x in c["fixes_checks"]])
             rows.append(["—", f"<b>{e(c['subject'])}</b>"
                          + f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>"
                          + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
-                         sha_link(c["sha"]), "—", "—", "—", "—"])
+                         sha_link(c["sha"]), "—", "—", tdd_cell(c["tdd"]) if c["tdd"] else "—",
+                         e(c["reviewed_by"] or "—")])
         rows += [["—", f"<b>{e(c['subject'])}</b>", pill("By hand", "s-cross"), sha_link(c["sha"]), "—", "—", "—", "—"]
                  for c in prog["by_hand"]]
         o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "Reviewed by"], rows))
