@@ -1,8 +1,40 @@
-"""Implement: progress from the commit trailers, stop.json, and starting over."""
-import hashlib, json, os
+"""Implement: implementation.json, progress from the commit trailers, stop.json, and starting over."""
+import hashlib, json, os, secrets, string
 
 from .. import ShipyardError, findings, git, report, store
-from ..store import issue_dir, load, locked
+from ..schemas import validate_entry
+from ..store import issue_dir, load, locked, read_json
+
+
+def new_id(issue, taken):
+    """An ID that is not in taken. The suffix is random, not a counter: when implementation.json is made again, a new
+    entry must not match an old commit."""
+    while True:
+        suffix = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(4))
+        if f"{issue}-{suffix}" not in taken:
+            return f"{issue}-{suffix}"
+
+
+def cmd_record(a):
+    d = issue_dir(a.issue)
+    draft = read_json(a.file)
+    with locked(d):
+        work, plan = load(d, "work", required=True), load(d, "plan", required=True)
+        validate_entry(draft, plan, load(d, "review"), store.final_checks(work))
+        entries = (load(d, "implementation") or {"entries": []})["entries"]
+        taken = [e["id"] for e in entries]
+        if a.id:
+            if a.id not in taken:
+                raise ShipyardError(f"no entry {a.id} in implementation.json")
+            entries[taken.index(a.id)] = {"id": a.id, **draft}
+        else:
+            following = store.progress(d)["next"]
+            if draft["plan"] and draft["plan"] != following:
+                raise ShipyardError(f"{draft['plan']} is not the next commit in the plan, which is {following or 'none'}")
+            entries.append({"id": new_id(a.issue, taken), **draft})
+        store.save(d, "implementation", {"entries": entries})
+        report.write(d)
+    print(f"Shipyard-Id: {a.id or entries[-1]['id']}")
 
 
 def cmd_progress(a):
@@ -58,6 +90,9 @@ def cmd_start_over(a):
 
 
 def register(sub, put):
+    p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
+    p.add_argument("file")
+    p.add_argument("--id", help="replace the entry that has this ID")
     sub("progress", cmd_progress, "match the branch's commits to the plan through their trailers")
     p = sub("stop", cmd_stop, "record why the implementation stopped, or --clear it")
     p.add_argument("--reason")

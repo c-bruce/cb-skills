@@ -368,6 +368,50 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.confirm_start_over()["archives"], "review-2.json")
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
 
+    def record(self, *args, ok=True, **entry):
+        """Run sy record on a draft of a planned C1 entry, changed by entry."""
+        draft = os.path.join(self.tmp, "entry.json")
+        with open(draft, "w", encoding="utf-8") as f:
+            json.dump({"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None, **entry}, f)
+        return self.sy("record", draft, "--issue", "10", *args, ok=ok).strip()
+
+    def entries(self):
+        return json.loads(read(os.path.join(self.d, "implementation.json")))["entries"]
+
+    def test_record(self):
+        self.start()
+        line = self.record()
+        self.assertRegex(line, r"^Shipyard-Id: 10-[a-z0-9]{4}$")
+        first = {"id": line.split()[1], "plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [],
+                 "reviewed_by": None}
+        self.assertEqual(self.entries(), [first])
+        # An entry with no commit does not give up its ID: the commit could be on another branch.
+        second = self.record().split()[1]
+        self.assertNotEqual(second, first["id"])
+        # --id replaces the whole entry and keeps its ID.
+        deviations = [{"impact": "flag", "what": "Changed the API.", "why": "AC2 needs it."}]
+        self.assertEqual(self.record("--id", second, tdd="n/a: glue", deviations=deviations), f"Shipyard-Id: {second}")
+        self.assertEqual(self.entries(), [first, {**first, "id": second, "tdd": "n/a: glue", "deviations": deviations}])
+
+    def test_record_rejects(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
+        self.assertIn("plan.json does not exist", self.record(ok=False))
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        c1 = self.record().split()[1]
+        before = read(os.path.join(self.d, "implementation.json"))
+        for entry, args, error in [({"plan": "C2"}, (), "C2 is not the next commit in the plan, which is C1"),
+                                   ({"plan": None, "fixes": ["check test"]}, (), "check test is neither"),
+                                   ({"plan": None, "fixes": ["R1"]}, (), "R1 is neither"),
+                                   ({}, ("--id", "10-none"), "no entry 10-none in implementation.json")]:
+            with self.subTest(entry=entry, args=args):
+                self.assertIn(error, self.record(*args, ok=False, **entry))
+        self.assertEqual(read(os.path.join(self.d, "implementation.json")), before)
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.assertIn("C1 is not the next commit in the plan, which is C2", self.record(ok=False))
+        self.record("--id", c1, tdd="n/a: glue")  # an entry can change after its commit
+        self.record(plan=None, fixes=["check e2e"], tdd=None)
+
     def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
