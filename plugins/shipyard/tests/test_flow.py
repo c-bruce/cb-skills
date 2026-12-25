@@ -402,6 +402,18 @@ class Flow(unittest.TestCase):
             json.dump([], f)
         self.assertIn("grill.json must be an object", self.sy("status", "--issue", "10", ok=False))
 
+    def test_work_file_from_older_version(self):
+        self.start()
+        p = os.path.join(self.d, "work.json")
+        work = json.loads(read(p))
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({**work, "base_sha": "a" * 40}, f)
+        self.assertIn("run sy init --issue 10 --force with a --check or --final-check option for each check in it",
+                      self.sy("status", "--issue", "10", ok=False))
+        self.sy("init", "--issue", "10", "--force", "--check", "test=make test")
+        self.assertEqual(json.loads(read(p)), work)
+        self.assertEqual(self.status()["plan"], "done")
+
     def test_bad_config_and_dirty_tree(self):
         self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))
         self.git("add", ".")

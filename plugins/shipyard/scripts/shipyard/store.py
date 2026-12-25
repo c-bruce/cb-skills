@@ -53,6 +53,9 @@ def load(d, kind, required=False):
         raise ShipyardError(f"{kind}.json must be an object")
     if data.get("schema") != SCHEMA[kind]:
         raise ShipyardError(f"{kind}.json has schema {data.get('schema')!r}; this version (shipyard {VERSION}) reads {SCHEMA[kind]}")
+    if kind == "work" and "base_sha" in data:  # sy stored the fork point there before 1.8.0
+        raise ShipyardError(f"work.json is from an older version of shipyard; run sy init --issue {os.path.basename(d)} "
+                            f"--force with a --check or --final-check option for each check in it")
     return schemas.load(STORED[kind], data, f"{kind}.json")
 
 
