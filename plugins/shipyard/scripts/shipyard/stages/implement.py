@@ -67,4 +67,5 @@ def register(sub, put):
     p.add_argument("--clear", action="store_true")
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
     p.add_argument("--confirm", metavar="PREVIEW",
-                   help="the preview that the user agreed to: reset the branch, archive the review, clear the stop")
+                   help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the branch, "
+                        "archive the review, clear the stop")
