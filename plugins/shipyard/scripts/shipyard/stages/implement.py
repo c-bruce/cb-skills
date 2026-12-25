@@ -36,7 +36,8 @@ def cmd_stop(a):
 def cmd_start_over(a):
     """Reset to just before the first planned commit. Trailers find it, because they survive a rebase."""
     d = issue_dir(a.issue)
-    base_sha = git.fork_point(load(d, "work", required=True)["base"])
+    work = load(d, "work", required=True)
+    base_sha = git.fork_point(work["base"], work["issue"]["number"])
     with locked(d):
         to = next((c["parents"][0] for c in git.commits(base_sha) if "plan" in c["trailers"]), git.head())
         discards, leaves = git.uncommitted()

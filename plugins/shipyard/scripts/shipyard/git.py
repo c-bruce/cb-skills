@@ -34,7 +34,7 @@ def fetch(base):
     run(["git", "fetch", "origin", base], check=False)
 
 
-def fork_point(base):
+def fork_point(base, issue):
     """The commit where the branch left the base. Of the fork points from origin/<base> and the local <base>, the
     newest: either ref can be behind the other. Found from the local refs each time, because a rebase or a merge
     moves it."""
@@ -44,17 +44,18 @@ def fork_point(base):
     fork = run(["git", "merge-base", "HEAD", *refs], check=False) if refs else ""
     if not fork:
         raise ShipyardError(f"cannot find where the branch left {base}; fetch {base} and run this command again")
-    return fork if fork != head() else fork_before_merge(refs) or fork
+    return fork if fork != head() else fork_before_merge(refs, issue) or fork
 
 
-def fork_before_merge(refs):
-    """The fork point from before a merge commit put HEAD in one of the base refs, or None when none did: HEAD is
-    then a commit of the base itself."""
+def fork_before_merge(refs, issue):
+    """The fork point from before a merge commit put the issue's commits in one of the base refs, or None when none
+    did: HEAD is then a commit of the base itself. A `git pull` that merges on the base makes the same graph as a
+    merged issue branch, so only a Refs: trailer for the issue tells them apart."""
     for ref in refs:
         since = run(["git", "rev-list", "--first-parent", "--ancestry-path", f"HEAD..{ref}"]).splitlines()
         if since:
             fork = run(["git", "merge-base", "HEAD", f"{since[-1]}^1"])  # the oldest: the one that added HEAD
-            if fork != head():
+            if any(f"#{issue}" in c["trailers"].get("refs", []) for c in commits(fork)):
                 return fork
     return None
 

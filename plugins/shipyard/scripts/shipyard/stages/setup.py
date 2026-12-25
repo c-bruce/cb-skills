@@ -26,7 +26,7 @@ def cmd_init(a):
         branch = f"{a.issue}-{slug(iss['title'])}"
         git.switch_new(branch)
     git.fetch(base)
-    git.fork_point(base)  # stop before work.json exists when there is none
+    git.fork_point(base, iss["number"])  # stop before work.json exists when there is none
     store.exclude_folder()
     with locked(d):
         store.save(d, "work", {"issue": {"number": iss["number"], "title": iss["title"], "url": safe_url(iss["url"]),

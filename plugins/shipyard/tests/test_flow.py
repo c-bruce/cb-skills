@@ -276,6 +276,22 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.progress()["base_sha"], base_sha)
         self.assertEqual(self.status()["review"], "done")
 
+    def test_no_commits_after_back_merge_on_base(self):
+        """A git pull that merges on main makes origin's commits the second parent. That merge did not merge the issue."""
+        self.write("other.txt", "other\n")
+        self.git("add", "other.txt")
+        self.git("commit", "-qm", "for another issue", "-m", "Refs: #11\nPlan: C1\nTDD: red-seen")
+        self.git("push", "-q", "origin", "main")
+        self.start()  # the issue branch starts at origin/main
+        head = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+        self.git("reset", "-q", "--hard", "main~1")
+        self.commit("not pushed yet")
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        self.git("switch", "-q", "-")
+        prog = self.progress()
+        self.assertEqual((prog["base_sha"], prog["next"], prog["extra"]), (head, "C1", []))
+
     def test_fork_point_offline_from_local_base(self):
         self.start()
         self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
