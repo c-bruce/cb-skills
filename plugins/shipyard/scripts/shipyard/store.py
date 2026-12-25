@@ -53,6 +53,9 @@ def load(d, kind, required=False):
         raise ShipyardError(f"{kind}.json must be an object")
     if data.get("schema") != SCHEMA[kind]:
         raise ShipyardError(f"{kind}.json has schema {data.get('schema')!r}; this version (shipyard {VERSION}) reads {SCHEMA[kind]}")
+    if kind == "work" and "base_sha" in data:  # sy stored the fork point there before 1.8.0
+        raise ShipyardError(f"work.json is from an older version of shipyard; run sy init --issue {os.path.basename(d)} "
+                            f"--force with a --check or --final-check option for each check in it")
     return schemas.load(STORED[kind], data, f"{kind}.json")
 
 
@@ -71,6 +74,16 @@ def remove(d, kind):
         return False
     os.remove(p)
     return True
+
+
+def archive_name(d, kind):
+    """The first free name of <kind>-1.json, <kind>-2.json, ..., or None when there is no stage file to archive."""
+    if not os.path.exists(os.path.join(d, f"{kind}.json")):
+        return None
+    k = 1
+    while os.path.exists(os.path.join(d, f"{kind}-{k}.json")):
+        k += 1
+    return f"{kind}-{k}.json"
 
 
 def file_hash(d, kind):
@@ -106,11 +119,13 @@ def exclude_folder():
 
 
 def progress(d):
-    """`sy progress` for the issue: its commits matched to its plan."""
+    """`sy progress` for the issue: its fork point from the base, and its commits matched to its plan."""
     work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
-    return status.match_progress(plan, git.commits(work["base_sha"]) if plan else [], git.head(),
+    base_sha = git.fork_point(work["base"], work["issue"]["number"])
+    prog = status.match_progress(plan, git.commits(base_sha) if plan else [], git.head(),
                                  review["rounds"][-1]["range"]["head_sha"] if review else None,
                                  {c["name"] for c in work["checks"] if c["when"] == "final"})
+    return {"base_sha": base_sha, **prog}
 
 
 def stages(d, prog):

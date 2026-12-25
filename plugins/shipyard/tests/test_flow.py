@@ -44,7 +44,8 @@ class Flow(unittest.TestCase):
         self.d = os.path.join(self.repo, ".shipyard", "10")
 
     def git(self, *args, cwd=None):
-        subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True)
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()
 
     def write(self, name, text):
         with open(os.path.join(self.repo, name), "w") as f:
@@ -70,6 +71,42 @@ class Flow(unittest.TestCase):
 
     def status(self):
         return {k: v["state"] for k, v in json.loads(self.sy("status", "--issue", "10")).items()}
+
+    def start(self):
+        """Set up issue 10 with its grill and plan."""
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+
+    def implement_and_review(self):
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.sy("packet", "--issue", "10")
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+
+    def commit_on_main(self):
+        """Commit other.txt on the local main, and return to the issue branch."""
+        self.git("switch", "-q", "main")
+        self.write("other.txt", "other\n")
+        self.git("add", "other.txt")
+        self.git("commit", "-qm", "other work")
+        self.git("switch", "-q", "-")
+
+    def update_origin_main(self):
+        """Put a new commit on origin/main only: the local main stays behind, as after a git fetch."""
+        self.commit_on_main()
+        self.git("push", "-q", "origin", "main")
+        self.git("branch", "-qf", "main", "main~1")
+
+    def review_range(self):
+        """The files that the range in a new packet changes."""
+        self.sy("packet", "--issue", "10")
+        rng = json.loads(read(os.path.join(self.d, "review-packet.json")))["range"]
+        return self.git("diff", "--name-only", rng["base_sha"], rng["head_sha"]).splitlines()
+
+    def planned(self):
+        """The plan commits that sy progress matches, which must have no errors."""
+        return [(c["id"], c.get("subject")) for c in self.progress()["commits"]]
 
     def test_full_chain(self):
         self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
@@ -195,6 +232,145 @@ class Flow(unittest.TestCase):
         self.sy("render", "--issue", "10")
         self.assertIn("the commit trailers have problems", self.sy("packet", "--issue", "10", ok=False))
 
+    def test_rebase_onto_updated_base(self):
+        self.start()
+        self.implement_and_review()
+        before = self.planned()
+        self.update_origin_main()
+        self.git("rebase", "-q", "origin/main")
+        self.assertEqual(self.planned(), before)
+        self.assertEqual(self.progress()["extra"], [])
+        self.assertEqual(self.status()["review"], "stale")
+        self.assertEqual(self.review_range(), ["a.txt"])
+
+    def test_merge_from_updated_base(self):
+        self.start()
+        self.implement_and_review()
+        before = self.planned()
+        self.update_origin_main()
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        merge = {"sha": self.git("rev-parse", "HEAD"), "subject": self.git("log", "-1", "--format=%s")}
+        self.assertEqual(self.planned(), before)
+        prog = self.progress()
+        self.assertEqual((prog["merges"], prog["extra"]), ([merge], []))
+        self.assertEqual(self.status()["review"], "stale")
+        self.assertEqual(self.review_range(), ["a.txt"])
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(pkt["implementation"]["merges"], [merge])
+
+    def test_branch_merged_into_base(self):
+        """As after a pull request is merged and fetched: the base then contains HEAD."""
+        self.start()
+        self.assertEqual(self.progress()["next"], "C1")  # no commits yet, so the base contains HEAD here too
+        self.implement_and_review()
+        before, base_sha, branch = self.planned(), self.progress()["base_sha"], self.git("branch", "--show-current")
+        self.commit_on_main()
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "--no-edit", branch)
+        self.write("later.txt", "later\n")
+        self.git("add", "later.txt")
+        self.git("commit", "-qm", "later work")
+        self.git("push", "-q", "origin", "main")
+        self.git("switch", "-q", branch)
+        self.assertEqual(self.planned(), before)
+        self.assertEqual(self.progress()["base_sha"], base_sha)
+        self.assertEqual(self.status()["review"], "done")
+
+    def test_no_commits_after_back_merge_on_base(self):
+        """A git pull that merges on main makes origin's commits the second parent. That merge did not merge the issue."""
+        self.write("other.txt", "other\n")
+        self.git("add", "other.txt")
+        self.git("commit", "-qm", "for another issue", "-m", "Refs: #11\nPlan: C1\nTDD: red-seen")
+        self.git("push", "-q", "origin", "main")
+        self.start()  # the issue branch starts at origin/main
+        head = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "main")
+        self.git("reset", "-q", "--hard", "main~1")
+        self.commit("not pushed yet")
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        self.git("switch", "-q", "-")
+        prog = self.progress()
+        self.assertEqual((prog["base_sha"], prog["next"], prog["extra"]), (head, "C1", []))
+
+    def test_fork_point_offline_from_local_base(self):
+        self.start()
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit_on_main()
+        self.git("remote", "set-url", "origin", os.path.join(self.tmp, "gone.git"))
+        self.git("rebase", "-q", "main")
+        prog = self.progress()
+        self.assertEqual(prog["base_sha"], self.git("rev-parse", "main"))
+        self.assertEqual(prog["next"], "C2")
+
+    def start_over(self, *args):
+        return json.loads(self.sy("start-over", "--issue", "10", *args))
+
+    def confirm_start_over(self):
+        return self.start_over("--confirm", self.start_over()["preview"])
+
+    def test_start_over_refuses_when_the_preview_is_old(self):
+        self.start()
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        def refused(preview):
+            head = self.git("rev-parse", "HEAD")
+            self.assertIn("changed since that preview",
+                          self.sy("start-over", "--issue", "10", "--confirm", preview, ok=False))
+            self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        preview = self.start_over()["preview"]
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")  # the same commit to reset to, but more to remove
+        refused(preview)
+        preview = self.start_over()["preview"]
+        self.write("a.txt", "new work\n")
+        refused(preview)
+        self.assertEqual(read(os.path.join(self.repo, "a.txt")), "new work\n")
+        self.confirm_start_over()
+        self.assertEqual(self.progress()["next"], "C1")
+
+    def test_start_over_preview(self):
+        self.start()
+        head = self.git("rev-parse", "HEAD")
+        out = self.start_over()
+        self.assertTrue(out.pop("preview"))
+        self.assertEqual(out, {"to": head, "removes": [], "discards": [], "leaves": [], "archives": None})
+        self.implement_and_review()
+        self.update_origin_main()
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        self.sy("stop", "--issue", "10", "--reason", "x")
+        self.write("a.txt", "half done\n")
+        self.write("new.txt", "new\n")
+        before = self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), sorted(os.listdir(self.d))
+        out = self.start_over()
+        self.assertEqual(out["to"], head)
+        self.assertEqual([c["subject"][:8] for c in out["removes"]], ["feat: C1", "feat: C2", "Merge re"])  # none of the base's
+        self.assertEqual((out["discards"], out["leaves"], out["archives"]), (["a.txt"], ["new.txt"], "review-1.json"))
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), sorted(os.listdir(self.d))), before)
+
+    def test_start_over(self):
+        self.git("switch", "-qc", "by-hand")
+        self.commit("by hand", "Deviation: minor: Earlier work. Why: made before Shipyard.")
+        self.start()
+        self.implement_and_review()
+        self.update_origin_main()
+        self.git("rebase", "-q", "origin/main")
+        by_hand = self.git("rev-parse", "HEAD~2")
+        self.sy("stop", "--issue", "10", "--reason", "x")
+        self.write("a.txt", "half done\n")
+        self.write("new.txt", "new\n")
+        review = read(os.path.join(self.d, "review.json"))
+        self.confirm_start_over()
+        self.assertEqual(self.git("rev-parse", "HEAD"), by_hand)
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "by hand")
+        self.assertEqual(self.git("status", "--porcelain"), "?? new.txt")
+        self.assertEqual(self.progress()["next"], "C1")
+        self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "not_started", "review": "not_started"})
+        self.assertIn("Review not started.", read(os.path.join(self.d, "report.html")))
+        self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
+        # A second start over keeps the first archive.
+        os.remove(os.path.join(self.repo, "new.txt"))
+        self.implement_and_review()
+        self.assertEqual(self.confirm_start_over()["archives"], "review-2.json")
+        self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
+
     def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
@@ -264,6 +440,18 @@ class Flow(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             json.dump([], f)
         self.assertIn("grill.json must be an object", self.sy("status", "--issue", "10", ok=False))
+
+    def test_work_file_from_older_version(self):
+        self.start()
+        p = os.path.join(self.d, "work.json")
+        work = json.loads(read(p))
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({**work, "base_sha": "a" * 40}, f)
+        self.assertIn("run sy init --issue 10 --force with a --check or --final-check option for each check in it",
+                      self.sy("status", "--issue", "10", ok=False))
+        self.sy("init", "--issue", "10", "--force", "--check", "test=make test")
+        self.assertEqual(json.loads(read(p)), work)
+        self.assertEqual(self.status()["plan"], "done")
 
     def test_bad_config_and_dirty_tree(self):
         self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))

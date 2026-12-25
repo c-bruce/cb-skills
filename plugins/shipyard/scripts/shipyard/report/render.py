@@ -78,7 +78,7 @@ def render(files, prog, st):
     o = [f'<div class="meta">Shipyard · {e(repo)}</div>',
          f'<h1>{link(iss.get("url"), "#" + str(iss["number"]))} {e(iss["title"])}</h1>',
          f'<div class="meta">Branch <code>{e(work["branch"])}</code> from '
-         f'<code>{e(work["base"])}</code> @ {e(work["base_sha"][:7])}</div>']
+         f'<code>{e(work["base"])}</code> @ {e(prog["base_sha"][:7])}</div>']
     if stop:
         o.append(f'<div class="card alert"><b>Stopped.</b> {e(stop["reason"])}</div>')
     o.append('<ol class="steps">' + "".join(

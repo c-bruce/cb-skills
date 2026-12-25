@@ -3,7 +3,7 @@ import json, subprocess
 
 from . import ShipyardError
 
-LOG_FORMAT = "%H%x1f%s%x1f%(trailers:only,unfold)%x1e"
+LOG_FORMAT = "%H%x1f%P%x1f%s%x1f%(trailers:only,unfold)%x1e"
 
 
 def run(args, check=True):
@@ -29,10 +29,35 @@ def switch_new(name):
     run(["git", "switch", "-c", name])
 
 
-def merge_base(base):
-    """The fork point from origin/<base>, or from the local <base> when there is no remote copy."""
+def fetch(base):
+    """Update origin/<base>. Does nothing when origin is missing or unreachable."""
     run(["git", "fetch", "origin", base], check=False)
-    return run(["git", "merge-base", "HEAD", f"origin/{base}"], check=False) or run(["git", "merge-base", "HEAD", base])
+
+
+def fork_point(base, issue):
+    """The commit where the branch left the base. Of the fork points from origin/<base> and the local <base>, the
+    newest: either ref can be behind the other. Found from the local refs each time, because a rebase or a merge
+    moves it."""
+    refs = [r for r in (f"refs/remotes/origin/{base}", f"refs/heads/{base}")
+            if run(["git", "rev-parse", "--verify", "--quiet", r], check=False)]
+    # With several refs, merge-base takes them as one merged history, which gives the newest fork point.
+    fork = run(["git", "merge-base", "HEAD", *refs], check=False) if refs else ""
+    if not fork:
+        raise ShipyardError(f"cannot find where the branch left {base}; fetch {base} and run this command again")
+    return fork if fork != head() else fork_before_merge(refs, issue) or fork
+
+
+def fork_before_merge(refs, issue):
+    """The fork point from before a merge commit put the issue's commits in one of the base refs, or None when none
+    did: HEAD is then a commit of the base itself. A `git pull` that merges on the base makes the same graph as a
+    merged issue branch, so only a Refs: trailer for the issue tells them apart."""
+    for ref in refs:
+        since = run(["git", "rev-list", "--first-parent", "--ancestry-path", f"HEAD..{ref}"]).splitlines()
+        if since:
+            fork = run(["git", "merge-base", "HEAD", f"{since[-1]}^1"])  # the oldest: the one that added HEAD
+            if any(f"#{issue}" in c["trailers"].get("refs", []) for c in commits(fork)):
+                return fork
+    return None
 
 
 def git_path(name):
@@ -43,29 +68,44 @@ def tree_clean():
     return run(["git", "status", "--porcelain"]) == ""
 
 
+def uncommitted():
+    """(changed files, untracked files). `git reset --hard` discards the first and leaves the second."""
+    changed, untracked = [], []
+    for line in run(["git", "status", "--porcelain"]).splitlines():
+        state, name = line.split(None, 1)
+        (untracked if state == "??" else changed).append(name)
+    return changed, untracked
+
+
 def changed_files():
-    return [x.split(None, 1)[1] for x in run(["git", "status", "--porcelain"]).splitlines() if x.strip()]
+    changed, untracked = uncommitted()
+    return changed + untracked
+
+
+def reset_hard(sha):
+    run(["git", "reset", "--hard", sha])
 
 
 def parse_log(text):
-    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, subject, trailers}], trailer keys in lower case."""
+    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, trailers}], trailer
+    keys in lower case."""
     commits = []
     for rec in text.split("\x1e"):
         if not rec.strip():
             continue
-        sha, subject, tr = rec.strip("\n").split("\x1f")
+        sha, parents, subject, tr = rec.strip("\n").split("\x1f")
         trailers = {}
         for line in tr.splitlines():
             k, sep, v = line.partition(":")
             if sep:
                 trailers.setdefault(k.strip().lower(), []).append(v.strip())
-        commits.append({"sha": sha, "subject": subject, "trailers": trailers})
+        commits.append({"sha": sha, "parents": parents.split(), "subject": subject, "trailers": trailers})
     return commits
 
 
-def commits(base):
-    """Each commit after base, oldest first."""
-    return parse_log(run(["git", "log", "--reverse", f"--format={LOG_FORMAT}", f"{base}..HEAD"]))
+def commits(*after):
+    """Each commit on the branch that none of the commits in after contains, oldest first."""
+    return parse_log(run(["git", "log", "--reverse", f"--format={LOG_FORMAT}", "HEAD", "--not", *after]))
 
 
 def gh_auth():

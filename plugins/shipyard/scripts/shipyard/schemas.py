@@ -129,7 +129,6 @@ class Work:
     schema: Literal[SCHEMA["work"]]
     issue: Issue
     base: str
-    base_sha: str
     branch: str
     checks: list[Check]
 

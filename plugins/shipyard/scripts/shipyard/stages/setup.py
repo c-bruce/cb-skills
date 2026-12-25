@@ -25,12 +25,13 @@ def cmd_init(a):
     if branch == base:
         branch = f"{a.issue}-{slug(iss['title'])}"
         git.switch_new(branch)
-    base_sha = git.merge_base(base)
+    git.fetch(base)
+    git.fork_point(base, iss["number"])  # stop before work.json exists when there is none
     store.exclude_folder()
     with locked(d):
         store.save(d, "work", {"issue": {"number": iss["number"], "title": iss["title"], "url": safe_url(iss["url"]),
                                          "repo": repo},
-                               "base": base, "base_sha": base_sha, "branch": branch, "checks": list(checks.values())})
+                               "base": base, "branch": branch, "checks": list(checks.values())})
         report.write(d)
     print(os.path.join(d, "work.json"))
 

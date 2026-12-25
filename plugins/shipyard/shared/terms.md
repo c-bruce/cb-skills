@@ -9,6 +9,7 @@ Use each term only with the meaning given here.
 - **criterion** (AC1, ...): an acceptance criterion. Each criterion names the test that proves it.
 - **plan**: the list of commits for the issue.
 - **commit** (C1, ...): one entry in the plan, and the one git commit that you make from it.
+- **fork point**: the commit where the issue branch left the base branch. `sy` finds it again on each command, so the user can rebase the branch onto the base branch, or merge the base branch into it, at any time. A merge from the base branch needs no trailers.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
 - **deviation**: a difference between a commit and its plan entry, recorded as a `Deviation:` trailer. A *flagged* deviation has impact `flag`: the user must see it.
 - **trailer**: a `Key: value` line in the last paragraph of a commit message. Each commit records in trailers its plan entry, TDD and deviations, and the review findings or failed final checks that it fixes. `sy progress` reads them.

@@ -10,12 +10,13 @@ with open(os.path.join(HERE, "fixtures", "inputs", "plan.json"), encoding="utf-8
     PLAN = json.load(f)  # C1 then C2
 
 
-def commit(n, *trailers, subject=None):
+def commit(n, *trailers, subject=None, parents=()):
     t = {}
     for line in trailers:
         k, _, v = line.partition(": ")
         t.setdefault(k.lower(), []).append(v)
-    return {"sha": f"{n:040x}", "subject": subject or f"commit {n}", "trailers": t}
+    return {"sha": f"{n:040x}", "parents": [f"{p:040x}" for p in parents], "subject": subject or f"commit {n}",
+            "trailers": t}
 
 
 C1 = commit(1, "Plan: C1", "TDD: red-seen")
@@ -24,7 +25,8 @@ C1 = commit(1, "Plan: C1", "TDD: red-seen")
 class Progress(unittest.TestCase):
     def test_no_plan(self):
         self.assertEqual(match_progress(None, [commit(1)], "h"),
-                         {"head": "h", "next": None, "commits": [], "extra": [], "errors": [], "fixed_since_review": []})
+                         {"head": "h", "next": None, "commits": [], "extra": [], "merges": [], "errors": [],
+                          "fixed_since_review": []})
 
     def test_next(self):
         self.assertEqual(match_progress(PLAN, [], "h")["next"], "C1")
@@ -82,6 +84,23 @@ class Progress(unittest.TestCase):
         self.assertEqual(match_progress(PLAN, commits, "h")["fixed_since_review"], [])  # no review yet
         self.assertEqual(match_progress(PLAN, commits, "h", reviewed="f" * 40)["fixed_since_review"], [])  # not on the branch
 
+    def test_merges(self):
+        """A merge from the base needs no trailer: the commit that it merges is not in the branch's own commits."""
+        base = commit(3, parents=(1, 99), subject="Merge main")
+        p = match_progress(PLAN, [C1, base, commit(4, "Fixes: R1", parents=(3,))], "h", reviewed=base["sha"])
+        self.assertEqual((p["errors"], p["merges"]), ([], [{"sha": base["sha"], "subject": "Merge main"}]))
+        self.assertEqual([x["fixes"] for x in p["extra"]], [["R1"]])
+        self.assertEqual(p["fixed_since_review"], ["R1"])  # the review ended at the merge
+        # With a trailer of its own, it is recorded as any other commit.
+        noted = commit(3, "Deviation: flag: Kept our API. Why: conflict.", parents=(1, 99))
+        p = match_progress(PLAN, [C1, noted], "h")
+        self.assertEqual((p["merges"], len(p["extra"]), p["errors"]), ([], 1, []))
+        # A merge of another branch has that branch's commits in the range.
+        other = commit(2, "Deviation: minor: Helper. Why: x.")
+        p = match_progress(PLAN, [C1, other, commit(3, parents=(1, 2))], "h")
+        self.assertEqual((p["merges"], len(p["errors"])), ([], 1))
+        self.assertIn("no Plan: trailer", p["errors"][0])
+
     def test_errors(self):
         for commits, error in [([commit(2, "Plan: C2", "TDD: red-seen")], "out of plan order"),
                                ([C1, commit(2, "Plan: C9", "TDD: red-seen")], "not in the plan"),
@@ -101,15 +120,15 @@ class Progress(unittest.TestCase):
 
 class Log(unittest.TestCase):
     def test_parse_log(self):
-        text = ("a" * 40 + "\x1ffeat: C1\x1fPlan: C1\nTDD: red-seen\nDeviation: minor: x Why: y\n\x1e\n"
-                + "b" * 40 + "\x1ffix: e2e\x1f\x1e")
+        text = ("a" * 40 + "\x1f" + "c" * 40 + " " + "d" * 40 + "\x1ffeat: C1\x1fPlan: C1\nTDD: red-seen\nDeviation: minor: x Why: y\n\x1e\n"
+                + "b" * 40 + "\x1f\x1ffix: e2e\x1f\x1e")
         self.assertEqual(parse_log(text), [
-            {"sha": "a" * 40, "subject": "feat: C1",
+            {"sha": "a" * 40, "parents": ["c" * 40, "d" * 40], "subject": "feat: C1",
              "trailers": {"plan": ["C1"], "tdd": ["red-seen"], "deviation": ["minor: x Why: y"]}},
-            {"sha": "b" * 40, "subject": "fix: e2e", "trailers": {}}])
+            {"sha": "b" * 40, "parents": [], "subject": "fix: e2e", "trailers": {}}])
 
     def test_trailer_keys_ignore_case(self):
-        self.assertEqual(parse_log("c" * 40 + "\x1fs\x1fREVIEWED-BY: Jane <j@x>\x1e")[0]["trailers"],
+        self.assertEqual(parse_log("c" * 40 + "\x1f\x1fs\x1fREVIEWED-BY: Jane <j@x>\x1e")[0]["trailers"],
                          {"reviewed-by": ["Jane <j@x>"]})
 
 
