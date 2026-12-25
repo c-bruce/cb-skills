@@ -12,8 +12,6 @@ RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
 RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
-RE_FIXES_CHECK = re.compile(r"^check ([\w-]+)$")  # Fixes: check <name>, for a failed final check
-RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
 
 class Match:
@@ -426,16 +424,6 @@ def validate_config(cfg):
     """The checks in a parsed .shipyard.json."""
     load(Config, cfg, CONFIG)
     return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
-
-
-def parse_deviation(value):
-    """A Deviation: trailer value as a dict, or None if it is malformed."""
-    m = RE_DEV.match(value)
-    return {"impact": m[1], "what": m[2], "why": m[3]} if m else None
-
-
-def valid_tdd(value):
-    return value == "red-seen" or (value.startswith("n/a:") and len(value) > 5)
 
 
 def safe_url(u):

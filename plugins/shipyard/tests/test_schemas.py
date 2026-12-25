@@ -379,18 +379,6 @@ class Values(unittest.TestCase):
         with self.assertRaisesRegex(ShipyardError, r"^\.shipyard\.json\.checks\[0\]\.when must be one of commit, final"):
             s.validate_config({"checks": [{"name": "x", "cmd": "y", "when": "sometimes"}]})
 
-    def test_parse_deviation(self):
-        self.assertEqual(s.parse_deviation("flag: Changed the API. Why: AC2 needs it."),
-                         {"impact": "flag", "what": "Changed the API.", "why": "AC2 needs it."})
-        self.assertIsNone(s.parse_deviation("big change"))
-        self.assertIsNone(s.parse_deviation("major: x Why: y"))
-
-    def test_valid_tdd(self):
-        self.assertTrue(s.valid_tdd("red-seen"))
-        self.assertTrue(s.valid_tdd("n/a: glue"))
-        self.assertFalse(s.valid_tdd("n/a:"))
-        self.assertFalse(s.valid_tdd("green"))
-
     def test_slug_and_url(self):
         self.assertEqual(s.slug("Tracker throws $(touch PWNED) on @octocat formats"), "tracker-throws-touch-pwned-on-octocat-fo")
         self.assertEqual(s.slug("!!!"), "issue")

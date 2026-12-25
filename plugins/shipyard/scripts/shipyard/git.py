@@ -5,7 +5,7 @@ from . import ShipyardError
 from .status import issue_ids
 
 # NUL is the one character that a commit message cannot contain.
-LOG_FORMAT = "%H%x00%P%x00%s%x00%(trailers:only,unfold)%x00%B%x00"
+LOG_FORMAT = "%H%x00%P%x00%s%x00%B%x00"
 RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 
@@ -86,18 +86,12 @@ def reset_hard(sha):
 
 
 def parse_log(text):
-    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, trailers, ids}], trailer
-    keys in lower case. ids: each different ID in a Shipyard-Id line of the message, of any issue, in message order."""
-    commits, fields = [], text.split("\0")
-    for sha, parents, subject, tr, message in zip(*(fields[i::5] for i in range(5))):
-        trailers = {}
-        for line in tr.splitlines():
-            k, sep, v = line.partition(":")
-            if sep:
-                trailers.setdefault(k.strip().lower(), []).append(v.strip())
-        commits.append({"sha": sha.strip("\n"), "parents": parents.split(), "subject": subject, "trailers": trailers,
-                        "ids": list(dict.fromkeys(RE_ID_LINE.findall(message)))})
-    return commits
+    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, ids}]. ids: each different ID in
+    a Shipyard-Id line of the message, of any issue, in message order."""
+    fields = text.split("\0")
+    return [{"sha": sha.strip("\n"), "parents": parents.split(), "subject": subject,
+             "ids": list(dict.fromkeys(RE_ID_LINE.findall(message)))}
+            for sha, parents, subject, message in zip(*(fields[i::4] for i in range(4)))]
 
 
 def commits(*after):
