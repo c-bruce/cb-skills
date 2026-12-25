@@ -1,5 +1,5 @@
-"""The files that the skills share: every skill reads the terms and rules first, and each plugin path that a skill
-or a shared file names exists."""
+"""The files that the skills share: every skill reads the terms and rules first, each plugin path that a skill or
+a shared file names exists, and no doc names the old commit trailers."""
 import glob
 import os
 import re
@@ -7,6 +7,8 @@ import unittest
 
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 PLUGIN_PATH = re.compile(r"<plugin root>/([\w/.-]*\w)")
+OLD_TRAILER = re.compile(r"\btrailers?\b|\b(Plan|TDD|Deviation|Fixes|Reviewed-by|Refs):(?!\*)", re.I)  # not the bold **TDD:**
+DOCS = ("skills/**/*.md", "shared/*.md", "agents/*.md", "README.md", "../../README.md")
 READ_FIRST = "Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first."
 
 
@@ -27,6 +29,14 @@ class Shared(unittest.TestCase):
             for path in paths:
                 with self.subTest(file=os.path.relpath(file, PLUGIN), path=path):
                     self.assertTrue(os.path.isfile(os.path.join(PLUGIN, path)))
+
+    def test_no_doc_names_the_old_trailers(self):
+        """The record of a commit is its entry in implement.json."""
+        for file in sorted(p for pattern in DOCS for p in glob.glob(os.path.join(PLUGIN, pattern), recursive=True)):
+            with open(file, encoding="utf-8") as f:
+                found = [line.strip() for line in f if OLD_TRAILER.search(line)]
+            with self.subTest(file=os.path.relpath(file, PLUGIN)):
+                self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

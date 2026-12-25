@@ -28,6 +28,11 @@ def pill(text, cls):
     return f'<span class="pill {cls}">{e(text)}</span>'
 
 
+def lines(text, cls="lines"):
+    """Text that keeps its line breaks."""
+    return f"<span class='{cls}'>{e(text)}</span>"
+
+
 def ids(xs):
     return " ".join(f"<span class='sid'>{e(x)}</span>" for x in (xs or [])) or "—"
 
@@ -97,7 +102,7 @@ def render(files, prog, st):
             for _, label, s, _ in st if s == "stale"]
     attn += [f"{pill('Blocking', 's-cyc')} <span class='sid'>{e(f['id'])}</span> {e(f['finding'])}"
              for f in findings if f["severity"] == "blocking"]
-    attn += [f"{pill('Deviation', 's-cross')} <span class='sid'>{e(i)}</span> {e(x['what'])}"
+    attn += [f"{pill('Deviation', 's-cross')} <span class='sid'>{e(i)}</span> {lines(x['what'])}"
              for i, x in devs if x["impact"] == "flag"]
     attn += [f"{pill('Question', 's-progress')} {e(q)}" for q in (last["questions"] if rv else [])]
     if attn:
@@ -124,10 +129,11 @@ def render(files, prog, st):
         if plan.get("approved"):
             o.append("<p class='mute'>Plan approved by the user.</p>")
         sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
-        dev_lines = lambda dvs: "".join(f"<div style='font-size:13px'>{pill('Deviated', 's-cross')} {e(dv['what'])}</div>" for dv in dvs)
+        dev_lines = lambda dvs: "".join(f"<div style='font-size:13px'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
+        tdd_cell = lambda tdd: pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>"
         rows = []
         for c in prog["commits"]:
-            pc, tdd = plan_c[c["id"]], c.get("tdd")
+            pc = plan_c[c["id"]]
             rows.append([
                 f"<span class='sid'>{e(c['id'])}</span>",
                 f"<b>{e(pc['title'])}</b><div class='mute' style='font-size:13px'>{e(pc['why'])}</div>"
@@ -136,19 +142,21 @@ def render(files, prog, st):
                 pill("Committed", "s-ready") if c["sha"] else pill("Planned", "s-blocked"),
                 sha_link(c["sha"]) if c["sha"] else "—",
                 ids(pc["decisions"]), ids(pc["acceptance"]),
-                (pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>") if tdd
-                else f"<span class='mute'>{e('planned' if pc['tdd'] == 'expected' else pc['tdd'])}</span>",
+                tdd_cell(c.get("tdd") or ("planned" if pc["tdd"] == "expected" else pc["tdd"])),
                 e(c.get("reviewed_by") or "—")])
         for c in prog["extra"]:
             fixes = ", ".join(c["fixes"] + [f"check {x}" for x in c["fixes_checks"]])
             rows.append(["—", f"<b>{e(c['subject'])}</b>"
-                         + (f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>" if fixes else "")
+                         + f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>"
                          + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
-                         sha_link(c["sha"]), "—", "—", "—", "—"])
+                         sha_link(c["sha"]), "—", "—", tdd_cell(c["tdd"]) if c["tdd"] else "—",
+                         e(c["reviewed_by"] or "—")])
+        rows += [["—", f"<b>{e(c['subject'])}</b>", pill("By hand", "s-cross"), sha_link(c["sha"]), "—", "—", "—", "—"]
+                 for c in prog["by_hand"]]
         o.append(table(["ID", "Commit", "State", "SHA", "Decisions", "Criteria", "TDD", "Reviewed by"], rows))
         if devs:
             o.append("<h2>Deviations</h2>" + table(["Commit", "What changed", "Why", "Impact"], [
-                [f"<span class='sid'>{e(i)}</span>", e(x["what"]), f"<span class='mute'>{e(x['why'])}</span>",
+                [f"<span class='sid'>{e(i)}</span>", lines(x["what"]), lines(x["why"], "lines mute"),
                  pill("Flag", "s-cross") if x["impact"] == "flag" else pill("Minor", "s-blocked")]
                 for i, x in devs]))
     else:

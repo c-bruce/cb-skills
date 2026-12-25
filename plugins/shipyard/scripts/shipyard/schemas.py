@@ -5,15 +5,13 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "review", "stop")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implement", "review", "stop")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 RE_URL = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-/]+(#[A-Za-z0-9_-]+)?$")
 RE_ID = {p: re.compile(rf"^{p}\d+$") for p in ("D", "AC", "C", "R", "N")}
 RE_CHECK = re.compile(r"^[\w-]+$")
-RE_FIXES_CHECK = re.compile(r"^check ([\w-]+)$")  # Fixes: check <name>, for a failed final check
-RE_DEV = re.compile(r"^(minor|flag): (.+?) Why: (.+)$")
 
 
 class Match:
@@ -23,6 +21,7 @@ class Match:
 
 
 DId, AcId, CId, RId, NId = (Annotated[str, Match(RE_ID[p].pattern)] for p in ("D", "AC", "C", "R", "N"))
+NonEmpty = Annotated[str, Match(r"(?s).*\S.*")]
 
 
 def load(tp, data, path):
@@ -186,6 +185,37 @@ class Plan(PlanDraft):
 
 
 @dataclass
+class Deviation:
+    impact: Literal["minor", "flag"]
+    what: NonEmpty
+    why: NonEmpty
+
+
+@dataclass
+class EntryDraft:
+    """What implement records about one commit. It holds nothing that git knows, such as the SHA: an amend or a
+    rebase would put it out of date."""
+    plan: Optional[CId] = field(metadata=text("C1, or null for a fix commit"))
+    fixes: list[Annotated[str, Match(r"^(R\d+|check [\w-]+)$")]] = field(
+        metadata=text(["R1 or check <name>, for a fix commit only"]))
+    tdd: Optional[Annotated[str, Match(r"^(red-seen|n/a:.*\S.*)$")]] = field(
+        metadata=text("red-seen | n/a: <reason> | null when it fixes only checks"))
+    deviations: list[Deviation]
+    reviewed_by: Optional[str] = field(metadata=text("Name <email>, or null"))
+
+
+@dataclass
+class Entry(EntryDraft):
+    id: Annotated[str, Match(r"^\d+-[a-z0-9]{4}$")]
+
+
+@dataclass
+class Implement:
+    schema: Literal[SCHEMA["implement"]]
+    entries: list[Entry]
+
+
+@dataclass
 class Coverage:
     ac: AcId = field(metadata=text("AC1"))
     met: Literal["yes", "partial", "no"]
@@ -275,7 +305,8 @@ class Stop:
     finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
-TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "review": template(ReviewAnswer)}
+TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "implement": template(EntryDraft),
+             "review": template(ReviewAnswer)}
 
 def fail(msg):
     raise ShipyardError(msg)
@@ -312,6 +343,22 @@ def validate_plan(p, g):
     covered = {x for c in p["commits"] for x in c["decisions"] + c["acceptance"]}
     if (d_ids | a_ids) - covered:
         fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
+
+
+def validate_entry(entry, plan, review, final_checks):
+    """Check a draft entry. review: the stored review, or None. final_checks: the names of the final checks."""
+    load(EntryDraft, entry, "entry")
+    if bool(entry["plan"]) == bool(entry["fixes"]):
+        fail("an entry needs either plan or fixes: it is for a planned commit or for a fix commit")
+    if entry["plan"] and entry["plan"] not in {c["id"] for c in plan["commits"]}:
+        fail(f"entry.plan: {entry['plan']} is not in the plan")
+    findings = {f["id"] for f in review["findings"]} if review else set()
+    checks = {f"check {name}" for name in final_checks}
+    for fix in entry["fixes"]:
+        if fix not in findings | checks:
+            fail(f"entry.fixes: {fix} is neither a finding in review.json nor a final check in work.json")
+    if entry["tdd"] is None and not (entry["fixes"] and checks.issuperset(entry["fixes"])):
+        fail("entry.tdd may be null only when the entry fixes only checks")
 
 
 def validate_review(r, plan, grill, prior=None):
@@ -377,16 +424,6 @@ def validate_config(cfg):
     """The checks in a parsed .shipyard.json."""
     load(Config, cfg, CONFIG)
     return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
-
-
-def parse_deviation(value):
-    """A Deviation: trailer value as a dict, or None if it is malformed."""
-    m = RE_DEV.match(value)
-    return {"impact": m[1], "what": m[2], "why": m[3]} if m else None
-
-
-def valid_tdd(value):
-    return value == "red-seen" or (value.startswith("n/a:") and len(value) > 5)
 
 
 def safe_url(u):

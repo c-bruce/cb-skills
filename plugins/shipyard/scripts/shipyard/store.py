@@ -7,8 +7,8 @@ from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
-STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan, "review": schemas.Review,
-          "stop": schemas.Stop}
+STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan,
+          "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop}
 
 
 def issue_dir(n):
@@ -76,14 +76,13 @@ def remove(d, kind):
     return True
 
 
-def archive_name(d, kind):
-    """The first free name of <kind>-1.json, <kind>-2.json, ..., or None when there is no stage file to archive."""
-    if not os.path.exists(os.path.join(d, f"{kind}.json")):
-        return None
+def archive_names(d, kinds):
+    """The archive name of each stage file in kinds that exists: <kind>-1.json, <kind>-2.json, ... They share the
+    first number that is free for every kind, so files archived together stay together."""
     k = 1
-    while os.path.exists(os.path.join(d, f"{kind}-{k}.json")):
+    while any(os.path.exists(os.path.join(d, f"{kind}-{k}.json")) for kind in kinds):
         k += 1
-    return f"{kind}-{k}.json"
+    return {kind: f"{kind}-{k}.json" for kind in kinds if os.path.exists(os.path.join(d, f"{kind}.json"))}
 
 
 def file_hash(d, kind):
@@ -118,13 +117,21 @@ def exclude_folder():
             f.write(f"\n{FOLDER}/\n")
 
 
+def final_checks(work):
+    return {c["name"] for c in work["checks"] if c["when"] == "final"}
+
+
+def entries(d):
+    return (load(d, "implement") or {"entries": []})["entries"]
+
+
 def progress(d):
-    """`sy progress` for the issue: its fork point from the base, and its commits matched to its plan."""
+    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and plan."""
     work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
-    base_sha = git.fork_point(work["base"], work["issue"]["number"])
-    prog = status.match_progress(plan, git.commits(base_sha) if plan else [], git.head(),
-                                 review["rounds"][-1]["range"]["head_sha"] if review else None,
-                                 {c["name"] for c in work["checks"] if c["when"] == "final"})
+    issue = work["issue"]["number"]
+    base_sha = git.fork_point(work["base"], issue)
+    prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
+                                review["rounds"][-1]["range"]["head_sha"] if review else None)
     return {"base_sha": base_sha, **prog}
 
 

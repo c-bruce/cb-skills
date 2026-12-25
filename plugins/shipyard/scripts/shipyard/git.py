@@ -1,16 +1,19 @@
 """git and gh input/output. Every call passes an argument list, never a shell string."""
-import json, subprocess
+import json, re, subprocess
 
 from . import ShipyardError
+from .status import issue_ids
 
-LOG_FORMAT = "%H%x1f%P%x1f%s%x1f%(trailers:only,unfold)%x1e"
+# NUL is the one character that a commit message cannot contain.
+LOG_FORMAT = "%H%x00%P%x00%s%x00%B%x00"
+RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 
 def run(args, check=True):
     p = subprocess.run(args, capture_output=True, text=True)
     if check and p.returncode != 0:
         raise ShipyardError(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
-    return p.stdout.strip("\n")  # only newlines: strip() also removes the separators in LOG_FORMAT
+    return p.stdout.strip("\n")
 
 
 def repo_root():
@@ -50,12 +53,12 @@ def fork_point(base, issue):
 def fork_before_merge(refs, issue):
     """The fork point from before a merge commit put the issue's commits in one of the base refs, or None when none
     did: HEAD is then a commit of the base itself. A `git pull` that merges on the base makes the same graph as a
-    merged issue branch, so only a Refs: trailer for the issue tells them apart."""
+    merged issue branch, so only an ID of the issue tells them apart."""
     for ref in refs:
         since = run(["git", "rev-list", "--first-parent", "--ancestry-path", f"HEAD..{ref}"]).splitlines()
         if since:
             fork = run(["git", "merge-base", "HEAD", f"{since[-1]}^1"])  # the oldest: the one that added HEAD
-            if any(f"#{issue}" in c["trailers"].get("refs", []) for c in commits(fork)):
+            if any(issue_ids(c, issue) for c in commits(fork)):
                 return fork
     return None
 
@@ -83,20 +86,12 @@ def reset_hard(sha):
 
 
 def parse_log(text):
-    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, trailers}], trailer
-    keys in lower case."""
-    commits = []
-    for rec in text.split("\x1e"):
-        if not rec.strip():
-            continue
-        sha, parents, subject, tr = rec.strip("\n").split("\x1f")
-        trailers = {}
-        for line in tr.splitlines():
-            k, sep, v = line.partition(":")
-            if sep:
-                trailers.setdefault(k.strip().lower(), []).append(v.strip())
-        commits.append({"sha": sha, "parents": parents.split(), "subject": subject, "trailers": trailers})
-    return commits
+    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, ids}]. ids: each different ID in
+    a Shipyard-Id line of the message, of any issue, in message order."""
+    fields = text.split("\0")
+    return [{"sha": sha.strip("\n"), "parents": parents.split(), "subject": subject,
+             "ids": list(dict.fromkeys(RE_ID_LINE.findall(message)))}
+            for sha, parents, subject, message in zip(*(fields[i::4] for i in range(4)))]
 
 
 def commits(*after):

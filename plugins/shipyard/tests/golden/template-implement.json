@@ -1,0 +1,15 @@
+{
+  "plan": "C1, or null for a fix commit",
+  "fixes": [
+    "R1 or check <name>, for a fix commit only"
+  ],
+  "tdd": "red-seen | n/a: <reason> | null when it fixes only checks",
+  "deviations": [
+    {
+      "impact": "minor | flag",
+      "what": "...",
+      "why": "..."
+    }
+  ],
+  "reviewed_by": "Name <email>, or null"
+}
