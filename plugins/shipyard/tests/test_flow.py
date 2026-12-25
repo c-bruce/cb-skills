@@ -243,6 +243,21 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.status()["review"], "stale")
         self.assertEqual(self.review_range(), ["a.txt"])
 
+    def test_merge_from_updated_base(self):
+        self.start()
+        self.implement_and_review()
+        before = self.planned()
+        self.update_origin_main()
+        self.git("merge", "-q", "--no-edit", "origin/main")
+        merge = {"sha": self.git("rev-parse", "HEAD"), "subject": self.git("log", "-1", "--format=%s")}
+        self.assertEqual(self.planned(), before)
+        prog = self.progress()
+        self.assertEqual((prog["merges"], prog["extra"]), ([merge], []))
+        self.assertEqual(self.status()["review"], "stale")
+        self.assertEqual(self.review_range(), ["a.txt"])
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(pkt["implementation"]["merges"], [merge])
+
     def test_fork_point_offline_from_local_base(self):
         self.start()
         self.commit("feat: C1", "Plan: C1", "TDD: red-seen")

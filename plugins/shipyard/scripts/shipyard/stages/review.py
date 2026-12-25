@@ -56,7 +56,7 @@ def cmd_packet(a):
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
                                 "title": titles[c["id"]]} for c in prog["commits"]],
-                   "extra": prog["extra"]}}
+                   "extra": prog["extra"], "merges": prog["merges"]}}
         write_json(os.path.join(d, "review-packet.json"), pkt)
     print(os.path.join(d, "review-packet.json"))
 

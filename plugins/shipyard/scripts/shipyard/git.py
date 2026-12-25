@@ -3,7 +3,7 @@ import json, subprocess
 
 from . import ShipyardError
 
-LOG_FORMAT = "%H%x1f%s%x1f%(trailers:only,unfold)%x1e"
+LOG_FORMAT = "%H%x1f%P%x1f%s%x1f%(trailers:only,unfold)%x1e"
 
 
 def run(args, check=True):
@@ -60,18 +60,19 @@ def changed_files():
 
 
 def parse_log(text):
-    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, subject, trailers}], trailer keys in lower case."""
+    """Pure: parse `git log --format=LOG_FORMAT` output into [{sha, parents, subject, trailers}], trailer
+    keys in lower case."""
     commits = []
     for rec in text.split("\x1e"):
         if not rec.strip():
             continue
-        sha, subject, tr = rec.strip("\n").split("\x1f")
+        sha, parents, subject, tr = rec.strip("\n").split("\x1f")
         trailers = {}
         for line in tr.splitlines():
             k, sep, v = line.partition(":")
             if sep:
                 trailers.setdefault(k.strip().lower(), []).append(v.strip())
-        commits.append({"sha": sha, "subject": subject, "trailers": trailers})
+        commits.append({"sha": sha, "parents": parents.split(), "subject": subject, "trailers": trailers})
     return commits
 
 
