@@ -44,7 +44,8 @@ class Flow(unittest.TestCase):
         self.d = os.path.join(self.repo, ".shipyard", "10")
 
     def git(self, *args, cwd=None):
-        subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True)
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()
 
     def write(self, name, text):
         with open(os.path.join(self.repo, name), "w") as f:
@@ -70,6 +71,42 @@ class Flow(unittest.TestCase):
 
     def status(self):
         return {k: v["state"] for k, v in json.loads(self.sy("status", "--issue", "10")).items()}
+
+    def start(self):
+        """Set up issue 10 with its grill and plan."""
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+
+    def implement_and_review(self):
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.sy("packet", "--issue", "10")
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+
+    def commit_on_main(self):
+        """Commit other.txt on the local main, and return to the issue branch."""
+        self.git("switch", "-q", "main")
+        self.write("other.txt", "other\n")
+        self.git("add", "other.txt")
+        self.git("commit", "-qm", "other work")
+        self.git("switch", "-q", "-")
+
+    def update_origin_main(self):
+        """Put a new commit on origin/main only: the local main stays behind, as after a git fetch."""
+        self.commit_on_main()
+        self.git("push", "-q", "origin", "main")
+        self.git("branch", "-qf", "main", "main~1")
+
+    def review_range(self):
+        """The files that the range in a new packet changes."""
+        self.sy("packet", "--issue", "10")
+        rng = json.loads(read(os.path.join(self.d, "review-packet.json")))["range"]
+        return self.git("diff", "--name-only", rng["base_sha"], rng["head_sha"]).splitlines()
+
+    def planned(self):
+        """The plan commits that sy progress matches, which must have no errors."""
+        return [(c["id"], c.get("subject")) for c in self.progress()["commits"]]
 
     def test_full_chain(self):
         self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
@@ -194,6 +231,27 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.status()["implement"], "not_started")
         self.sy("render", "--issue", "10")
         self.assertIn("the commit trailers have problems", self.sy("packet", "--issue", "10", ok=False))
+
+    def test_rebase_onto_updated_base(self):
+        self.start()
+        self.implement_and_review()
+        before = self.planned()
+        self.update_origin_main()
+        self.git("rebase", "-q", "origin/main")
+        self.assertEqual(self.planned(), before)
+        self.assertEqual(self.progress()["extra"], [])
+        self.assertEqual(self.status()["review"], "stale")
+        self.assertEqual(self.review_range(), ["a.txt"])
+
+    def test_fork_point_offline_from_local_base(self):
+        self.start()
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit_on_main()
+        self.git("remote", "set-url", "origin", os.path.join(self.tmp, "gone.git"))
+        self.git("rebase", "-q", "main")
+        prog = self.progress()
+        self.assertEqual(prog["base_sha"], self.git("rev-parse", "main"))
+        self.assertEqual(prog["next"], "C2")
 
     def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")

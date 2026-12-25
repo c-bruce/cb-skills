@@ -29,10 +29,22 @@ def switch_new(name):
     run(["git", "switch", "-c", name])
 
 
-def merge_base(base):
-    """The fork point from origin/<base>, or from the local <base> when there is no remote copy."""
+def fetch(base):
+    """Update origin/<base>. Does nothing when origin is missing or unreachable."""
     run(["git", "fetch", "origin", base], check=False)
-    return run(["git", "merge-base", "HEAD", f"origin/{base}"], check=False) or run(["git", "merge-base", "HEAD", base])
+
+
+def fork_point(base):
+    """The commit where the branch left the base. Of the fork points from origin/<base> and the local <base>, the
+    newest: either ref can be behind the other. Found from the local refs each time, because a rebase or a merge
+    moves it."""
+    refs = [r for r in (f"refs/remotes/origin/{base}", f"refs/heads/{base}")
+            if run(["git", "rev-parse", "--verify", "--quiet", r], check=False)]
+    # With several refs, merge-base takes them as one merged history, which gives the newest fork point.
+    fork = run(["git", "merge-base", "HEAD", *refs], check=False) if refs else ""
+    if not fork:
+        raise ShipyardError(f"cannot find where the branch left {base}; fetch {base} and run this command again")
+    return fork
 
 
 def git_path(name):

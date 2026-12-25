@@ -7,7 +7,6 @@
     "repo": "o/demo"
   },
   "base": "main",
-  "base_sha": "5f8ef6c085f2aeb7b121fc8d5468fd6a909f4df5",
   "branch": "10-tracker-throws-touch-pwned-on-octocat-fo",
   "checks": [
     {
