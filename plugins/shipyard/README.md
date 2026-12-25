@@ -21,11 +21,16 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `work.json`: issue, base, branch and checks. Written by `sy init`.
 - One stage file for each skill. Each stage file has one owner.
 - `stop.json`: why implement stopped, and the plan commit or finding it stopped on. Written by `sy stop`, removed by `sy stop --clear`.
+- `review-1.json`, `review-2.json`, ...: the reviews from before each start over. Written by `sy start-over --confirm`.
 - `report.html`: made again after each change.
 
 Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
-Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit. A commit with no `Plan:` needs a `Fixes:` trailer (`Fixes: R<n>` for a review finding, `Fixes: check <name>` for a failed final check) or a `Deviation:` trailer that says why it exists.
+Implement keeps no stage file: each commit's `Plan:`, `TDD:`, `Deviation:`, `Reviewed-by:` and `Fixes:` trailers are the record. `sy progress` matches them to the plan and prints the next commit. A commit with no `Plan:` needs a `Fixes:` trailer (`Fixes: R<n>` for a review finding, `Fixes: check <name>` for a failed final check) or a `Deviation:` trailer that says why it exists. This also holds for a commit made by hand, before or after `sy init`.
+
+You can rebase the issue branch onto its base branch, or merge the base branch into it, at any time. `sy` finds the fork point again on each command, from the local `<base>` and `origin/<base>`, without a fetch. A merge from the base branch needs no trailers: `sy progress` lists it in `merges`, and the reviewer checks its conflict fixes. Either update makes the review stale.
+
+`sy start-over` prints what starting over would remove: the first planned commit and everything after it. With `--confirm` it resets the branch, archives the review and clears the stop. Untracked files stay.
 
 Run `python3 scripts/sy.py template <grill|plan|review>` to see a format.
 

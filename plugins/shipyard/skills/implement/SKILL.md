@@ -38,7 +38,12 @@ If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask 
 | Restart | fix run | Run `sy stop --clear --issue <n>`. The trailers show what is left. |
 | Leave it | both | End. |
 
-**Start over:** show the user the commits since `base_sha` in `work.json` and any uncommitted changes, and confirm that they can be discarded. Then run `git reset --hard <base_sha>`, `sy stop --clear --issue <n>` and `sy progress --issue <n>`.
+**Start over:**
+
+1. Run `sy start-over --issue <n>`. It changes nothing. Show the user its output: the commit that the branch goes back to (`to`), the commits that it `removes` (with any merges from the base branch and commits made by hand), the uncommitted changes that it `discards`, the untracked files that it `leaves`, and the name that it `archives` the review under.
+2. Ask the user to confirm that these commits and changes can go, and which of the files in `leaves` to delete, if any. If they do not confirm, end.
+3. Run `sy start-over --confirm --issue <n>`, which also clears the stop. Delete only the untracked files that the user named.
+4. Go through the checks in **Begin** again.
 
 ## 2. Choose the commits
 
