@@ -74,17 +74,17 @@ def cmd_start_over(a):
     with locked(d):
         to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
-        archive = store.archive_name(d, "review")
+        archives = store.archive_names(d, ("implementation", "review"))
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
-               "discards": discards, "leaves": leaves, "archives": archive}
+               "discards": discards, "leaves": leaves, "archives": list(archives.values())}
         out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
         if a.confirm and a.confirm != out["preview"]:
             raise ShipyardError("the branch or its uncommitted files changed since that preview; run sy start-over "
                                 "again and confirm the new one with the user")
         if a.confirm:
             git.reset_hard(to)
-            if archive:
-                os.rename(os.path.join(d, "review.json"), os.path.join(d, archive))
+            for kind, name in archives.items():
+                os.rename(os.path.join(d, f"{kind}.json"), os.path.join(d, name))
             store.remove(d, "stop")
             report.write(d)
     print(json.dumps(out, indent=2))
@@ -104,4 +104,4 @@ def register(sub, put):
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
     p.add_argument("--confirm", metavar="PREVIEW",
                    help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the branch, "
-                        "archive the review, clear the stop")
+                        "archive its record and the review, clear the stop")

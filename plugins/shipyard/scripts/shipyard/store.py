@@ -76,14 +76,13 @@ def remove(d, kind):
     return True
 
 
-def archive_name(d, kind):
-    """The first free name of <kind>-1.json, <kind>-2.json, ..., or None when there is no stage file to archive."""
-    if not os.path.exists(os.path.join(d, f"{kind}.json")):
-        return None
+def archive_names(d, kinds):
+    """The archive name of each stage file in kinds that exists: <kind>-1.json, <kind>-2.json, ... They share the
+    first number that is free for every kind, so files archived together stay together."""
     k = 1
-    while os.path.exists(os.path.join(d, f"{kind}-{k}.json")):
+    while any(os.path.exists(os.path.join(d, f"{kind}-{k}.json")) for kind in kinds):
         k += 1
-    return f"{kind}-{k}.json"
+    return {kind: f"{kind}-{k}.json" for kind in kinds if os.path.exists(os.path.join(d, f"{kind}.json"))}
 
 
 def file_hash(d, kind):

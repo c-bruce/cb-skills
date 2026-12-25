@@ -417,7 +417,7 @@ class Flow(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         out = self.start_over()
         self.assertTrue(out.pop("preview"))
-        self.assertEqual(out, {"to": head, "removes": [], "discards": [], "leaves": [], "archives": None})
+        self.assertEqual(out, {"to": head, "removes": [], "discards": [], "leaves": [], "archives": []})
         self.implement_and_review()
         self.update_origin_main()
         self.git("merge", "-q", "--no-edit", "origin/main")
@@ -428,7 +428,7 @@ class Flow(unittest.TestCase):
         out = self.start_over()
         self.assertEqual(out["to"], head)
         self.assertEqual([c["subject"][:8] for c in out["removes"]], ["feat: C1", "feat: C2", "Merge re"])  # none of the base's
-        self.assertEqual((out["discards"], out["leaves"], out["archives"]), (["a.txt"], ["new.txt"], "review-1.json"))
+        self.assertEqual((out["discards"], out["leaves"], out["archives"]), (["a.txt"], ["new.txt"], ["implementation-1.json", "review-1.json"]))
         self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), sorted(os.listdir(self.d))), before)
 
     def test_start_over(self):
@@ -442,7 +442,7 @@ class Flow(unittest.TestCase):
         self.sy("stop", "--issue", "10", "--reason", "x")
         self.write("a.txt", "half done\n")
         self.write("new.txt", "new\n")
-        review = read(os.path.join(self.d, "review.json"))
+        review, implementation = (read(os.path.join(self.d, f"{k}.json")) for k in ("review", "implementation"))
         self.confirm_start_over()
         self.assertEqual(self.git("rev-parse", "HEAD"), by_hand)
         self.assertEqual(self.git("log", "-1", "--format=%s"), "by hand")
@@ -451,11 +451,32 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "not_started", "review": "not_started"})
         self.assertIn("Review not started.", read(os.path.join(self.d, "report.html")))
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
+        self.assertEqual(read(os.path.join(self.d, "implementation-1.json")), implementation)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "implementation.json")))
         # A second start over keeps the first archive.
         os.remove(os.path.join(self.repo, "new.txt"))
         self.implement_and_review()
-        self.assertEqual(self.confirm_start_over()["archives"], "review-2.json")
+        self.assertEqual(self.confirm_start_over()["archives"], ["implementation-2.json", "review-2.json"])
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
+
+    def test_start_over_can_be_undone(self):
+        """The commits from the reflog match again once the archive is put back."""
+        self.start()
+        self.commit("feat: C1", "C1")
+        before, old_head = self.planned(), self.git("rev-parse", "HEAD")
+        self.assertEqual(self.confirm_start_over()["archives"], ["implementation-1.json"])
+        self.assertEqual(self.progress()["next"], "C1")
+        self.git("reset", "-q", "--hard", old_head)
+        os.rename(os.path.join(self.d, "implementation-1.json"), os.path.join(self.d, "implementation.json"))
+        self.assertEqual(self.planned(), before)
+
+    def test_archives_share_one_number(self):
+        """The first start over has no review, so the second must not archive its review as number 1."""
+        self.start()
+        self.commit("feat: C1", "C1")
+        self.confirm_start_over()
+        self.implement_and_review()
+        self.assertEqual(self.confirm_start_over()["archives"], ["implementation-2.json", "review-2.json"])
 
     def test_record(self):
         self.start()
