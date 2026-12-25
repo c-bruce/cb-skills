@@ -459,6 +459,15 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.confirm_start_over()["archives"], ["implementation-2.json", "review-2.json"])
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
 
+    def test_start_over_removes_a_commit_with_an_id_before_c1(self):
+        """The commit to reset to comes from any ID of the issue, not from the first planned commit."""
+        self.start()
+        head = self.git("rev-parse", "HEAD")
+        self.commit("before C1", end="Shipyard-Id: 10-none")
+        self.commit("feat: C1", "C1")
+        self.assertEqual([c["subject"] for c in self.confirm_start_over()["removes"]], ["before C1", "feat: C1"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+
     def test_start_over_can_be_undone(self):
         """The commits from the reflog match again once the archive is put back."""
         self.start()
