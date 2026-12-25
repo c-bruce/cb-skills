@@ -68,11 +68,11 @@ def put_review(a, d, data):
         raise ShipyardError(f"HEAD moved during the review: the packet is for {pkt['range']['head_sha'][:7]}, HEAD is now "
                             f"{h[:7]}. The review does not cover the new commits; tell the user")
     if not git.tree_clean():
-        files = git.changed_files()
-        raise ShipyardError(
-            f"the working tree changed during the review: {', '.join(files[:10])}"
-            + (f" and {len(files) - 10} more" if len(files) > 10 else "")
-            + ". If the checks wrote all of these files, restore or delete them and run this command again; otherwise tell the user")
+        changed, untracked = git.uncommitted("--untracked-files=all")
+        lists = [f"{heading}:\n  " + "\n  ".join(files)
+                 for heading, files in (("Changed", changed), ("Untracked", untracked)) if files]
+        raise ShipyardError("\n".join(["the working tree changed during the review. Tell the user, and do not restore "
+                                       "or delete these files", *lists]))
     prior = load(d, "review")
     validate_review(data, pkt["plan"], pkt["grill"], prior)
     review = findings.merge(prior, data, pkt["range"])

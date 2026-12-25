@@ -28,13 +28,12 @@ If `shipyard:reviewer` is not available, do not use another agent: tell the user
 1. Save the JSON from the reviewer to the draft `.shipyard/<n>/review.draft.json`.
 2. Run `sy put review .shipyard/<n>/review.draft.json --issue <n>`.
 
-If `sy put` rejects the review, find the one row that matches its error. If the working tree changed, look at each file that it lists to choose the row:
+If `sy put` rejects the review, find the one row that matches its error:
 
 | `sy put` says | Do |
 |---|---|
 | HEAD moved during the review | Tell the user, and stop. |
-| The working tree changed, and every file is output of a check's `cmd` (a build, cache, coverage or snapshot file) | Restore the tracked files with `git checkout -- <file>`, delete the untracked ones, and run `sy put` again. |
-| The working tree changed, and any file is a source edit | Tell the user, and stop. |
+| The working tree changed during the review | Tell the user every file that it lists, and stop. Do not restore or delete any of them. When the user says that the tree is clean again, run `sy put` again with the same draft. |
 | Any other rejection | Do **Correct the review**. |
 
 **Correct the review:** send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Stop when an answer is rejected by the same rule of the script as an earlier answer in this loop (the same kind of error, even with different details): tell the user the error.

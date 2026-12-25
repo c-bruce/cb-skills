@@ -1,9 +1,10 @@
 """End-to-end test: a temp git repo, a bare origin and a stub gh on PATH."""
-import json, os, subprocess, sys, tempfile, textwrap, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, textwrap, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SY = [sys.executable, os.path.join(HERE, "..", "scripts", "sy.py")]
 FIX = os.path.join(HERE, "fixtures", "inputs")
+REVIEW_SKILL = os.path.join(HERE, "..", "skills", "review", "SKILL.md")
 
 STUB_GH = textwrap.dedent("""\
     #!/usr/bin/env python3
@@ -155,10 +156,6 @@ class Flow(unittest.TestCase):
         self.assertIn("Renamed helper.", report)
         self.assertIn("Fixed the e2e setup for C2.", report)
         self.assertIn("Changed the public API.", report)
-        self.write("a.txt", "reviewer edit\n")
-        self.assertIn("working tree changed during the review: a.txt",
-                      self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
-        self.git("checkout", "--", "a.txt")
         self.git("commit", "-q", "--allow-empty", "-m", "moved")
         self.assertIn("HEAD moved during the review",
                       self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False))
@@ -427,6 +424,42 @@ class Flow(unittest.TestCase):
             json.dump(g, f)
         self.sy("put", "grill", p, "--issue", "10")
         self.assertIn("plan.json is stale", self.sy("packet", "--issue", "10", ok=False))
+
+    def test_tree_changed_during_review(self):
+        self.start()
+        tracked, untracked = [f"t{i}.txt" for i in range(12)], [f"new/u{i}.txt" for i in range(12)]
+        for name in tracked:
+            self.write(name, "before\n")
+        self.git("add", ".")
+        self.commit("feat: C1", "Plan: C1", "TDD: red-seen")
+        self.commit("feat: C2", "Plan: C2", "TDD: n/a: glue")
+        self.sy("packet", "--issue", "10")
+        os.mkdir(os.path.join(self.repo, "new"))
+        for name in tracked + untracked:
+            self.write(name, "after\n")
+        put = ("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        message, _, lists = self.sy(*put, ok=False).partition("\nChanged:\n")
+        self.assertEqual([[line.strip() for line in part.splitlines()] for part in lists.split("Untracked:\n")],
+                         [sorted(tracked), sorted(untracked)])
+        # The error matches its own row of the review skill's table, which stops.
+        table = dict(re.findall(r"^\| (.+?) \| (.+) \|$", read(REVIEW_SKILL), re.M))
+        rows = [case for case in table if case.lower() in message]
+        self.assertEqual(rows, ["The working tree changed during the review"])
+        self.assertRegex(table[rows[0]], "^Tell the user .*and stop")
+        # A list with no files is left out.
+        self.git("checkout", "--", ".")
+        only_untracked = self.sy(*put, ok=False)
+        self.assertIn("Untracked:", only_untracked)
+        self.assertNotIn("Changed:", only_untracked)
+        shutil.rmtree(os.path.join(self.repo, "new"))
+        self.write("a.txt", "after\n")
+        only_changed = self.sy(*put, ok=False)
+        self.assertIn("Changed:", only_changed)
+        self.assertNotIn("Untracked:", only_changed)
+        # The same draft is stored once the user has cleaned the tree.
+        self.git("checkout", "--", ".")
+        self.sy(*put)
+        self.assertEqual(self.status()["review"], "done")
 
     def test_bad_stage_file_on_read(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
