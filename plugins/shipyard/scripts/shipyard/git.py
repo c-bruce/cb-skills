@@ -2,6 +2,7 @@
 import json, re, subprocess
 
 from . import ShipyardError
+from .status import issue_ids
 
 # NUL is the one character that a commit message cannot contain.
 LOG_FORMAT = "%H%x00%P%x00%s%x00%(trailers:only,unfold)%x00%B%x00"
@@ -52,12 +53,12 @@ def fork_point(base, issue):
 def fork_before_merge(refs, issue):
     """The fork point from before a merge commit put the issue's commits in one of the base refs, or None when none
     did: HEAD is then a commit of the base itself. A `git pull` that merges on the base makes the same graph as a
-    merged issue branch, so only a Refs: trailer for the issue tells them apart."""
+    merged issue branch, so only an ID of the issue tells them apart."""
     for ref in refs:
         since = run(["git", "rev-list", "--first-parent", "--ancestry-path", f"HEAD..{ref}"]).splitlines()
         if since:
             fork = run(["git", "merge-base", "HEAD", f"{since[-1]}^1"])  # the oldest: the one that added HEAD
-            if any(f"#{issue}" in c["trailers"].get("refs", []) for c in commits(fork)):
+            if any(issue_ids(c, issue) for c in commits(fork)):
                 return fork
     return None
 

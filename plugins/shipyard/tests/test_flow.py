@@ -77,7 +77,7 @@ class Flow(unittest.TestCase):
         with open(os.path.join(self.repo, "a.txt"), "a") as f:
             f.write(subject + "\n")
         self.git("add", "a.txt")
-        self.git("commit", "-qm", subject, "-m", f"Refs: #10\n{line}{end}")
+        self.git("commit", "-qm", subject, "-m", f"{line}{end}")
 
     def progress(self, ok=True):
         out = self.sy("progress", "--issue", "10", ok=ok)
@@ -366,7 +366,7 @@ class Flow(unittest.TestCase):
         """A git pull that merges on main makes origin's commits the second parent. That merge did not merge the issue."""
         self.write("other.txt", "other\n")
         self.git("add", "other.txt")
-        self.git("commit", "-qm", "for another issue", "-m", "Refs: #11\n\nShipyard-Id: 11-aaaa")
+        self.git("commit", "-qm", "for another issue", "-m", "Shipyard-Id: 11-aaaa")
         self.git("push", "-q", "origin", "main")
         self.start()  # the issue branch starts at origin/main
         head = self.git("rev-parse", "HEAD")
