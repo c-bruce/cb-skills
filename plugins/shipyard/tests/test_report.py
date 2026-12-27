@@ -8,7 +8,7 @@ from shipyard import ShipyardError, report, status, store  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "reports")
 GOLDEN = os.path.join(HERE, "golden")
-GOLDEN_VERSION = "1.4.0"  # fixed, so that a release does not change the golden files
+GOLDEN_VERSION = "0.0.0"  # fixed, so that a release does not change the golden files
 
 
 def render(name):
