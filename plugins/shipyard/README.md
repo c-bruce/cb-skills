@@ -59,6 +59,7 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
+- The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill reads first, and `setup.md`, the setup for an issue. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
 - `agents/` holds the plugin's agents. `reviewer.md` sets the reviewer's model, effort, tools and instructions. The review skill sends it only the path of the packet, and passes no model or effort, because they would override the file. The model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`.
 - Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a plan entry or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
@@ -81,4 +82,4 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implement.json`.
-  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.
+  - `test_report.py` compares each fixture report with `tests/golden/`, rendered with a fixed version so that a release does not change them. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.
