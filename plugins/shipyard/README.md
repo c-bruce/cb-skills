@@ -51,7 +51,7 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
 ## Maintenance
 
 - Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
-- `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package. The version that `sy` and the report show comes from `.claude-plugin/plugin.json`:
+- `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package:
   - `schemas.py` and `status.py`: pure. The stage file formats and their validation, and the state of each stage.
     Each format is a dataclass in `schemas.py`. `load` checks a draft or stage file against it, and `sy template`
     prints the templates generated from the drafts' classes.
@@ -59,6 +59,7 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
+- The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill reads first, and `setup.md`, the setup for an issue. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
 - `agents/` holds the plugin's agents. `reviewer.md` sets the reviewer's model, effort, tools and instructions. The review skill sends it only the path of the packet, and passes no model or effort, because they would override the file. The model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`.
 - Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a plan entry or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
