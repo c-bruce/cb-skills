@@ -67,10 +67,17 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
   when its field has a default. A field's template text goes in `field(metadata=text(...))`. Rules that compare
   values stay in the `validate_*` functions. If the template changes, update `tests/golden/template-<kind>.json`.
   Then increase the schema version (`@2`). The script refuses versions that it does not know.
-- Tests: `python3 -m unittest discover -s tests`.
+- Tests: `python3 tests/run.py`. It runs every test in parallel, and `-j N` sets the number of processes. It fails when a test fails or does not run. `python3 -m unittest discover -s tests` runs the same tests one after another.
   - `test_schemas.py` and `test_status.py` are fast unit tests of the pure modules `scripts/shipyard/schemas.py` and `scripts/shipyard/status.py`.
   - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
-  - `test_flow.py` runs the full chain on a temporary repo with a stub `gh`.
+  - `flow_case.py` is the base class of the flow tests, which run `sy` on a temporary repo with a stub `gh`. It holds their shared helpers, and no tests:
+    - `test_flow.py`: the full chain.
+    - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
+    - `test_fork_point.py`: rebases, merges and offline use.
+    - `test_start_over.py`: `sy start-over`.
+    - `test_implement.py`: `sy record` and `sy stop`.
+    - `test_review.py`: what a review needs, a finding fixed again, and a working tree that changes during a review.
+    - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implement.json`.

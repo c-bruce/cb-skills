@@ -21,7 +21,7 @@ about: A piece of work, bug or feature, scoped for one PR
 
 <!-- Checkable outcomes that say when this is done. -->
 
-- [ ] `python3 -m unittest discover -s plugins/shipyard/tests` passes (if shipyard changed)
+- [ ] `python3 plugins/shipyard/tests/run.py` passes (if shipyard changed)
 - [ ] `claude plugin validate .` and `claude plugin validate plugins/shipyard` print `Validation passed`
 
 ## Out of scope
