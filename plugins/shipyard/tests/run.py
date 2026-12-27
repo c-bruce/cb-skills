@@ -9,6 +9,7 @@ from concurrent.futures.process import BrokenProcessPool
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_DEFAULT_PROCESSES = 8
+SKIPPED_MODULE = "unittest.loader.ModuleSkipped."  # the ID prefix of a module that raises SkipTest on import
 
 
 class Result(unittest.TestResult):
@@ -32,11 +33,14 @@ def test_ids(suite):
 
 def run_test(test_id):
     """Run one test in a worker process. Return the IDs that ran and the text of each failure."""
+    if test_id.startswith(SKIPPED_MODULE):
+        return [test_id], []
     result = Result()
     unittest.defaultTestLoader.loadTestsFromName(test_id).run(result)
     failures = [f"{test.id()}\n{text}" for test, text in result.failures + result.errors]
     failures += [f"{test.id()}\nunexpected success" for test in result.unexpectedSuccesses]
-    return result.ran, failures
+    skipped_in_setup = result.skipped and not result.ran  # by setUpClass or setUpModule
+    return [test_id] if skipped_in_setup else result.ran, failures
 
 
 def run_all(found, processes):
