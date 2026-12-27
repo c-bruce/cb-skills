@@ -1,0 +1,89 @@
+"""sy record and sy stop."""
+import html, json, os, re, unittest
+
+from flow_case import FIX, FlowCase, read
+
+
+class Implement(FlowCase):
+    def test_deviation_text_is_unchanged(self):
+        self.start()
+        what = "Changed `warn()` to take \"$NAME\" and $(name).\nIt also takes 'null' <now>."
+        deviation = {"impact": "flag", "what": what, "why": "`AC2`\n\nneeds \"$1\"."}
+        self.commit("feat: C1", "C1", deviations=[deviation])
+        self.commit("feat: C2", "C2")
+        self.sy("packet", "--issue", "10")
+        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
+        self.assertEqual(pkt["implementation"]["commits"][0]["deviations"], [deviation])
+        report = read(os.path.join(self.d, "report.html"))
+        for text in (deviation["what"], deviation["why"]):
+            self.assertRegex(report, r"class='lines[^']*'>" + re.escape(html.escape(text)) + "<")
+        self.assertRegex(report, r"\.lines\{white-space:pre-line\}")
+
+    def test_record(self):
+        self.start()
+        line = self.record()
+        self.assertRegex(line, r"^Shipyard-Id: 10-[a-z0-9]{4}$")
+        first = {"id": line.split()[1], "plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [],
+                 "reviewed_by": None}
+        self.assertEqual(self.entries(), [first])
+        # An entry with no commit does not give up its ID: the commit could be on another branch.
+        self.assertEqual(self.progress()["next"], "C1")
+        second = self.record().split()[1]
+        self.assertNotEqual(second, first["id"])
+        # --id replaces the whole entry and keeps its ID.
+        deviations = [{"impact": "flag", "what": "Changed the API.", "why": "AC2 needs it."}]
+        self.assertEqual(self.record("--id", second, tdd="n/a: glue", deviations=deviations), f"Shipyard-Id: {second}")
+        self.assertEqual(self.entries(), [first, {**first, "id": second, "tdd": "n/a: glue", "deviations": deviations}])
+
+    def test_record_rejects(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
+        self.assertIn("plan.json does not exist", self.record(ok=False))
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        c1 = self.record().split()[1]
+        before = read(os.path.join(self.d, "implement.json"))
+        for entry, args, error in [({"plan": "C2"}, (), "C2 is not the next commit in the plan, which is C1"),
+                                   ({"plan": None, "fixes": ["check test"]}, (), "check test is neither"),
+                                   ({"plan": None, "fixes": ["R1"]}, (), "R1 is neither"),
+                                   ({}, ("--id", "10-none"), "no entry 10-none in implement.json")]:
+            with self.subTest(entry=entry, args=args):
+                self.assertIn(error, self.record(*args, ok=False, **entry))
+        self.assertEqual(read(os.path.join(self.d, "implement.json")), before)
+        self.commit("feat: C1", "C1")
+        self.assertIn("C1 is not the next commit in the plan, which is C2", self.record(ok=False))
+        self.record("--id", c1, tdd="n/a: glue")  # an entry can change after its commit
+        self.record(plan=None, fixes=["check e2e"], tdd=None)
+
+    def test_stop(self):
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.sy("stop", "--issue", "10", ok=False)  # needs --reason
+        self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
+        self.assertEqual(self.status()["implement"], "stopped")
+        full = json.loads(self.sy("status", "--issue", "10"))
+        self.assertEqual(full["implement"]["reason"], "C1 would change D2.")
+        self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
+        self.sy("stop", "--issue", "10", "--clear")
+        self.assertEqual(self.status()["implement"], "not_started")
+        # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
+        self.assertIn("review.json does not exist",
+                      self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        self.sy("packet", "--issue", "10")
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
+        for bad in ("R9", "R2"):
+            self.assertIn(f"{bad} is not an open finding",
+                          self.sy("stop", "--issue", "10", "--finding", bad, "--reason", "x", ok=False))
+        self.assertIn("not allowed with",
+                      self.sy("stop", "--issue", "10", "--finding", "R1", "--commit", "C1", "--reason", "x", ok=False))
+        self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix for R1 would change D2.")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "stop.json")))["finding"], "R1")
+        self.assertEqual(self.status()["implement"], "stopped")
+        self.assertIn("stopped", self.sy("packet", "--issue", "10", ok=False))
+
+
+if __name__ == "__main__":
+    unittest.main()
