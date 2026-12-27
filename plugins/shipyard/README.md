@@ -51,7 +51,7 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
 ## Maintenance
 
 - Skills never write stage files or HTML. All changes go through `scripts/sy.py`.
-- `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package:
+- `scripts/sy.py` is a thin command line over the `scripts/shipyard/` package. The version that `sy` and the report show comes from `.claude-plugin/plugin.json`:
   - `schemas.py` and `status.py`: pure. The stage file formats and their validation, and the state of each stage.
     Each format is a dataclass in `schemas.py`. `load` checks a draft or stage file against it, and `sy template`
     prints the templates generated from the drafts' classes.
@@ -81,4 +81,4 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implement.json`.
-  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.
+  - `test_report.py` compares each fixture report with `tests/golden/`, rendered with a fixed version so that a release does not change them. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.

@@ -1,6 +1,10 @@
 """The shipyard library behind sy.py. Stdlib only."""
 
-VERSION = "1.4.0"
+import json, os
+
+PLUGIN_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+with open(os.path.join(PLUGIN_ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+    VERSION = json.load(f)["version"]
 
 
 class ShipyardError(Exception):

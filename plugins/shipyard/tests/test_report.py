@@ -1,5 +1,6 @@
 """Golden tests: each fixture folder must render to its saved HTML. Set UPDATE_GOLDEN=1 to save new HTML."""
-import json, os, sys, unittest
+import json, os, subprocess, sys, unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -7,6 +8,7 @@ from shipyard import ShipyardError, report, status, store  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "reports")
 GOLDEN = os.path.join(HERE, "golden")
+GOLDEN_VERSION = "1.4.0"  # fixed, so that a release does not change the golden files
 
 
 def render(name):
@@ -22,7 +24,8 @@ def render(name):
 
 class Report(unittest.TestCase):
     def check(self, name):
-        html = render(name)
+        with mock.patch.object(sys.modules["shipyard.report.render"], "VERSION", GOLDEN_VERSION):
+            html = render(name)
         path = os.path.join(GOLDEN, f"{name}.html")
         if os.environ.get("UPDATE_GOLDEN"):
             os.makedirs(GOLDEN, exist_ok=True)
@@ -41,6 +44,14 @@ class Report(unittest.TestCase):
         html = render("full")
         self.assertNotIn("<script>alert", html)
         self.assertNotIn("<img src=x", html)
+
+    def test_version_is_the_plugin_version(self):
+        with open(os.path.join(HERE, "..", ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            version = json.load(f)["version"]
+        self.assertIn(f"<footer>Shipyard {version}. ", render("full"))
+        sy_help = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "sy.py"), "--help"],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertIn(f"shipyard {version}\n", sy_help)
 
     def test_no_inline_styles(self):
         with open(os.path.join(os.path.dirname(report.__file__), "render.py"), encoding="utf-8") as f:
