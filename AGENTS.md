@@ -11,7 +11,7 @@ A Claude Code marketplace with two plugins:
 - Add each new skill to its plugin's table in `README.md`.
 - Before pushing, run `claude plugin validate .` and `claude plugin validate plugins/shipyard`. Done when each
   prints `Validation passed`.
-- After a shipyard change, run `python3 -m unittest discover -s plugins/shipyard/tests`.
+- After a shipyard change, run `python3 plugins/shipyard/tests/run.py`.
 - Keep skills generic: no personal preferences and nothing that names a particular repo or project.
 - To try a skill without reinstalling the plugin, symlink its folder into `~/.claude/skills/`, and remove the
   link when done. Shipyard skills find the script two folders above the skill, so try shipyard with
