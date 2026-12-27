@@ -81,4 +81,4 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implement.json`.
-  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML.
+  - `test_report.py` compares each fixture report with `tests/golden/`. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.

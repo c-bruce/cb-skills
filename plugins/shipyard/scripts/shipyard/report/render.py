@@ -58,7 +58,7 @@ def state_cell(f):
     by = f" by <span class='sid'>{e(h['by'])}</span>" if h.get("by") and h["by"] != "user" else ""
     who = "Your reason" if h.get("by") == "user" else f"Round {h['round']}"
     return (pill(*STATE_PILL[f["state"]]) + by
-            + f"<div class='mute' style='font-size:13px'>{e(who)}{': ' + e(h['note']) if h.get('note') else ''}</div>")
+            + f"<div class='mute small'>{e(who)}{': ' + e(h['note']) if h.get('note') else ''}</div>")
 
 
 def not_yet(what):
@@ -151,14 +151,14 @@ def commits(plan, prog, repo):
         o.append("<p class='mute'>Plan approved by the user.</p>")
     plan_c = {c["id"]: c for c in plan["commits"]}
     sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
-    dev_lines = lambda dvs: "".join(f"<div style='font-size:13px'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
+    dev_lines = lambda dvs: "".join(f"<div class='small'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
     tdd_cell = lambda tdd: pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>"
     rows = []
     for c in prog["commits"]:
         pc = plan_c[c["id"]]
         rows.append([
             f"<span class='sid'>{e(c['id'])}</span>",
-            f"<b>{e(pc['title'])}</b><div class='mute' style='font-size:13px'>{e(pc['why'])}</div>"
+            f"<b>{e(pc['title'])}</b><div class='mute small'>{e(pc['why'])}</div>"
             + (f"<div class='mono mute'>{e(', '.join(pc['files']))}</div>" if pc["files"] else "")
             + dev_lines(c.get("deviations", [])),
             pill("Committed", "s-ready") if c["sha"] else pill("Planned", "s-blocked"),
@@ -169,7 +169,7 @@ def commits(plan, prog, repo):
     for c in prog["extra"]:
         fixes = ", ".join(c["fixes"] + [f"check {x}" for x in c["fixes_checks"]])
         rows.append(["—", f"<b>{e(c['subject'])}</b>"
-                     + f"<div class='mute' style='font-size:13px'>Fixes: {e(fixes)}</div>"
+                     + f"<div class='mute small'>Fixes: {e(fixes)}</div>"
                      + dev_lines(c["deviations"]), pill("Unplanned", "s-cross"),
                      sha_link(c["sha"]), "—", "—", tdd_cell(c["tdd"]) if c["tdd"] else "—",
                      e(c["reviewed_by"] or "—")])
@@ -197,15 +197,15 @@ def review(rv, findings):
     o.append(f'<div class="card">{pill(*VERDICT_PILL[verdict(rv)])} {e(last["summary"])}'
              f'<div class="meta">{f"Round {n} · " if n > 1 else ""}'
              f'Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
-             f'<div class="mute" style="font-size:13.5px;margin-top:6px"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div></div>')
+             f'<div class="mute fidelity"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div></div>')
     if n > 1:
         o.append("<div class='card'><ul class='tight'>" + "".join(
             f"<li>Round {r['n']} · <span class='mono'>{e(r['range']['base_sha'][:7])}..{e(r['range']['head_sha'][:7])}</span> "
             f"{pill(*VERDICT_PILL[r['verdict']])}</li>" for r in rv["rounds"]) + "</ul></div>")
     o.append(table(["ID", "Severity", "Finding", "Where", "Suggestion", "Raised"], [
         [f"<span class='sid'>{e(f['id'])}</span>",
-         pill(*SEV_PILL[f["severity"]]) + f"<div class='mute' style='font-size:12px'>{e(f.get('category'))}</div>",
-         e(f["finding"]) + f"<div class='mute' style='font-size:13px'>{e(f.get('evidence'))}</div>",
+         pill(*SEV_PILL[f["severity"]]) + f"<div class='mute category'>{e(f.get('category'))}</div>",
+         e(f["finding"]) + f"<div class='mute small'>{e(f.get('evidence'))}</div>",
          where(f), f"<span class='mute'>{e(f.get('suggestion') or '—')}</span>",
          f"<span class='mute'>round {e(f['raised_in'])}</span>"] for f in findings])
              if findings else "<p class='mute'>No open findings.</p>")

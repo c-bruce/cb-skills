@@ -42,6 +42,10 @@ class Report(unittest.TestCase):
         self.assertNotIn("<script>alert", html)
         self.assertNotIn("<img src=x", html)
 
+    def test_no_inline_styles(self):
+        with open(os.path.join(os.path.dirname(report.__file__), "render.py"), encoding="utf-8") as f:
+            self.assertNotIn("style=", f.read(), "put the style in report.css")
+
     def test_unknown_schema_is_refused(self):
         with self.assertRaises(ShipyardError):
             store.load(os.path.join(HERE, "fixtures", "bad-schema"), "work")
