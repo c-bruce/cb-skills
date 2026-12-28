@@ -174,12 +174,12 @@ class Commit:
 
 
 @dataclass
-class PlanDraft:
+class PlanCommitsDraft:
     commits: list[Commit]
 
 
 @dataclass
-class Plan(PlanDraft):
+class PlanCommits(PlanCommitsDraft):
     schema: Literal[SCHEMA["plan"]]
     approved: bool
     inputs: dict
@@ -306,7 +306,7 @@ class Stop:
     finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
-TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "implement": template(EntryDraft),
+TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanCommitsDraft), "implement": template(EntryDraft),
              "review": template(ReviewAnswer)}
 
 def fail(msg):
@@ -331,8 +331,8 @@ def validate_grill(g):
     unique_ids(g["acceptance"], "grill.acceptance")
 
 
-def validate_plan(p, g):
-    load(PlanDraft, p, "plan")
+def validate_plan_commits(p, g):
+    load(PlanCommitsDraft, p, "plan")
     if not p["commits"]:
         fail("plan needs one or more commits")
     unique_ids(p["commits"], "plan.commits")

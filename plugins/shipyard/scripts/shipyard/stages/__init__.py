@@ -4,9 +4,9 @@ import os
 
 from .. import report, store
 from ..store import issue_dir, load, locked, read_json
-from . import grill, implement, plan, review, setup
+from . import grill, implement, plan_commits, review, setup
 
-MODULES = (setup, grill, plan, implement, review)
+MODULES = (setup, grill, plan_commits, implement, review)
 PUT = {kind: fn for m in MODULES for kind, fn in getattr(m, "PUT", {}).items()}
 APPROVABLE = ("grill", "plan")
 

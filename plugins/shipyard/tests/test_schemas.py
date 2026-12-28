@@ -36,16 +36,16 @@ class Grill(unittest.TestCase):
                 s.validate_grill(bad)
 
 
-class Plan(unittest.TestCase):
+class PlanCommits(unittest.TestCase):
     def setUp(self):
         self.grill, self.plan = fixture("grill.json"), fixture("plan.json")
 
     def test_valid(self):
-        s.validate_plan(self.plan, self.grill)
+        s.validate_plan_commits(self.plan, self.grill)
 
     def test_uncovered(self):
         with self.assertRaisesRegex(ShipyardError, "no commit covers"):
-            s.validate_plan(fixture("plan_uncovered.json"), self.grill)
+            s.validate_plan_commits(fixture("plan_uncovered.json"), self.grill)
 
     def test_rejects(self):
         for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), r"plan\.commits\[0\]\.tdd: 'maybe' does not match"),
@@ -54,7 +54,7 @@ class Plan(unittest.TestCase):
             bad = copy.deepcopy(self.plan)
             change(bad)
             with self.assertRaisesRegex(ShipyardError, error):
-                s.validate_plan(bad, self.grill)
+                s.validate_plan_commits(bad, self.grill)
 
 
 class Entry(unittest.TestCase):
@@ -323,7 +323,7 @@ class Formats(unittest.TestCase):
     """The dataclass for each file format."""
     def test_drafts_load(self):
         s.load(s.GrillDraft, fixture("grill.json"), "grill")
-        s.load(s.PlanDraft, fixture("plan.json"), "plan")
+        s.load(s.PlanCommitsDraft, fixture("plan.json"), "plan")
         s.load(s.ReviewAnswer, fixture("review.json"), "review")
         s.load(s.Config, {"checks": [{"name": "e2e", "cmd": "make e2e", "when": "final"}, {"name": "t", "cmd": "x"}]},
                ".shipyard.json")
@@ -338,12 +338,12 @@ class Formats(unittest.TestCase):
         for tdd in ("maybe", "n/a:", "expected ", "expected\n"):
             plan["commits"][0]["tdd"] = tdd
             with self.assertRaisesRegex(ShipyardError, r"plan\.commits\[0\]\.tdd: .* does not match"):
-                s.load(s.PlanDraft, plan, "plan")
+                s.load(s.PlanCommitsDraft, plan, "plan")
 
 
 class Templates(unittest.TestCase):
     def test_generated_from_dataclasses(self):
-        self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanDraft),
+        self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanCommitsDraft),
                                        "implement": s.template(s.EntryDraft),
                                        "review": s.template(s.ReviewAnswer)})
         self.assertEqual(s.template(Outer), {"name": "...", "items": [{"id": "...", "severity": "blocking | nit", "line": "..."}],
