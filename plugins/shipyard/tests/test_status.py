@@ -128,13 +128,13 @@ class Log(unittest.TestCase):
                 self.assertEqual(parse_log(logged("c" * 40, message=message))[0]["ids"], ids)
 
 
-GRILL = {"decisions": [{}], "acceptance": []}
+GRILL = {"decisions": [{}], "acceptance": [], "approved": True}
 REVIEW = {"rounds": [{"n": 1, "range": {"head_sha": "h"}, "questions": []}], "findings": []}
 
 
 def states(plan=PLAN, plan_stale=False, review=None, stop=None, commits=()):
     prog = match(commits, plan=plan)
-    return {k: st for k, _, st, _ in stages(GRILL, plan, plan_stale, review, stop, prog)}
+    return {k: st for k, _, st, _, _ in stages(GRILL, plan, plan_stale, review, stop, prog)}
 
 
 class Stages(unittest.TestCase):
@@ -148,6 +148,17 @@ class Stages(unittest.TestCase):
         self.assertEqual(states(plan_stale=True)["plan"], "stale")
         self.assertEqual(states(review=REVIEW)["review"], "done")
         self.assertEqual(states(review={**REVIEW, "rounds": [{**REVIEW["rounds"][0], "range": {"head_sha": "old"}}]})["review"], "stale")
+
+    def test_approval(self):
+        def shown(grill=GRILL, plan=PLAN, plan_stale=False):
+            """The detail and the approval of the grill and the plan."""
+            return [s[3:] for s in stages(grill, plan, plan_stale, None, None, match([], plan=plan))[:2]]
+        approved = {**PLAN, "approved": True}
+        self.assertEqual(shown(plan=approved), [("1 decisions, approved", True), ("2 commits, approved", True)])
+        self.assertEqual(shown(grill={**GRILL, "approved": False}, plan={**PLAN, "approved": False}),
+                         [("1 decisions, not approved", False), ("2 commits, not approved", False)])
+        self.assertEqual(shown(plan=approved, plan_stale=True)[1], ("2 commits, not approved", False))
+        self.assertEqual(shown(grill=None, plan=None), [("", False), ("", False)])
 
     def test_nothing_yet(self):
         self.assertEqual(states(plan=None), {"grill": "done", "plan": "not_started", "implement": "not_started",

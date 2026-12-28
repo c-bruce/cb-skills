@@ -65,17 +65,25 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
     return out
 
 
+def approval_text(approved):
+    return "approved" if approved else "not approved"
+
+
 def stages(grill, plan, plan_stale, review, stop, prog):
-    """Each stage as (key, label, state, detail). plan_stale: whether grill.json changed after the plan."""
-    out = [("grill", "Grill", "done" if grill else "not_started", f"{len(grill['decisions'])} decisions" if grill else "")]
-    out.append(("plan", "Plan", ("stale" if plan_stale else "done") if plan else "not_started",
-                f"{len(plan['commits'])} commits" + (", approved" if plan.get("approved") else "") if plan else ""))
+    """Each stage as (key, label, state, detail, approved). approved is None for a stage that needs no approval, and
+    False for a stale plan. plan_stale: whether grill.json changed after the plan."""
+    grill_ok = bool(grill and grill.get("approved"))
+    plan_ok = bool(plan and plan.get("approved") and not plan_stale)
+    out = [("grill", "Grill", "done" if grill else "not_started",
+            f"{len(grill['decisions'])} decisions, {approval_text(grill_ok)}" if grill else "", grill_ok),
+           ("plan", "Plan", ("stale" if plan_stale else "done") if plan else "not_started",
+            f"{len(plan['commits'])} commits, {approval_text(plan_ok)}" if plan else "", plan_ok)]
     n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
     st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
-    out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))
+    out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else "", None))
     if review:
         out.append(("review", "Review", "stale" if review["rounds"][-1]["range"]["head_sha"] != prog["head"] else "done",
-                    verdict(review).replace("_", " ")))
+                    verdict(review).replace("_", " "), None))
     else:
-        out.append(("review", "Review", "not_started", ""))
+        out.append(("review", "Review", "not_started", "", None))
     return out

@@ -39,7 +39,8 @@ def cmd_init(a):
 def cmd_status(a):
     d = issue_dir(a.issue)
     plan, stop = load(d, "plan"), load(d, "stop")
-    out = {k: {"state": st} for k, _, st, _ in store.stages(d, store.progress(d))}
+    out = {k: {"state": st, **({} if approved is None else {"approved": approved})}
+           for k, _, st, _, approved in store.stages(d, store.progress(d))}
     if out["plan"]["state"] == "stale":
         out["plan"]["changed"] = changed_inputs(d, plan)
     if stop:

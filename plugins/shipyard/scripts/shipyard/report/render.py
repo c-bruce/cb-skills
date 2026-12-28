@@ -6,6 +6,7 @@ from string import Template
 from .. import VERSION
 from ..findings import open_findings, verdict
 from ..schemas import SEV_ORDER, safe_url
+from ..status import approval_text
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "page.html"), encoding="utf-8") as f:
@@ -85,7 +86,7 @@ def header(work, prog, stop):
 def stage_steps(st):
     return ['<ol class="steps">' + "".join(
         f'<li class="{s}"><b>{i + 1}. {e(label)}</b><span class="mute">{STATE_LABEL[s]}{" · " + e(det) if det else ""}</span></li>'
-        for i, (_, label, s, det) in enumerate(st)) + "</ol>"]
+        for i, (_, label, s, det, _) in enumerate(st)) + "</ol>"]
 
 
 def stats(g, plan, prog, devs, cov, findings):
@@ -104,7 +105,7 @@ def stats(g, plan, prog, devs, cov, findings):
 
 def attention(st, findings, devs, questions):
     attn = [f"{pill('Stale', 's-cross')} {e(label)}: an earlier stage changed after it ran. Run it again."
-            for _, label, s, _ in st if s == "stale"]
+            for _, label, s, _, _ in st if s == "stale"]
     attn += [f"{pill('Blocking', 's-cyc')} <span class='sid'>{e(f['id'])}</span> {e(f['finding'])}"
              for f in findings if f["severity"] == "blocking"]
     attn += [f"{pill('Deviation', 's-cross')} <span class='sid'>{e(i)}</span> {lines(x['what'])}"
@@ -115,10 +116,15 @@ def attention(st, findings, devs, questions):
     return ["<h2>Needs your attention</h2><div class='card'><ul class='tight'>" + "".join(f"<li>{x}</li>" for x in attn) + "</ul></div>"]
 
 
-def specification(g):
+def approval(label, approved):
+    return f"<p class='mute'>{label} {approval_text(approved)}{' by the user' if approved else ''}.</p>"
+
+
+def specification(g, approved):
     o = ["<h2>Specification</h2>"]
     if not g:
         return o + [not_yet("Grill")]
+    o.append(approval("Grill", approved))
     o.append(f'<div class="card"><b>Outcome</b><div>{e(g["outcome"])}</div></div>')
     o.append(table(["ID", "Decision", "Why", "Rejected"], [
         [f"<span class='sid'>{e(x['id'])}</span>", e(x["decision"]), f"<span class='mute'>{e(x['rationale'])}</span>",
@@ -143,12 +149,11 @@ def risks(g):
     return [bullet_card("Risks", g["risks"])] if g and g["risks"] else []
 
 
-def commits(plan, prog, repo):
+def commits(plan, approved, prog, repo):
     o = ["<h2>Commits</h2>"]
     if not plan:
         return o + [not_yet("Plan")]
-    if plan.get("approved"):
-        o.append("<p class='mute'>Plan approved by the user.</p>")
+    o.append(approval("Plan", approved))
     plan_c = {c["id"]: c for c in plan["commits"]}
     sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
     dev_lines = lambda dvs: "".join(f"<div class='small'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
@@ -240,16 +245,18 @@ def render(files, prog, st):
     devs = ([(c["id"], x) for c in prog["commits"] if c["sha"] for x in c["deviations"]]
             + [(c["sha"][:7], x) for c in prog["extra"] for x in c["deviations"]])
 
+    approved = {key: ok for key, *_, ok in st}
+
     body = [
         *header(work, prog, stop),
         *stage_steps(st),
         *stats(g, plan, prog, devs, cov, findings),
         *attention(st, findings, devs, last["questions"] if rv else []),
-        *specification(g),
+        *specification(g, approved["grill"]),
         *criteria(g, cov),
         *out_of_scope(g),
         *risks(g),
-        *commits(plan, prog, iss["repo"]),
+        *commits(plan, approved["plan"], prog, iss["repo"]),
         *deviations(plan, devs),
         *review(rv, findings),
         *checks(work),

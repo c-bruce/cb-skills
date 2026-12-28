@@ -54,6 +54,28 @@ class Approve(FlowCase):
             self.put(kind)
             self.assertFalse(self.approved(kind), kind)
 
+    def test_status_shows_approval(self):
+        self.start()
+        out = json.loads(self.sy("status", "--issue", "10"))
+        self.assertEqual(out["grill"], {"state": "done", "approved": False})
+        self.assertEqual(out["plan"], {"state": "done", "approved": False})
+        self.assertEqual(out["implement"], {"state": "not_started"})
+        self.approve("grill")
+        self.approve("plan")
+        out = json.loads(self.sy("status", "--issue", "10"))
+        self.assertEqual(out["grill"], {"state": "done", "approved": True})
+        self.assertEqual(out["plan"], {"state": "done", "approved": True})
+
+    def test_changed_grill_makes_planned_commits_stale(self):
+        self.start()
+        self.approve("plan")
+        self.put_changed_grill()
+        out = json.loads(self.sy("status", "--issue", "10"))
+        self.assertEqual(out["plan"], {"state": "stale", "approved": False, "changed": ["grill.json"]})
+        report = read(os.path.join(self.d, "report.html"))
+        self.assertIn("Plan not approved.", report)
+        self.assertNotIn("Plan approved", report)
+
 
 if __name__ == "__main__":
     unittest.main()
