@@ -1,5 +1,5 @@
 {
-  "schema": "shipyard/plan@1",
+  "schema": "shipyard/plan-commits@1",
   "commits": [
     {
       "id": "C1",
@@ -32,7 +32,7 @@
       "tdd": "n/a: glue code"
     }
   ],
-  "approved": false,
+  "approved": true,
   "inputs": {
     "grill.json": "sha256:ec69b8a2012f8655a281dd5a5006f203ae5066d793b275366ff68b4cfe4be904"
   }

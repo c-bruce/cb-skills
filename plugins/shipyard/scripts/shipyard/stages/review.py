@@ -35,7 +35,7 @@ def cmd_packet(a):
     d = issue_dir(a.issue)
     work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
-        grill, plan = needed(d, "grill"), needed(d, "plan")
+        grill, plan = needed(d, "grill"), needed(d, "plan-commits")
         store.refuse_stale_plan(d, plan)
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")

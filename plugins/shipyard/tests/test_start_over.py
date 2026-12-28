@@ -65,7 +65,7 @@ class StartOver(FlowCase):
         self.assertEqual(self.git("log", "-1", "--format=%s"), "by hand")
         self.assertEqual(self.git("status", "--porcelain"), "?? new.txt")
         self.assertEqual(self.progress()["next"], "C1")
-        self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "not_started", "review": "not_started"})
+        self.assertEqual(self.status(), {"grill": "done", "plan-commits": "done", "implement": "not_started", "review": "not_started"})
         self.assertIn("Review not started.", read(os.path.join(self.d, "report.html")))
         self.assertEqual(read(os.path.join(self.d, "review-1.json")), review)
         self.assertEqual(read(os.path.join(self.d, "implement-1.json")), implementation)

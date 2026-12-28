@@ -23,39 +23,39 @@ class Approve(FlowCase):
 
     def test_put_is_not_approved(self):
         self.start()
-        self.assertEqual((self.approved("grill"), self.approved("plan")), (False, False))
+        self.assertEqual((self.approved("grill"), self.approved("plan-commits")), (False, False))
 
     def test_put_has_no_approved_option(self):
         self.start()
-        plan = os.path.join(FIX, "plan.json")
+        plan = os.path.join(FIX, "plan-commits.json")
         self.assertIn("unrecognized arguments: --approved",
-                      self.sy("put", "plan", plan, "--issue", "10", "--approved", ok=False))
+                      self.sy("put", "plan-commits", plan, "--issue", "10", "--approved", ok=False))
 
     def test_refusals(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
-        for kind in ("grill", "plan"):
+        for kind in ("grill", "plan-commits"):
             self.assertIn(f"{kind}.json does not exist", self.approve(kind, ok=False))
         self.put("grill")
-        self.put("plan")
+        self.put("plan-commits")
         self.put_changed_grill()
-        self.assertIn("plan.json is stale", self.approve("plan", ok=False))
-        self.assertFalse(self.approved("plan"))
+        self.assertIn("plan-commits.json is stale", self.approve("plan-commits", ok=False))
+        self.assertFalse(self.approved("plan-commits"))
 
     def test_planned_commits_with_unapproved_grill(self):
         self.start()
-        self.approve("plan")
-        self.assertEqual((self.approved("grill"), self.approved("plan")), (False, True))
+        self.approve("plan-commits")
+        self.assertEqual((self.approved("grill"), self.approved("plan-commits")), (False, True))
 
     def test_approving_grill_keeps_planned_commits_current(self):
         self.start()
-        self.approve("plan")
+        self.approve("plan-commits")
         self.approve("grill")
         self.assertTrue(self.approved("grill"))
-        self.assertEqual(self.status()["plan"], "done")
+        self.assertEqual(self.status()["plan-commits"], "done")
 
     def test_storing_again_removes_approval(self):
         self.start()
-        for kind in ("grill", "plan"):
+        for kind in ("grill", "plan-commits"):
             self.approve(kind)
             self.put(kind)
             self.assertFalse(self.approved(kind), kind)
@@ -64,23 +64,23 @@ class Approve(FlowCase):
         self.start()
         out = json.loads(self.sy("status", "--issue", "10"))
         self.assertEqual(out["grill"], {"state": "done", "approved": False})
-        self.assertEqual(out["plan"], {"state": "done", "approved": False})
+        self.assertEqual(out["plan-commits"], {"state": "done", "approved": False})
         self.assertEqual(out["implement"], {"state": "not_started"})
         self.approve("grill")
-        self.approve("plan")
+        self.approve("plan-commits")
         out = json.loads(self.sy("status", "--issue", "10"))
         self.assertEqual(out["grill"], {"state": "done", "approved": True})
-        self.assertEqual(out["plan"], {"state": "done", "approved": True})
+        self.assertEqual(out["plan-commits"], {"state": "done", "approved": True})
 
     def test_changed_grill_makes_planned_commits_stale(self):
         self.start()
-        self.approve("plan")
+        self.approve("plan-commits")
         self.put_changed_grill()
         out = json.loads(self.sy("status", "--issue", "10"))
-        self.assertEqual(out["plan"], {"state": "stale", "approved": False, "changed": ["grill.json"]})
+        self.assertEqual(out["plan-commits"], {"state": "stale", "approved": False, "changed": ["grill.json"]})
         report = read(os.path.join(self.d, "report.html"))
-        self.assertIn("Plan not approved.", report)
-        self.assertNotIn("Plan approved", report)
+        self.assertIn("Planned commits not approved.", report)
+        self.assertNotIn("Planned commits approved", report)
 
 
 if __name__ == "__main__":

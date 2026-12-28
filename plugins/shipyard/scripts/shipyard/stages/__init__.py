@@ -8,7 +8,7 @@ from . import grill, implement, plan_commits, review, setup
 
 MODULES = (setup, grill, plan_commits, implement, review)
 PUT = {kind: fn for m in MODULES for kind, fn in getattr(m, "PUT", {}).items()}
-APPROVABLE = ("grill", "plan")
+APPROVABLE = ("grill", "plan-commits")
 
 
 def cmd_put(a):
@@ -28,7 +28,7 @@ def cmd_approve(a):
     with locked(d):
         load(d, "work", required=True)
         data = load(d, a.kind, required=True)
-        if a.kind == "plan":
+        if a.kind == "plan-commits":
             store.refuse_stale_plan(d, data)
         store.save(d, a.kind, {**data, "approved": True})
         report.write(d)

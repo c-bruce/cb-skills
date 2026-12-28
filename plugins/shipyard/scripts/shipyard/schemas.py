@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implement", "review", "stop")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan-commits", "implement", "review", "stop")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -180,7 +180,7 @@ class PlanCommitsDraft:
 
 @dataclass
 class PlanCommits(PlanCommitsDraft):
-    schema: Literal[SCHEMA["plan"]]
+    schema: Literal[SCHEMA["plan-commits"]]
     approved: bool
     inputs: dict
 
@@ -306,8 +306,8 @@ class Stop:
     finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
-TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanCommitsDraft), "implement": template(EntryDraft),
-             "review": template(ReviewAnswer)}
+TEMPLATES = {"grill": template(GrillDraft), "plan-commits": template(PlanCommitsDraft),
+             "implement": template(EntryDraft), "review": template(ReviewAnswer)}
 
 def fail(msg):
     raise ShipyardError(msg)
@@ -332,10 +332,10 @@ def validate_grill(g):
 
 
 def validate_plan_commits(p, g):
-    load(PlanCommitsDraft, p, "plan")
+    load(PlanCommitsDraft, p, "plan-commits")
     if not p["commits"]:
         fail("plan needs one or more commits")
-    unique_ids(p["commits"], "plan.commits")
+    unique_ids(p["commits"], "plan-commits.commits")
     d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
     for c in p["commits"]:
         bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]

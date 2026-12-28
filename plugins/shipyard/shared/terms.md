@@ -8,7 +8,7 @@ Use each term only with the meaning given here.
 - **decision** (D1, D2, ...): a choice that the grill made. The user can change it through the grill until the first planned commit. After that, it is fixed.
 - **criterion** (AC1, ...): an acceptance criterion. Each criterion names the test that proves it.
 - **plan**: the list of commits for the issue.
-- **approval**: the user's yes to the stored `grill.json` or `plan.json`. `sy approve` records it in the file's `approved`, and `sy put` removes it. A stale plan is not approved.
+- **approval**: the user's yes to the stored `grill.json` or `plan-commits.json`. `sy approve` records it in the file's `approved`, and `sy put` removes it. A stale plan is not approved.
 - **commit** (C1, ...): one plan entry, and the one git commit that you make from it.
 - **fork point**: the commit where the issue branch left the base branch. `sy` finds it again on each command, so the user can rebase the branch onto the base branch, or merge the base branch into it, at any time. A merge from the base branch needs no entry.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.
@@ -20,6 +20,6 @@ Use each term only with the meaning given here.
 - **fix commit**: a commit outside the plan that fixes one or more findings that the user named, or a failed final check. Its entry names each of them in `fixes` (`R<n>`, or `check <name>`), and has no `plan`. The next review round checks each finding's claim; the check passing proves the other. A failed commit check needs no fix commit: fix it in the same commit.
 - **commit made by hand**: a commit with no ID of the issue. It has no entry, and `sy progress` lists it in `by_hand`.
 - **fix run**: a run of implement that makes fix commits for the findings that the user names, in place of the planned commits. Its mode (`autonomous` or `user-review`) works as in a planned run.
-- **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan.json`. Each stage file has one owner.
+- **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan-commits.json`. Each stage file has one owner.
 - **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: the `file://` URL that `sy render --issue <n>` prints. Give it on its own line, not in backticks, so the terminal makes it a link.
 - **sy**: `python3 <plugin root>/scripts/sy.py`.

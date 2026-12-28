@@ -76,7 +76,7 @@ def stages(grill, plan, plan_stale, review, stop, prog):
     plan_ok = bool(plan and plan.get("approved") and not plan_stale)
     out = [("grill", "Grill", "done" if grill else "not_started",
             f"{len(grill['decisions'])} decisions, {approval_text(grill_ok)}" if grill else "", grill_ok),
-           ("plan", "Plan", ("stale" if plan_stale else "done") if plan else "not_started",
+           ("plan-commits", "Plan commits", ("stale" if plan_stale else "done") if plan else "not_started",
             f"{len(plan['commits'])} commits, {approval_text(plan_ok)}" if plan else "", plan_ok)]
     n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
     st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"

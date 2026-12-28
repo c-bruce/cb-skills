@@ -152,8 +152,8 @@ def risks(g):
 def commits(plan, approved, prog, repo):
     o = ["<h2>Commits</h2>"]
     if not plan:
-        return o + [not_yet("Plan")]
-    o.append(approval("Plan", approved))
+        return o + [not_yet("Plan commits")]
+    o.append(approval("Planned commits", approved))
     plan_c = {c["id"]: c for c in plan["commits"]}
     sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
     dev_lines = lambda dvs: "".join(f"<div class='small'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
@@ -237,7 +237,7 @@ def footer():
 def render(files, prog, st):
     """files: the issue's stage files by kind (work, grill, plan, review, stop; None if absent).
     prog: the `sy progress` result. st: the stage states from status.stages."""
-    work, g, plan, rv, stop = (files.get(k) for k in ("work", "grill", "plan", "review", "stop"))
+    work, g, plan, rv, stop = (files.get(k) for k in ("work", "grill", "plan-commits", "review", "stop"))
     iss = work["issue"]
     last = rv["rounds"][-1] if rv else None
     findings = sorted(open_findings(rv), key=lambda f: (SEV_ORDER[f["severity"]], f["id"])) if rv else []
@@ -256,7 +256,7 @@ def render(files, prog, st):
         *criteria(g, cov),
         *out_of_scope(g),
         *risks(g),
-        *commits(plan, approved["plan"], prog, iss["repo"]),
+        *commits(plan, approved["plan-commits"], prog, iss["repo"]),
         *deviations(plan, devs),
         *review(rv, findings),
         *checks(work),

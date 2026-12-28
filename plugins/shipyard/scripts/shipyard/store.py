@@ -7,7 +7,7 @@ from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
-STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.PlanCommits,
+STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan-commits": schemas.PlanCommits,
           "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop}
 
 
@@ -105,7 +105,8 @@ def changed_inputs(d, data):
 
 def refuse_stale_plan(d, plan):
     if changed_inputs(d, plan):
-        raise ShipyardError("plan.json is stale: grill.json changed after it was made. Plan the commits again first")
+        raise ShipyardError("plan-commits.json is stale: grill.json changed after it was made. "
+                            "Plan the commits again first")
 
 
 def config_checks(root):
@@ -133,7 +134,7 @@ def entries(d):
 
 def progress(d):
     """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and plan."""
-    work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
+    work, plan, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
     prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
@@ -143,5 +144,5 @@ def progress(d):
 
 def stages(d, prog):
     """The state of each stage of the issue."""
-    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
+    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan-commits", "review", "stop"))
     return status.stages(g, plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)

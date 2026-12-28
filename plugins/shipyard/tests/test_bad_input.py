@@ -28,7 +28,7 @@ class BadInput(FlowCase):
                       self.sy("status", "--issue", "10", ok=False))
         self.sy("init", "--issue", "10", "--force", "--check", "test=make test")
         self.assertEqual(json.loads(read(p)), work)
-        self.assertEqual(self.status()["plan"], "done")
+        self.assertEqual(self.status()["plan-commits"], "done")
 
     def test_bad_config_and_dirty_tree(self):
         self.write(".shipyard.json", json.dumps({"checks": [], "protect": []}))

@@ -9,8 +9,8 @@ PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 PLUGIN_PATH = re.compile(r"<plugin root>/([\w/.-]*\w)")
 OLD_TRAILER = re.compile(r"\btrailers?\b|\b(Plan|TDD|Deviation|Fixes|Reviewed-by|Refs):(?!\*)", re.I)  # not the bold **TDD:**
 DOCS = ("skills/**/*.md", "shared/*.md", "agents/*.md", "README.md", "../../README.md")
-STORES = {"grill": "grill", "plan-commits": "plan", "review": "review"}  # the kind that each skill stores with sy put
-APPROVES = {"grill": "grill", "plan-commits": "plan"}
+STORES = {"grill": "grill", "plan-commits": "plan-commits", "review": "review"}  # the kind that each skill stores with sy put
+APPROVES = {"grill": "grill", "plan-commits": "plan-commits"}
 READ_FIRST = "Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first."
 
 
@@ -71,6 +71,11 @@ class Shared(unittest.TestCase):
                 found = [line.strip() for line in f if OLD_TRAILER.search(line)]
             with self.subTest(file=os.path.relpath(file, PLUGIN)):
                 self.assertEqual(found, [])
+
+    def test_no_file_names_the_old_plan_stage(self):
+        for file in plugin_files():
+            with open(file, encoding="utf-8") as f, self.subTest(file=os.path.relpath(file, PLUGIN)):
+                self.assertNotRegex(f.read(), r"\bplan\.json\b|\bsy (put|approve|template) plan\b(?!-)|shipyard/plan@")
 
 
 if __name__ == "__main__":

@@ -40,8 +40,8 @@ class Review(FlowCase):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         refused("grill.json")
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        refused("plan.json")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")  # not approved
+        refused("plan-commits.json")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")  # not approved
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
@@ -53,7 +53,7 @@ class Review(FlowCase):
         with open(p, "w", encoding="utf-8") as f:
             json.dump(g, f)
         self.sy("put", "grill", p, "--issue", "10")
-        self.assertIn("plan.json is stale", self.sy("packet", "--issue", "10", ok=False))
+        self.assertIn("plan-commits.json is stale", self.sy("packet", "--issue", "10", ok=False))
 
     def test_tree_changed_during_review(self):
         self.start()
