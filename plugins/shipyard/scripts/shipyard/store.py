@@ -103,8 +103,8 @@ def changed_inputs(d, data):
     return [name for name, h in (data.get("inputs") or {}).items() if content_hash(d, name[:-5]) != h]
 
 
-def refuse_stale_plan(d, plan):
-    if changed_inputs(d, plan):
+def refuse_stale_planned_commits(d, planned_commits):
+    if changed_inputs(d, planned_commits):
         raise ShipyardError("plan-commits.json is stale: grill.json changed after it was made. "
                             "Plan the commits again first")
 
@@ -134,15 +134,16 @@ def entries(d):
 
 def progress(d):
     """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and planned commits."""
-    work, plan, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
+    work, planned_commits, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
-    prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
-                                review["rounds"][-1]["range"]["head_sha"] if review else None)
+    prog = status.match_entries(issue, planned_commits, entries(d), git.commits(base_sha) if planned_commits else [],
+                                git.head(), review["rounds"][-1]["range"]["head_sha"] if review else None)
     return {"base_sha": base_sha, **prog}
 
 
 def stages(d, prog):
     """The state of each stage of the issue."""
-    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan-commits", "review", "stop"))
-    return status.stages(g, plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)
+    g, planned_commits, rv, stop = (load(d, k) for k in ("grill", "plan-commits", "review", "stop"))
+    planned_stale = bool(planned_commits and changed_inputs(d, planned_commits))
+    return status.stages(g, planned_commits, planned_stale, rv, stop, prog)

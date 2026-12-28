@@ -19,8 +19,8 @@ def cmd_record(a):
     d = issue_dir(a.issue)
     draft = read_json(a.file)
     with locked(d):
-        work, plan = load(d, "work", required=True), load(d, "plan-commits", required=True)
-        validate_entry(draft, plan, load(d, "review"), store.final_checks(work))
+        work, planned_commits = load(d, "work", required=True), load(d, "plan-commits", required=True)
+        validate_entry(draft, planned_commits, load(d, "review"), store.final_checks(work))
         entries = store.entries(d)
         taken = [e["id"] for e in entries]
         if a.id:
@@ -50,14 +50,14 @@ def cmd_progress(a):
 def cmd_stop(a):
     d = issue_dir(a.issue)
     with locked(d):
-        plan = load(d, "plan-commits", required=True)
+        planned_commits = load(d, "plan-commits", required=True)
         if a.clear:
             if store.remove(d, "stop"):
                 report.write(d)
             return
         if not a.reason:
             raise ShipyardError("give --reason, or --clear")
-        if a.commit and a.commit not in {c["id"] for c in plan["commits"]}:
+        if a.commit and a.commit not in {c["id"] for c in planned_commits["commits"]}:
             raise ShipyardError(f"{a.commit} is not one of the planned commits")
         if a.finding and a.finding not in {f["id"] for f in findings.open_findings(load(d, "review", required=True))}:
             raise ShipyardError(f"{a.finding} is not an open finding in review.json")

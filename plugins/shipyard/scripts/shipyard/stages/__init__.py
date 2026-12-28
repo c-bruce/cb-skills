@@ -29,7 +29,7 @@ def cmd_approve(a):
         load(d, "work", required=True)
         data = load(d, a.kind, required=True)
         if a.kind == "plan-commits":
-            store.refuse_stale_plan(d, data)
+            store.refuse_stale_planned_commits(d, data)
         store.save(d, a.kind, {**data, "approved": True})
         report.write(d)
     print(os.path.join(d, f"{a.kind}.json"))

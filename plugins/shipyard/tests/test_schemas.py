@@ -38,10 +38,10 @@ class Grill(unittest.TestCase):
 
 class PlanCommits(unittest.TestCase):
     def setUp(self):
-        self.grill, self.plan = fixture("grill.json"), fixture("plan-commits.json")
+        self.grill, self.planned_commits = fixture("grill.json"), fixture("plan-commits.json")
 
     def test_valid(self):
-        s.validate_plan_commits(self.plan, self.grill)
+        s.validate_plan_commits(self.planned_commits, self.grill)
 
     def test_uncovered(self):
         with self.assertRaisesRegex(ShipyardError, "no commit covers"):
@@ -51,7 +51,7 @@ class PlanCommits(unittest.TestCase):
         for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), r"plan-commits\.commits\[0\]\.tdd: 'maybe' does not match"),
                               (lambda p: p["commits"][0]["decisions"].append("D9"), "unknown ids: D9"),
                               (lambda p: p.update(commits=[]), "one or more commits")]:
-            bad = copy.deepcopy(self.plan)
+            bad = copy.deepcopy(self.planned_commits)
             change(bad)
             with self.assertRaisesRegex(ShipyardError, error):
                 s.validate_plan_commits(bad, self.grill)
@@ -111,12 +111,12 @@ class Entry(unittest.TestCase):
 class Review(unittest.TestCase):
     """The reviewer's answer (validate_review) and the review after the answer is merged (validate_round)."""
     def setUp(self):
-        self.grill, self.plan, self.review = fixture("grill.json"), fixture("plan-commits.json"), fixture("review.json")
+        self.grill, self.planned_commits, self.review = fixture("grill.json"), fixture("plan-commits.json"), fixture("review.json")
         self.r1 = findings.merge(None, self.review, RANGE)  # R1 important on AC2, R2 nit, both open
 
     def check(self, r, error, prior=None):
         with self.assertRaisesRegex(ShipyardError, error):
-            s.validate_review(r, self.plan, self.grill, prior)
+            s.validate_review(r, self.planned_commits, self.grill, prior)
 
     def check_round(self, r, error, prior=None):
         with self.assertRaisesRegex(ShipyardError, error):
@@ -130,7 +130,7 @@ class Review(unittest.TestCase):
         return r
 
     def test_valid(self):
-        s.validate_review(self.review, self.plan, self.grill)
+        s.validate_review(self.review, self.planned_commits, self.grill)
         s.validate_round(self.r1)
 
     def test_plan_adherence_required(self):
@@ -178,7 +178,7 @@ class Review(unittest.TestCase):
         self.check(r, r"review\.findings\[0\]\.line must be int, not bool")
 
     def test_every_open_finding_needs_a_state(self):
-        s.validate_review(self.again(R1="open", R2="fixed"), self.plan, self.grill, self.r1)
+        s.validate_review(self.again(R1="open", R2="fixed"), self.planned_commits, self.grill, self.r1)
         self.check(self.again(R1="open"), "previous needs a state.*missing: R2", self.r1)
         self.check(self.again(R1="open", R2="open", R9="fixed"), "R9 is not an open finding", self.r1)
         self.check(self.again(R1="open"), "R1 is not an open finding")
@@ -224,7 +224,7 @@ class Review(unittest.TestCase):
                 r["previous"] = [{"id": i, "state": e[0], "by": e[1], "evidence": "..."}
                                  for i, e in zip(("R1", "R2", "R3", "R9"), picks) if e]
                 try:
-                    s.validate_review(r, self.plan, self.grill, prior)
+                    s.validate_review(r, self.planned_commits, self.grill, prior)
                 except ShipyardError:
                     continue
                 try:
@@ -334,11 +334,11 @@ class Formats(unittest.TestCase):
         s.load(s.Review, {"schema": "shipyard/review@1", **r1}, "review")
 
     def test_tdd(self):
-        plan = fixture("plan-commits.json")
+        planned_commits = fixture("plan-commits.json")
         for tdd in ("maybe", "n/a:", "expected ", "expected\n"):
-            plan["commits"][0]["tdd"] = tdd
+            planned_commits["commits"][0]["tdd"] = tdd
             with self.assertRaisesRegex(ShipyardError, r"plan-commits\.commits\[0\]\.tdd: .* does not match"):
-                s.load(s.PlanCommitsDraft, plan, "plan-commits")
+                s.load(s.PlanCommitsDraft, planned_commits, "plan-commits")
 
 
 class OldKeys(unittest.TestCase):

@@ -7,11 +7,11 @@ from shipyard.git import parse_log  # noqa: E402
 from shipyard.status import match_entries, stages  # noqa: E402
 
 with open(os.path.join(HERE, "fixtures", "inputs", "plan-commits.json"), encoding="utf-8") as f:
-    PLAN = json.load(f)  # C1 then C2
+    PLANNED_COMMITS = json.load(f)  # C1 then C2
 
 
-def entry(eid, plan=None, fixes=(), **more):
-    return {"id": eid, "planned_commit": plan, "fixes": list(fixes), "tdd": "red-seen", "deviations": [], "reviewed_by": None,
+def entry(eid, planned_commit=None, fixes=(), **more):
+    return {"id": eid, "planned_commit": planned_commit, "fixes": list(fixes), "tdd": "red-seen", "deviations": [], "reviewed_by": None,
             **more}
 
 
@@ -23,14 +23,14 @@ E1, E2 = entry("10-c1", "C1"), entry("10-c2", "C2")
 FIRST, SECOND = commit(1, "10-c1"), commit(2, "10-c2")
 
 
-def match(commits, *fixes, plan=PLAN, reviewed=None):
-    return match_entries(10, plan, [E1, E2, *fixes], commits, "h", reviewed)
+def match(commits, *fixes, planned_commits=PLANNED_COMMITS, reviewed=None):
+    return match_entries(10, planned_commits, [E1, E2, *fixes], commits, "h", reviewed)
 
 
 class Entries(unittest.TestCase):
     """Commits matched to the entries of issue 10."""
     def test_no_plan(self):
-        self.assertEqual(match([commit(1)], plan=None),
+        self.assertEqual(match([commit(1)], planned_commits=None),
                          {"head": "h", "next": None, "commits": [], "extra": [], "by_hand": [], "merges": [],
                           "errors": [], "fixed_since_review": []})
 
@@ -41,7 +41,7 @@ class Entries(unittest.TestCase):
     def test_record(self):
         deviations = [{"impact": "flag", "what": "Changed the API.", "why": "AC2."}]
         e1 = entry("10-c1", "C1", tdd="n/a: glue", deviations=deviations, reviewed_by="Jane <j@x>")
-        p = match_entries(10, PLAN, [e1], [FIRST], "h")
+        p = match_entries(10, PLANNED_COMMITS, [e1], [FIRST], "h")
         self.assertEqual(p["commits"], [
             {"id": "C1", "sha": FIRST["sha"], "subject": "commit 1", "entry": "10-c1", "tdd": "n/a: glue",
              "deviations": deviations, "reviewed_by": "Jane <j@x>"}, {"id": "C2", "sha": None}])
@@ -132,9 +132,9 @@ GRILL = {"decisions": [{}], "acceptance": [], "approved": True}
 REVIEW = {"rounds": [{"n": 1, "range": {"head_sha": "h"}, "questions": []}], "findings": []}
 
 
-def states(plan=PLAN, plan_stale=False, review=None, stop=None, commits=()):
-    prog = match(commits, plan=plan)
-    return {k: st for k, _, st, _, _ in stages(GRILL, plan, plan_stale, review, stop, prog)}
+def states(planned_commits=PLANNED_COMMITS, planned_stale=False, review=None, stop=None, commits=()):
+    prog = match(commits, planned_commits=planned_commits)
+    return {k: st for k, _, st, _, _ in stages(GRILL, planned_commits, planned_stale, review, stop, prog)}
 
 
 class Stages(unittest.TestCase):
@@ -145,23 +145,25 @@ class Stages(unittest.TestCase):
         self.assertEqual(states(stop={"reason": "x"}, commits=[FIRST])["implement"], "stopped")
 
     def test_stale(self):
-        self.assertEqual(states(plan_stale=True)["plan-commits"], "stale")
+        self.assertEqual(states(planned_stale=True)["plan-commits"], "stale")
         self.assertEqual(states(review=REVIEW)["review"], "done")
         self.assertEqual(states(review={**REVIEW, "rounds": [{**REVIEW["rounds"][0], "range": {"head_sha": "old"}}]})["review"], "stale")
 
     def test_approval(self):
-        def shown(grill=GRILL, plan=PLAN, plan_stale=False):
+        def shown(grill=GRILL, planned_commits=PLANNED_COMMITS, planned_stale=False):
             """The detail and the approval of the grill and the planned commits."""
-            return [s[3:] for s in stages(grill, plan, plan_stale, None, None, match([], plan=plan))[:2]]
-        approved = {**PLAN, "approved": True}
-        self.assertEqual(shown(plan=approved), [("1 decisions, approved", True), ("2 commits, approved", True)])
-        self.assertEqual(shown(grill={**GRILL, "approved": False}, plan={**PLAN, "approved": False}),
+            prog = match([], planned_commits=planned_commits)
+            return [s[3:] for s in stages(grill, planned_commits, planned_stale, None, None, prog)[:2]]
+        approved = {**PLANNED_COMMITS, "approved": True}
+        self.assertEqual(shown(planned_commits=approved), [("1 decisions, approved", True), ("2 commits, approved", True)])
+        not_approved = {**PLANNED_COMMITS, "approved": False}
+        self.assertEqual(shown(grill={**GRILL, "approved": False}, planned_commits=not_approved),
                          [("1 decisions, not approved", False), ("2 commits, not approved", False)])
-        self.assertEqual(shown(plan=approved, plan_stale=True)[1], ("2 commits, not approved", False))
-        self.assertEqual(shown(grill=None, plan=None), [("", False), ("", False)])
+        self.assertEqual(shown(planned_commits=approved, planned_stale=True)[1], ("2 commits, not approved", False))
+        self.assertEqual(shown(grill=None, planned_commits=None), [("", False), ("", False)])
 
     def test_nothing_yet(self):
-        self.assertEqual(states(plan=None), {"grill": "done", "plan-commits": "not_started", "implement": "not_started",
+        self.assertEqual(states(planned_commits=None), {"grill": "done", "plan-commits": "not_started", "implement": "not_started",
                                              "review": "not_started"})
 
 

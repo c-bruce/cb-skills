@@ -66,7 +66,7 @@ class Implement(FlowCase):
         self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
         self.sy("stop", "--issue", "10", "--clear")
         self.assertEqual(self.status()["implement"], "not_started")
-        # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
+        # A fix run stops on a finding: an open one in review.json, never with a planned commit as well.
         self.assertIn("review.json does not exist",
                       self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
         self.commit("feat: C1", "C1")

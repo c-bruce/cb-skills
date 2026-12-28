@@ -27,9 +27,9 @@ class Approve(FlowCase):
 
     def test_put_has_no_approved_option(self):
         self.start()
-        plan = os.path.join(FIX, "plan-commits.json")
+        planned_commits = os.path.join(FIX, "plan-commits.json")
         self.assertIn("unrecognized arguments: --approved",
-                      self.sy("put", "plan-commits", plan, "--issue", "10", "--approved", ok=False))
+                      self.sy("put", "plan-commits", planned_commits, "--issue", "10", "--approved", ok=False))
 
     def test_refusals(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")

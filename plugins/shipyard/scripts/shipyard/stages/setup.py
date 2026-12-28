@@ -38,11 +38,11 @@ def cmd_init(a):
 
 def cmd_status(a):
     d = issue_dir(a.issue)
-    plan, stop = load(d, "plan-commits"), load(d, "stop")
+    planned_commits, stop = load(d, "plan-commits"), load(d, "stop")
     out = {k: {"state": st, **({} if approved is None else {"approved": approved})}
            for k, _, st, _, approved in store.stages(d, store.progress(d))}
     if out["plan-commits"]["state"] == "stale":
-        out["plan-commits"]["changed"] = changed_inputs(d, plan)
+        out["plan-commits"]["changed"] = changed_inputs(d, planned_commits)
     if stop:
         out["implement"]["reason"] = stop["reason"]
     print(json.dumps(out, indent=2))

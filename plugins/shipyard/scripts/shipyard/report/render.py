@@ -89,9 +89,9 @@ def stage_steps(st):
         for i, (_, label, s, det, _) in enumerate(st)) + "</ol>"]
 
 
-def stats(g, plan, prog, devs, cov, findings):
+def stats(g, planned_commits, prog, devs, cov, findings):
     ac = g["acceptance"] if g else []
-    done_n, n_c = sum(1 for c in prog["commits"] if c["sha"]), len(plan["commits"]) if plan else 0
+    done_n, n_c = sum(1 for c in prog["commits"] if c["sha"]), len(planned_commits["commits"]) if planned_commits else 0
     sev_n = {k: sum(1 for f in findings if f["severity"] == k) for k in SEV_ORDER}
     stat = lambda v, label, cls="": f'<div class="stat"><b class="{cls}">{v}</b><span>{label}</span></div>'
     return ['<div class="grid">' + stat(len(g["decisions"]) if g else 0, "Decisions")
@@ -149,18 +149,18 @@ def risks(g):
     return [bullet_card("Risks", g["risks"])] if g and g["risks"] else []
 
 
-def commits(plan, approved, prog, repo):
+def commits(planned_commits, approved, prog, repo):
     o = ["<h2>Commits</h2>"]
-    if not plan:
+    if not planned_commits:
         return o + [not_yet("Plan commits")]
     o.append(approval("Planned commits", approved))
-    plan_c = {c["id"]: c for c in plan["commits"]}
+    planned_by_id = {c["id"]: c for c in planned_commits["commits"]}
     sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
     dev_lines = lambda dvs: "".join(f"<div class='small'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
     tdd_cell = lambda tdd: pill("Red seen", "s-ready") if tdd == "red-seen" else f"<span class='mute'>{e(tdd)}</span>"
     rows = []
     for c in prog["commits"]:
-        pc = plan_c[c["id"]]
+        pc = planned_by_id[c["id"]]
         rows.append([
             f"<span class='sid'>{e(c['id'])}</span>",
             f"<b>{e(pc['title'])}</b><div class='mute small'>{e(pc['why'])}</div>"
@@ -184,8 +184,8 @@ def commits(plan, approved, prog, repo):
     return o
 
 
-def deviations(plan, devs):
-    if not plan or not devs:
+def deviations(planned_commits, devs):
+    if not planned_commits or not devs:
         return []
     return ["<h2>Deviations</h2>" + table(["Commit", "What changed", "Why", "Impact"], [
         [f"<span class='sid'>{e(i)}</span>", lines(x["what"]), lines(x["why"], "lines mute"),
@@ -235,9 +235,9 @@ def footer():
 
 
 def render(files, prog, st):
-    """files: the issue's stage files by kind (work, grill, plan, review, stop; None if absent).
+    """files: the issue's stage files by kind (work, grill, plan-commits, review, stop; None if absent).
     prog: the `sy progress` result. st: the stage states from status.stages."""
-    work, g, plan, rv, stop = (files.get(k) for k in ("work", "grill", "plan-commits", "review", "stop"))
+    work, g, planned_commits, rv, stop = (files.get(k) for k in ("work", "grill", "plan-commits", "review", "stop"))
     iss = work["issue"]
     last = rv["rounds"][-1] if rv else None
     findings = sorted(open_findings(rv), key=lambda f: (SEV_ORDER[f["severity"]], f["id"])) if rv else []
@@ -250,14 +250,14 @@ def render(files, prog, st):
     body = [
         *header(work, prog, stop),
         *stage_steps(st),
-        *stats(g, plan, prog, devs, cov, findings),
+        *stats(g, planned_commits, prog, devs, cov, findings),
         *attention(st, findings, devs, last["questions"] if rv else []),
         *specification(g, approved["grill"]),
         *criteria(g, cov),
         *out_of_scope(g),
         *risks(g),
-        *commits(plan, approved["plan-commits"], prog, iss["repo"]),
-        *deviations(plan, devs),
+        *commits(planned_commits, approved["plan-commits"], prog, iss["repo"]),
+        *deviations(planned_commits, devs),
         *review(rv, findings),
         *checks(work),
         *footer(),

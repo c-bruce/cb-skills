@@ -69,10 +69,10 @@ class FlowCase(unittest.TestCase):
     def entries(self):
         return json.loads(read(os.path.join(self.d, "implement.json")))["entries"]
 
-    def commit(self, subject, plan=None, fixes=(), end="", **entry):
+    def commit(self, subject, planned_commit=None, fixes=(), end="", **entry):
         """Record and make a commit for a planned commit or for fixes. With neither, it is a commit made by hand.
         end: text after the ID line."""
-        line = self.record(planned_commit=plan, fixes=list(fixes), **entry) if plan or fixes else ""
+        line = self.record(planned_commit=planned_commit, fixes=list(fixes), **entry) if planned_commit or fixes else ""
         with open(os.path.join(self.repo, "a.txt"), "a") as f:
             f.write(subject + "\n")
         self.git("add", "a.txt")
@@ -112,5 +112,5 @@ class FlowCase(unittest.TestCase):
         self.git("branch", "-qf", "main", "main~1")
 
     def planned(self):
-        """The plan commits that sy progress matches, which must have no errors."""
+        """The planned commits that sy progress matches, which must have no errors."""
         return [(c["id"], c.get("subject")) for c in self.progress()["commits"]]

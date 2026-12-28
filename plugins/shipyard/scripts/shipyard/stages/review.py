@@ -35,8 +35,8 @@ def cmd_packet(a):
     d = issue_dir(a.issue)
     work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
-        grill, plan = needed(d, "grill"), needed(d, "plan-commits")
-        store.refuse_stale_plan(d, plan)
+        grill, planned_commits = needed(d, "grill"), needed(d, "plan-commits")
+        store.refuse_stale_planned_commits(d, planned_commits)
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")
         prog, stop = store.progress(d), load(d, "stop")
@@ -46,10 +46,10 @@ def cmd_packet(a):
             raise ShipyardError("the commits have problems; run sy progress to see them")
         if prog["next"]:
             raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
-        titles = {c["id"]: c["title"] for c in plan["commits"]}
+        titles = {c["id"]: c["title"] for c in planned_commits["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
-               "grill": strip(grill), "planned_commits": strip(plan),
+               "grill": strip(grill), "planned_commits": strip(planned_commits),
                "previous_findings": earlier(load(d, "review"), prog),
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},

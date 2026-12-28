@@ -15,7 +15,7 @@ def issue_ids(commit, issue):
     return [i for i in commit["ids"] if i.startswith(f"{issue}-")]
 
 
-def match_entries(issue, plan, entries, commits, head, reviewed=None):
+def match_entries(issue, planned_commits, entries, commits, head, reviewed=None):
     """Match commits (oldest first, each {sha, parents, subject, ids}) to the entries of implement.json, and
     through them to the planned commits. Returns the `sy progress` result.
     commits: each planned commit, with a null sha until it is made. extra: the fix commits. by_hand: the commits with no
@@ -24,9 +24,10 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
     fix after it; it stays empty when reviewed is not on the branch, so no claim is skipped by mistake."""
     out = {"head": head, "next": None, "commits": [], "extra": [], "by_hand": [], "merges": [], "errors": [],
            "fixed_since_review": []}
-    if not plan:
+    if not planned_commits:
         return out
-    order, shas, by_id = [c["id"] for c in plan["commits"]], {c["sha"] for c in commits}, {e["id"]: e for e in entries}
+    order, shas = [c["id"] for c in planned_commits["commits"]], {c["sha"] for c in commits}
+    by_id = {e["id"]: e for e in entries}
     planned, id_at, errors, after = {}, {}, out["errors"], False
     for c in commits:
         what, at = {"sha": c["sha"], "subject": c["subject"]}, f"{c['sha'][:7]} {c['subject']!r}"
@@ -69,15 +70,16 @@ def approval_text(approved):
     return "approved" if approved else "not approved"
 
 
-def stages(grill, plan, plan_stale, review, stop, prog):
+def stages(grill, planned_commits, planned_stale, review, stop, prog):
     """Each stage as (key, label, state, detail, approved). approved is None for a stage that needs no approval, and
-    False for stale planned commits. plan_stale: whether grill.json changed after they were made."""
+    False for stale planned commits. planned_stale: whether grill.json changed after they were made."""
     grill_ok = bool(grill and grill.get("approved"))
-    plan_ok = bool(plan and plan.get("approved") and not plan_stale)
+    planned_ok = bool(planned_commits and planned_commits.get("approved") and not planned_stale)
     out = [("grill", "Grill", "done" if grill else "not_started",
             f"{len(grill['decisions'])} decisions, {approval_text(grill_ok)}" if grill else "", grill_ok),
-           ("plan-commits", "Plan commits", ("stale" if plan_stale else "done") if plan else "not_started",
-            f"{len(plan['commits'])} commits, {approval_text(plan_ok)}" if plan else "", plan_ok)]
+           ("plan-commits", "Plan commits", ("stale" if planned_stale else "done") if planned_commits else "not_started",
+            f"{len(planned_commits['commits'])} commits, {approval_text(planned_ok)}" if planned_commits else "",
+            planned_ok)]
     n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
     st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
     out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else "", None))
