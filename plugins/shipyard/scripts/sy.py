@@ -20,6 +20,8 @@ def main():
     put = sub("put", stages.cmd_put, f"validate and store a stage file: {', '.join(stages.PUT)}")
     put.add_argument("kind", choices=list(stages.PUT))
     put.add_argument("file")
+    sub("approve", stages.cmd_approve, "record that the user approved a stage file").add_argument(
+        "kind", choices=stages.APPROVABLE)
     for m in stages.MODULES:
         if hasattr(m, "register"):
             m.register(sub, put)

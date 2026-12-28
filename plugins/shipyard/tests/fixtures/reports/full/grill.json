@@ -32,5 +32,6 @@
   ],
   "risks": [
     "ASTC formats may be missing from the table"
-  ]
+  ],
+  "approved": true
 }

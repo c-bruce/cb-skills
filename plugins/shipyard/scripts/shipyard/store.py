@@ -85,21 +85,27 @@ def archive_names(d, kinds):
     return {kind: f"{kind}-{k}.json" for kind in kinds if os.path.exists(os.path.join(d, f"{kind}.json"))}
 
 
-def file_hash(d, kind):
+def content_hash(d, kind):
+    """The hash of a stage file without its approval, so that approving a file does not change the hash."""
     p = os.path.join(d, f"{kind}.json")
     if not os.path.exists(p):
         return None
-    with open(p, "rb") as f:
-        return "sha256:" + hashlib.sha256(f.read()).hexdigest()
+    content = {k: v for k, v in read_json(p).items() if k != "approved"}
+    return "sha256:" + hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
 def input_hashes(d, kinds):
-    return {f"{k}.json": h for k in kinds if (h := file_hash(d, k))}
+    return {f"{k}.json": h for k in kinds if (h := content_hash(d, k))}
 
 
 def changed_inputs(d, data):
     """The input files that changed after data was saved."""
-    return [name for name, h in (data.get("inputs") or {}).items() if file_hash(d, name[:-5]) != h]
+    return [name for name, h in (data.get("inputs") or {}).items() if content_hash(d, name[:-5]) != h]
+
+
+def refuse_stale_plan(d, plan):
+    if changed_inputs(d, plan):
+        raise ShipyardError("plan.json is stale: grill.json changed after it was made. Plan the commits again first")
 
 
 def config_checks(root):

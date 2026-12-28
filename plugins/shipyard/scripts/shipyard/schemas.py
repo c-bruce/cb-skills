@@ -159,6 +159,7 @@ class GrillDraft:
 @dataclass
 class Grill(GrillDraft):
     schema: Literal[SCHEMA["grill"]]
+    approved: bool
 
 
 @dataclass

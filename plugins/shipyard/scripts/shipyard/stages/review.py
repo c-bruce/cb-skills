@@ -36,8 +36,7 @@ def cmd_packet(a):
     work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
         grill, plan = needed(d, "grill"), needed(d, "plan")
-        if store.changed_inputs(d, plan):
-            raise ShipyardError("plan.json is stale: grill.json changed after it was made. Plan the commits again first")
+        store.refuse_stale_plan(d, plan)
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")
         prog, stop = store.progress(d), load(d, "stop")
