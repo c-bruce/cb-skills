@@ -35,7 +35,7 @@ class Entries(unittest.TestCase):
                           "errors": [], "fixed_since_review": []})
 
     def test_next(self):
-        """An entry with no commit leaves its plan commit as next."""
+        """An entry with no commit leaves its planned commit as next."""
         self.assertEqual([match(commits)["next"] for commits in ([], [FIRST], [FIRST, SECOND])], ["C1", "C2", None])
 
     def test_record(self):
@@ -90,8 +90,8 @@ class Entries(unittest.TestCase):
         for commits, error in [([FIRST, commit(2, "10-zz")], f"{at(2)}: implement.json has no entry 10-zz"),
                                ([FIRST, commit(2, "10-c1")], f"{at(1)} and {at(2)} both have the ID 10-c1"),
                                ([FIRST, commit(2, "10-again")], f"{at(2)}: C1 already has commit {FIRST['sha'][:7]}"),
-                               ([SECOND, FIRST], f"{at(2)}: C2 is out of plan order; the next commit in the plan is C1"),
-                               ([FIRST, commit(2, "10-old")], f"{at(2)}: C9 is not in the plan")]:
+                               ([SECOND, FIRST], f"{at(2)}: C2 is out of order; the next planned commit is C1"),
+                               ([FIRST, commit(2, "10-old")], f"{at(2)}: C9 is not one of the planned commits")]:
             with self.subTest(error=error):
                 p = match(commits, entry("10-again", "C1"), entry("10-old", "C9"))
                 self.assertEqual(p["errors"][0], error)
@@ -151,7 +151,7 @@ class Stages(unittest.TestCase):
 
     def test_approval(self):
         def shown(grill=GRILL, plan=PLAN, plan_stale=False):
-            """The detail and the approval of the grill and the plan."""
+            """The detail and the approval of the grill and the planned commits."""
             return [s[3:] for s in stages(grill, plan, plan_stale, None, None, match([], plan=plan))[:2]]
         approved = {**PLAN, "approved": True}
         self.assertEqual(shown(plan=approved), [("1 decisions, approved", True), ("2 commits, approved", True)])

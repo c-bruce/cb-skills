@@ -133,7 +133,7 @@ def entries(d):
 
 
 def progress(d):
-    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and plan."""
+    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and planned commits."""
     work, plan, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)

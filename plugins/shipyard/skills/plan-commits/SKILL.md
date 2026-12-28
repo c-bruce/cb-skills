@@ -18,9 +18,9 @@ description: "Shipyard: plan the commits for a GitHub issue from its stored gril
 
 Read `grill.json`. Plan the commits as the `commit-planning` method says, with `grill.json` as the specification and the checks in `work.json` whose `when` is `commit` as the fast checks.
 
-Run `sy template plan-commits` to get the format, and write the plan to the draft `.shipyard/<n>/plan-commits.draft.json`: for each commit, its `files`, its `tdd` (`expected`, or `n/a:` and the reason), and the IDs of its decisions and criteria.
+Run `sy template plan-commits` to get the format, and write the planned commits to the draft `.shipyard/<n>/plan-commits.draft.json`: for each commit, its `files`, its `tdd` (`expected`, or `n/a:` and the reason), and the IDs of its decisions and criteria.
 
-## 3. Store the plan
+## 3. Store the planned commits
 
 Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. If the script rejects the draft, correct it and run the command again.
 
@@ -39,15 +39,15 @@ Show this summary of `plan-commits.json` as Markdown, outside any code block, wi
   - ...
 ```
 
-If the user asked for no approval, do not ask for it: the plan stays not approved. Otherwise, ask the user to approve the plan or say what to change:
+If the user asked for no approval, do not ask for it: the planned commits stay not approved. Otherwise, ask the user to approve them or say what to change:
 
-- **A change to the commits:** change the draft, run **Store the plan** again, and show the summary again.
+- **A change to the commits:** change the draft, run **Store the planned commits** again, and show the summary again.
 - **A change to the grill** (the outcome, a decision, a criterion, what is out of scope or a risk): name the decision to change, tell the user to run `/shipyard:grill #<n> change <D>`, and end.
 - **Approval:** run `sy approve plan-commits --issue <n>`.
 
 Done when the user approves the summary without changes, or at once when the user asked for no approval.
 
-Tell the user whether the plan is approved, where the report is, and that the next step is `/shipyard:implement #<n>`. Do not start it.
+Tell the user whether the planned commits are approved, where the report is, and that the next step is `/shipyard:implement #<n>`. Do not start it.
 
 ## Methods
 

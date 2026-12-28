@@ -97,7 +97,7 @@ class Flow(FlowCase):
                          [("R2", "accepted", "A Set is not worth it here.")])
         self.sy("resolve", "R2", "--reopen", "--issue", "10")
         self.assertEqual(json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]["state"], "open")
-        # A changed grill makes the plan stale.
+        # A changed grill makes the planned commits stale.
         g = json.loads(read(os.path.join(FIX, "grill.json")))
         g["outcome"] = "Changed."
         p = os.path.join(self.tmp, "g2.json")

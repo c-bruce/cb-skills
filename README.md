@@ -28,4 +28,4 @@ Update with `claude plugin marketplace update cb-skills`, then `claude plugin up
 | [`/shipyard:grill`](plugins/shipyard/skills/grill/SKILL.md) | Grill the user about an issue until the specification is settled. |
 | [`/shipyard:plan-commits`](plugins/shipyard/skills/plan-commits/SKILL.md) | Plan small, reviewable commits from the grill. |
 | [`/shipyard:implement`](plugins/shipyard/skills/implement/SKILL.md) | Make each planned commit, with TDD where it applies, and fix the review findings you name. |
-| [`/shipyard:review`](plugins/shipyard/skills/review/SKILL.md) | Review the branch against its grill and plan with a separate agent that has a fresh context. |
+| [`/shipyard:review`](plugins/shipyard/skills/review/SKILL.md) | Review the branch against its grill and planned commits with a separate agent that has a fresh context. |

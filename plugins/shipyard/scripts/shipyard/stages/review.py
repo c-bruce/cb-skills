@@ -23,11 +23,11 @@ def earlier(review, prog):
 
 
 def needed(d, kind):
-    """A stage file that the review needs. Shipyard reviews a branch against its grill and plan."""
+    """A stage file that the review needs. Shipyard reviews a branch against its grill and planned commits."""
     data = load(d, kind)
     if not data:
-        raise ShipyardError(f"Shipyard reviews a branch against its grill and plan, and {kind}.json does not exist for "
-                            f"this issue. To review a branch made outside Shipyard, use a general code review")
+        raise ShipyardError(f"Shipyard reviews a branch against its grill and planned commits, and {kind}.json does not "
+                            f"exist for this issue. To review a branch made outside Shipyard, use a general code review")
     return data
 
 

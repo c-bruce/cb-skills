@@ -76,7 +76,7 @@ class Entry(unittest.TestCase):
         deviation = {"impact": "minor", "what": "Renamed.", "why": "Clearer."}
         for change, error in [({"fixes": ["R1"]}, "either planned_commit or fixes"),
                               ({"planned_commit": None}, "either planned_commit or fixes"),
-                              ({"planned_commit": "C9"}, "C9 is not in the plan"),
+                              ({"planned_commit": "C9"}, "C9 is not one of the planned commits"),
                               ({"planned_commit": None, "fixes": ["R9"]}, "R9 is neither a finding"),
                               ({"planned_commit": None, "fixes": ["check test"]}, "check test is neither a finding in review.json nor a final check"),
                               ({"planned_commit": None, "fixes": ["R1, R2"]}, r"entry\.fixes\[0\]: .* does not match"),
@@ -134,7 +134,7 @@ class Review(unittest.TestCase):
         s.validate_round(self.r1)
 
     def test_plan_adherence_required(self):
-        """Every review has a plan, so plan_adherence is never null."""
+        """Every review has planned commits, so plan_adherence is never null."""
         self.check({**self.review, "plan_adherence": None}, r"review\.plan_adherence must be str")
 
     def test_verdict_is_not_in_the_answer(self):
@@ -163,7 +163,7 @@ class Review(unittest.TestCase):
     def test_findings(self):
         r = copy.deepcopy(self.review)
         r["findings"][0]["commit"] = "C9"
-        self.check(r, "commit C9 is not in the plan")
+        self.check(r, "commit C9 is not one of the planned commits")
         r = copy.deepcopy(self.review)
         r["findings"][0]["id"] = "R1"
         self.check(r, r"review\.findings\[0\]\.id: 'R1' does not match")

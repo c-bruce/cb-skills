@@ -30,7 +30,7 @@ def cmd_record(a):
         else:
             following = store.progress(d)["next"]
             if draft["planned_commit"] and draft["planned_commit"] != following:
-                raise ShipyardError(f"{draft['planned_commit']} is not the next commit in the plan, which is {following or 'none'}")
+                raise ShipyardError(f"{draft['planned_commit']} is not the next planned commit, which is {following or 'none'}")
             entries.append({"id": new_id(a.issue, taken), **draft})
         store.save(d, "implement", {"entries": entries})
         report.write(d)
@@ -58,7 +58,7 @@ def cmd_stop(a):
         if not a.reason:
             raise ShipyardError("give --reason, or --clear")
         if a.commit and a.commit not in {c["id"] for c in plan["commits"]}:
-            raise ShipyardError(f"no commit {a.commit} in the plan")
+            raise ShipyardError(f"{a.commit} is not one of the planned commits")
         if a.finding and a.finding not in {f["id"] for f in findings.open_findings(load(d, "review", required=True))}:
             raise ShipyardError(f"{a.finding} is not an open finding in review.json")
         store.save(d, "stop", {"commit": a.commit, "finding": a.finding, "reason": a.reason, "head_sha": git.head()})
@@ -94,11 +94,11 @@ def register(sub):
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")
-    sub("progress", cmd_progress, "match the branch's commits to the entries of implement.json and the plan")
+    sub("progress", cmd_progress, "match the branch's commits to the entries of implement.json and the planned commits")
     p = sub("stop", cmd_stop, "record why the implementation stopped, or --clear it")
     p.add_argument("--reason")
     on = p.add_mutually_exclusive_group()
-    on.add_argument("--commit", help="the plan commit in progress")
+    on.add_argument("--commit", help="the planned commit in progress")
     on.add_argument("--finding", help="the open finding that a fix run stopped on")
     p.add_argument("--clear", action="store_true")
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")

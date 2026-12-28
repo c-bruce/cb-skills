@@ -11,6 +11,8 @@ OLD_TRAILER = re.compile(r"\btrailers?\b|\b(Plan|TDD|Deviation|Fixes|Reviewed-by
 DOCS = ("skills/**/*.md", "shared/*.md", "agents/*.md", "README.md", "../../README.md")
 STORES = {"grill": "grill", "plan-commits": "plan-commits", "review": "review"}  # the kind that each skill stores with sy put
 APPROVES = {"grill": "grill", "plan-commits": "plan-commits"}
+PLAN_NOUN = re.compile(r"\b(a|an|the|this|its|each|every|no|stale|shipyard|commit|(grill|entries|specification) (and|or)( the)?) plan\b(?!-)"
+                       r"|\bplan (entry|commit|order|ID)\b", re.I)
 READ_FIRST = "Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first."
 
 
@@ -76,6 +78,19 @@ class Shared(unittest.TestCase):
         for file in plugin_files():
             with open(file, encoding="utf-8") as f, self.subTest(file=os.path.relpath(file, PLUGIN)):
                 self.assertNotRegex(f.read(), r"\bplan\.json\b|\bsy (put|approve|template) plan\b(?!-)|shipyard/plan@")
+
+    def test_docs_say_planned_commits(self):
+        """The docs, the messages and the comments use one term for the list of commits."""
+        with open(os.path.join(PLUGIN, "shared", "terms.md"), encoding="utf-8") as f:
+            terms = re.findall(r"^- \*\*(.+?)\*\*", f.read(), re.M)
+        self.assertIn("planned commits", terms)
+        self.assertNotIn("plan", terms)
+        for pattern in (*DOCS, "scripts/**/*.py", ".claude-plugin/*.json", "../../.claude-plugin/*.json"):
+            for file in sorted(glob.glob(os.path.join(PLUGIN, pattern), recursive=True)):
+                with open(file, encoding="utf-8") as f:
+                    found = [line.strip() for line in f if PLAN_NOUN.search(line)]
+                with self.subTest(file=os.path.relpath(file, PLUGIN)):
+                    self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

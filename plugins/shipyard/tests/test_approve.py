@@ -1,4 +1,4 @@
-"""The approval of the grill and the plan: sy approve sets it, and storing the file again removes it."""
+"""The approval of the grill and the planned commits: sy approve sets it, and storing the file again removes it."""
 import json, os, unittest
 
 from flow_case import FIX, FlowCase, read

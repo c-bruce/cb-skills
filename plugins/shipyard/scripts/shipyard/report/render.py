@@ -230,7 +230,7 @@ def checks(work):
 
 
 def footer():
-    return [f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the plan and the diff, not the "
+    return [f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the planned commits and the diff, not the "
             "implementer's reasoning. Blocking: fix before merge. Important: a fix is expected. Nit and suggestion: optional.</footer>"]
 
 
