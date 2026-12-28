@@ -42,6 +42,8 @@ class Flow(FlowCase):
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertEqual(len(pkt["implementation"]["commits"][0]["deviations"]), 2)
         self.assertEqual(len(pkt["implementation"]["extra"]), 1)
+        self.assertEqual([c["id"] for c in pkt["planned_commits"]["commits"]], ["C1", "C2"])
+        self.assertNotIn("plan", pkt)
         url = self.sy("render", "--issue", "10").strip()
         self.assertTrue(url.startswith("file:///") and url.endswith("/.shipyard/10/report.html"), url)
         report = read(os.path.join(self.d, "report.html"))

@@ -63,7 +63,7 @@ class FlowCase(unittest.TestCase):
         """Run sy record on a draft of a planned C1 entry, changed by entry."""
         draft = os.path.join(self.tmp, "entry.json")
         with open(draft, "w", encoding="utf-8") as f:
-            json.dump({"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None, **entry}, f)
+            json.dump({"planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None, **entry}, f)
         return self.sy("record", draft, "--issue", "10", *args, ok=ok).strip()
 
     def entries(self):
@@ -72,7 +72,7 @@ class FlowCase(unittest.TestCase):
     def commit(self, subject, plan=None, fixes=(), end="", **entry):
         """Record and make a commit for a plan entry or for fixes. With neither, it is a commit made by hand.
         end: text after the ID line."""
-        line = self.record(plan=plan, fixes=list(fixes), **entry) if plan or fixes else ""
+        line = self.record(planned_commit=plan, fixes=list(fixes), **entry) if plan or fixes else ""
         with open(os.path.join(self.repo, "a.txt"), "a") as f:
             f.write(subject + "\n")
         self.git("add", "a.txt")

@@ -11,7 +11,7 @@ with open(os.path.join(HERE, "fixtures", "inputs", "plan-commits.json"), encodin
 
 
 def entry(eid, plan=None, fixes=(), **more):
-    return {"id": eid, "plan": plan, "fixes": list(fixes), "tdd": "red-seen", "deviations": [], "reviewed_by": None,
+    return {"id": eid, "planned_commit": plan, "fixes": list(fixes), "tdd": "red-seen", "deviations": [], "reviewed_by": None,
             **more}
 
 

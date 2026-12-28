@@ -49,7 +49,7 @@ def cmd_packet(a):
         titles = {c["id"]: c["title"] for c in plan["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
-               "grill": strip(grill), "plan": strip(plan),
+               "grill": strip(grill), "planned_commits": strip(plan),
                "previous_findings": earlier(load(d, "review"), prog),
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
@@ -72,7 +72,7 @@ def put_review(a, d, data):
         raise ShipyardError("\n".join(["the working tree changed during the review. Tell the user, and do not restore "
                                        "or delete these files", *lists]))
     prior = load(d, "review")
-    validate_review(data, pkt["plan"], pkt["grill"], prior)
+    validate_review(data, pkt["planned_commits"], pkt["grill"], prior)
     review = findings.merge(prior, data, pkt["range"])
     validate_round(review)
     store.save(d, "review", review)

@@ -202,7 +202,7 @@ def review(rv, findings):
     o.append(f'<div class="card">{pill(*VERDICT_PILL[verdict(rv)])} {e(last["summary"])}'
              f'<div class="meta">{f"Round {n} · " if n > 1 else ""}'
              f'Range {e(last["range"]["base_sha"][:7])}..{e(last["range"]["head_sha"][:7])}</div>'
-             f'<div class="mute fidelity"><b>Plan fidelity:</b> {e(last["plan_fidelity"])}</div></div>')
+             f'<div class="mute adherence"><b>Plan adherence:</b> {e(last["plan_adherence"])}</div></div>')
     if n > 1:
         o.append("<div class='card'><ul class='tight'>" + "".join(
             f"<li>Round {r['n']} · <span class='mono'>{e(r['range']['base_sha'][:7])}..{e(r['range']['head_sha'][:7])}</span> "

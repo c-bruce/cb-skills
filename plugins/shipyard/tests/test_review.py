@@ -46,7 +46,7 @@ class Review(FlowCase):
         self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
-        self.assertFalse(pkt["plan"].get("approved"))
+        self.assertFalse(pkt["planned_commits"].get("approved"))
         g = json.loads(read(os.path.join(FIX, "grill.json")))
         g["outcome"] = "Changed."
         p = os.path.join(self.tmp, "g2.json")

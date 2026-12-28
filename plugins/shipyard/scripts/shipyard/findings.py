@@ -3,7 +3,7 @@ import copy
 
 from . import ShipyardError
 
-ROUND_KEYS = ("summary", "plan_fidelity", "coverage", "questions")
+ROUND_KEYS = ("summary", "plan_adherence", "coverage", "questions")
 
 
 def merge(stored, answer, rng):

@@ -120,7 +120,7 @@ Each commit has one entry in `implement.json`, which `sy record` makes from the 
 
 | Key | Planned commit | Fix commit |
 |---|---|---|
-| `plan` | `"C2"` | null |
+| `planned_commit` | `"C2"` | null |
 | `fixes` | `[]` | each finding (`"R1"`), or the check (`"check e2e"`) |
 | `tdd` | yes | for findings; null for a check |
 | `deviations` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
