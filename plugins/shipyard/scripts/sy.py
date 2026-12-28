@@ -21,7 +21,8 @@ def main():
     put.add_argument("kind", choices=list(stages.PUT))
     put.add_argument("file")
     for m in stages.MODULES:
-        m.register(sub, put)
+        if hasattr(m, "register"):
+            m.register(sub, put)
     a = ap.parse_args()
     try:
         a.fn(a)

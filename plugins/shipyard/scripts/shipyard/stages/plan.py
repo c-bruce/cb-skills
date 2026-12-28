@@ -1,12 +1,7 @@
-"""Plan: stores grill.json and plan.json."""
+"""Plan: stores plan.json."""
 from .. import store
-from ..schemas import validate_grill, validate_plan
+from ..schemas import validate_plan
 from ..store import load
-
-
-def put_grill(a, d, data):
-    validate_grill(data)
-    store.save(d, "grill", data)
 
 
 def put_plan(a, d, data):
@@ -14,7 +9,7 @@ def put_plan(a, d, data):
     store.save(d, "plan", {"commits": data["commits"], "approved": a.approved}, inputs=["grill"])
 
 
-PUT = {"grill": put_grill, "plan": put_plan}
+PUT = {"plan": put_plan}
 
 
 def register(sub, put):

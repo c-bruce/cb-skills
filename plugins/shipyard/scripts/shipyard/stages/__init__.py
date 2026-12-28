@@ -1,12 +1,12 @@
-"""The stages. Each module registers its own subcommands with register(sub, put), and the kinds of
+"""The stages. A module registers its own subcommands with register(sub, put), if it has any, and the kinds of
 stage file that it stores through `sy put` in its PUT dict."""
 import os
 
 from .. import report
 from ..store import issue_dir, load, locked, read_json
-from . import implement, plan, review, setup
+from . import grill, implement, plan, review, setup
 
-MODULES = (setup, plan, implement, review)
+MODULES = (setup, grill, plan, implement, review)
 PUT = {kind: fn for m in MODULES for kind, fn in getattr(m, "PUT", {}).items()}
 
 
