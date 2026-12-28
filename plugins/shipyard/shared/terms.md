@@ -5,9 +5,10 @@ Use each term only with the meaning given here.
 - **user**: the person you are working for.
 - **issue**: the GitHub issue. `<n>` is its number.
 - **grill**: the interview that sets the specification, stored in `grill.json`.
-- **decision** (D1, D2, ...): a choice that the grill made. A decision reopens only through the grill, before `plan.json` is stored. After that, it is fixed.
+- **decision** (D1, D2, ...): a choice that the grill made. The user can change it through the grill until the first planned commit. After that, it is fixed.
 - **criterion** (AC1, ...): an acceptance criterion. Each criterion names the test that proves it.
 - **plan**: the list of commits for the issue.
+- **approval**: the user's yes to the stored `grill.json` or `plan.json`. `sy approve` records it in the file's `approved`, and `sy put` removes it. A stale plan is not approved.
 - **commit** (C1, ...): one plan entry, and the one git commit that you make from it.
 - **fork point**: the commit where the issue branch left the base branch. `sy` finds it again on each command, so the user can rebase the branch onto the base branch, or merge the base branch into it, at any time. A merge from the base branch needs no entry.
 - **check**: a command that must pass, for example typecheck, lint or unit tests. A commit check runs for each commit. A final check runs one time at the end.

@@ -4,13 +4,14 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 
 | Skill | Does | Writes |
 |---|---|---|
-| `/shipyard:plan` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `grill.json`, `plan.json` |
+| `/shipyard:grill` | Grills the user about the issue until the specification is settled, then asks them to approve it, unless told not to. Can also change one decision of a stored grill, until the first planned commit. | `grill.json` |
+| `/shipyard:plan` | Plans the commits from the grill, then asks the user to approve them, unless told not to. | `plan.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
 | `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
-Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
+Typical use: `/shipyard:grill #1234`, then `/shipyard:plan`, `/shipyard:implement` and `/shipyard:review` on the issue branch. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
 
-The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
+The grill skill's `grilling.md` is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT). Its license is next to it, in `skills/grill/`.
 
 The four phases of the reviewer's `code-review` method are adapted from [code-review-skill](https://github.com/awesome-skills/code-review-skill) by awesome-skills (MIT).
 
@@ -24,7 +25,7 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `implement-1.json`, `review-1.json`, ...: the entries and the review from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
-Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
+Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash, without its approval). `sy approve` sets `approved` in the grill or the plan, and storing the file again removes it. The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
 `implement.json` has one entry for each commit that implement makes: `plan` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in plan order.
 
@@ -78,6 +79,7 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
     - `test_start_over.py`: `sy start-over`.
     - `test_implement.py`: `sy record` and `sy stop`.
     - `test_review.py`: what a review needs, a finding fixed again, and a working tree that changes during a review.
+    - `test_approve.py`: `sy approve`, what removes an approval, and what makes the plan stale.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
