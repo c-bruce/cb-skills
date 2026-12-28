@@ -76,4 +76,4 @@ If the user asked for no approval, do not ask for it: the grill stays not approv
 
 Done when the user approves the summary without changes, or at once when the user asked for no approval.
 
-Tell the user whether the grill is approved, where the report is, and that the next step is `/shipyard:plan #<n>`. Do not start it.
+Tell the user whether the grill is approved, where the report is, and that the next step is `/shipyard:plan-commits #<n>`. Do not start it.

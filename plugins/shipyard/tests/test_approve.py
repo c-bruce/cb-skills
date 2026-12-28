@@ -25,6 +25,12 @@ class Approve(FlowCase):
         self.start()
         self.assertEqual((self.approved("grill"), self.approved("plan")), (False, False))
 
+    def test_put_has_no_approved_option(self):
+        self.start()
+        plan = os.path.join(FIX, "plan.json")
+        self.assertIn("unrecognized arguments: --approved",
+                      self.sy("put", "plan", plan, "--issue", "10", "--approved", ok=False))
+
     def test_refusals(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         for kind in ("grill", "plan"):

@@ -24,7 +24,7 @@ def main():
         "kind", choices=stages.APPROVABLE)
     for m in stages.MODULES:
         if hasattr(m, "register"):
-            m.register(sub, put)
+            m.register(sub)
     a = ap.parse_args()
     try:
         a.fn(a)

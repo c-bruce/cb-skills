@@ -1,13 +1,13 @@
 ---
-name: plan
+name: plan-commits
 description: "Shipyard: plan the commits for a GitHub issue from its stored grill. Use when the user asks to plan the commits of an issue with shipyard."
 ---
 
-# Plan
+# Plan commits
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `grill.json`. **Output:** `plan.json`.
+**Input:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `grill.json`. **Output:** `plan.json`.
 
 ## 1. Begin
 
@@ -20,9 +20,13 @@ Read `grill.json`. Plan the commits as the `commit-planning` method says, with `
 
 Run `sy template plan` to get the format, and write the plan to the draft `.shipyard/<n>/plan.draft.json`: for each commit, its `files`, its `tdd` (`expected`, or `n/a:` and the reason), and the IDs of its decisions and criteria.
 
-## 3. Summary and approval
+## 3. Store the plan
 
-Show this summary of the plan draft as Markdown, outside any code block, with code names in backticks. After each decision and criterion ID, give a few words of its text from `grill.json`:
+Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. If the script rejects the draft, correct it and run the command again.
+
+## 4. Summary and approval
+
+Show this summary of `plan.json` as Markdown, outside any code block, with code names in backticks. After each decision and criterion ID, give a few words of its text from `grill.json`:
 
 ```markdown
 **Planned commits for #12: <issue title>** (4)
@@ -35,13 +39,15 @@ Show this summary of the plan draft as Markdown, outside any code block, with co
   - ...
 ```
 
-Then ask the user to approve it or say what to change, unless the user asked for no approval. Change the plan until the user approves it, and show the summary again after each change. If a change alters the outcome, a decision, a criterion, what is out of scope or a risk, it belongs to the grill: name the decision to change, tell the user to run `/shipyard:grill #<n> change <D>`, and end. Done when the user approves the summary without changes, or at once when the user asked for no approval.
+If the user asked for no approval, do not ask for it: the plan stays not approved. Otherwise, ask the user to approve the plan or say what to change:
 
-## 4. Store the plan
+- **A change to the commits:** change the draft, run **Store the plan** again, and show the summary again.
+- **A change to the grill** (the outcome, a decision, a criterion, what is out of scope or a risk): name the decision to change, tell the user to run `/shipyard:grill #<n> change <D>`, and end.
+- **Approval:** run `sy approve plan --issue <n>`.
 
-Run `sy put plan .shipyard/<n>/plan.draft.json --issue <n>`. Add `--approved` when the user approved the summary in **Summary and approval**. If the script rejects the draft, correct it and run the command again. If a correction changes a plan that the user approved, show the summary again for approval.
+Done when the user approves the summary without changes, or at once when the user asked for no approval.
 
-Tell the user that the plan is stored, whether it is approved, and where the report is.
+Tell the user whether the plan is approved, where the report is, and that the next step is `/shipyard:implement #<n>`. Do not start it.
 
 ## Methods
 

@@ -12,7 +12,8 @@ class Flow(FlowCase):
         self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", ok=False)  # no grill yet
         self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
         self.sy("put", "plan", os.path.join(FIX, "plan_uncovered.json"), "--issue", "10", ok=False)
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved")
+        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.sy("approve", "plan", "--issue", "10")
         self.assertTrue(json.loads(read(os.path.join(self.d, "plan.json")))["approved"])
         self.assertEqual(self.status()["implement"], "not_started")
         self.assertEqual(self.progress()["next"], "C1")

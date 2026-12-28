@@ -6,11 +6,7 @@ from ..store import load
 
 def put_plan(a, d, data):
     validate_plan(data, load(d, "grill", required=True))
-    store.save(d, "plan", {"commits": data["commits"], "approved": a.approved}, inputs=["grill"])
+    store.save(d, "plan", {"commits": data["commits"], "approved": False}, inputs=["grill"])
 
 
 PUT = {"plan": put_plan}
-
-
-def register(sub, put):
-    put.add_argument("--approved", action="store_true", help="plan only: the user approved the plan")

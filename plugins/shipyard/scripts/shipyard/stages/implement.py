@@ -90,7 +90,7 @@ def cmd_start_over(a):
     print(json.dumps(out, indent=2))
 
 
-def register(sub, put):
+def register(sub):
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")

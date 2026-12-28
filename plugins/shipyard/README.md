@@ -5,11 +5,11 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 | Skill | Does | Writes |
 |---|---|---|
 | `/shipyard:grill` | Grills the user about the issue until the specification is settled, then asks them to approve it, unless told not to. Can also change one decision of a stored grill, until the first planned commit. | `grill.json` |
-| `/shipyard:plan` | Plans the commits from the grill, then asks the user to approve them, unless told not to. | `plan.json` |
+| `/shipyard:plan-commits` | Plans the commits from the grill, then asks the user to approve them, unless told not to. | `plan.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
 | `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
-Typical use: `/shipyard:grill #1234`, then `/shipyard:plan`, `/shipyard:implement` and `/shipyard:review` on the issue branch. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
+Typical use: `/shipyard:grill #1234`, then `/shipyard:plan-commits`, `/shipyard:implement` and `/shipyard:review` on the issue branch. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
 
 The grill skill's `grilling.md` is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT). Its license is next to it, in `skills/grill/`.
 

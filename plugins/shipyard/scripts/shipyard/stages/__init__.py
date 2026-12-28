@@ -1,4 +1,4 @@
-"""The stages. A module registers its own subcommands with register(sub, put), if it has any, and the kinds of
+"""The stages. A module registers its own subcommands with register(sub), if it has any, and the kinds of
 stage file that it stores through `sy put` in its PUT dict."""
 import os
 

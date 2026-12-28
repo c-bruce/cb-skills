@@ -58,7 +58,7 @@ def cmd_template(a):
     print(json.dumps(TEMPLATES[a.kind], indent=2))
 
 
-def register(sub, put):
+def register(sub):
     p = sub("init", cmd_init, "set up the issue folder and branch (does nothing if work.json exists)")
     p.add_argument("--check", action="append", metavar="NAME=COMMAND")
     p.add_argument("--final-check", action="append", metavar="NAME=COMMAND")
