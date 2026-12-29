@@ -1,12 +1,49 @@
 """sy begin: whether each stage can start, and what the user must choose first."""
 import json, os, unittest
 
-from flow_case import FIX, FlowCase
+from flow_case import FIX, FlowCase, read
 
 
 class Begin(FlowCase):
     def begin(self, stage, *args):
         return json.loads(self.sy("begin", stage, "--issue", "10", *args))
+
+
+class PlanCommits(Begin):
+    def write_draft(self, text):
+        with open(os.path.join(self.d, "plan-commits.draft.json"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_reports_what_exists(self):
+        self.assertEqual(self.begin("plan-commits"),
+                         {"end": None, "choices": [], "setup": True, "draft": None, "stored": None})
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        plan_commits = json.loads(read(os.path.join(FIX, "plan-commits.json")))
+        only_spec = {"spec": plan_commits["spec"]}
+        again = ["plan_again", "new_grill", "leave"]
+        for draft, stored, choices in [(None, None, []),
+                                       ("spec", None, ["continue", *again]),
+                                       ("commits", None, ["continue", *again]),
+                                       (None, "not_approved", ["continue", *again]),
+                                       (None, "approved", again),
+                                       ("spec", "approved", ["continue", *again])]:
+            with self.subTest(draft=draft, stored=stored):
+                if stored:
+                    self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10",
+                            *(["--approved"] if stored == "approved" else []))
+                if draft:
+                    self.write_draft(json.dumps(plan_commits if draft == "commits" else only_spec))
+                self.assertEqual(self.begin("plan-commits"),
+                                 {"end": None, "choices": choices, "setup": False, "draft": draft, "stored": stored})
+                if draft:
+                    os.remove(os.path.join(self.d, "plan-commits.draft.json"))
+
+    def test_draft_that_cannot_be_used(self):
+        self.start()
+        for text in ('{"spec": ', "[]", '{"commits": []}'):
+            with self.subTest(text=text):
+                self.write_draft(text)
+                self.assertIn("plan-commits.draft.json", self.sy("begin", "plan-commits", "--issue", "10", ok=False))
 
 
 class Review(Begin):
