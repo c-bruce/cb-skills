@@ -30,7 +30,7 @@ def match(commits, *fixes, plan_commits=PLAN_COMMITS, reviewed=None):
 
 class Entries(unittest.TestCase):
     """Commits matched to the entries of issue 10."""
-    def test_no_plan(self):
+    def test_no_planned_commits(self):
         self.assertEqual(match([commit(1)], plan_commits=None),
                          {"head": "h", "next": None, "commits": [], "extra": [], "by_hand": [], "merges": [],
                           "errors": [], "fixed_since_review": []})
