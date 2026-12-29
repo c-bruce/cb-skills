@@ -8,7 +8,7 @@ import unittest
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 FILES = ("skills/*/*.md", "agents/*.md")
 OPEN = re.compile(r'<method name="([a-z-]+)">')
-LEAK = re.compile(r"shipyard|\bsy\b|\.json\b|\bgrill\b|\bplanned commit\b", re.I)
+LEAK = re.compile(r"shipyard|\bsy\b|\.json\b|\bgrill\b|\bplanned commits?\b", re.I)
 
 
 def methods(text):

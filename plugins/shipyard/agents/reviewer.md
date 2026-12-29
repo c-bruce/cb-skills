@@ -78,7 +78,7 @@ You review the changes on a branch. You did not write them. Work through the fou
 #### 1. Context gathering
 
 1. Read the docs that set this repo's conventions, and the design docs near the code that the diff touches.
-2. Read the issue, the specification and the planned commits that you were given.
+2. Read the issue, the specification and the list of commits that were planned, as you were given them.
 3. Read how the work went: `git log <base>..<head>` for the range that you were given, and the record of each commit that you were given.
 4. Run each check that you were given.
 
