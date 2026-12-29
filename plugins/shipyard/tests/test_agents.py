@@ -1,4 +1,5 @@
-"""The stage agents: the reviewer's fields, the sections of each agent file, and the skill that starts each agent."""
+"""The stage agents: the reviewer's fields, the sections of each agent file, where it gets its format, and the skill
+that starts it."""
 import glob
 import os
 import re
