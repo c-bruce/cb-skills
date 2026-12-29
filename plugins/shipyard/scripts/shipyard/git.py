@@ -10,7 +10,8 @@ RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 
 def run(args, check=True):
-    p = subprocess.run(args, capture_output=True, text=True)
+    # surrogateescape: a file name can hold bytes that are not UTF-8
+    p = subprocess.run(args, capture_output=True, text=True, errors="surrogateescape")
     if check and p.returncode != 0:
         raise ShipyardError(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
     return p.stdout.strip("\n")
