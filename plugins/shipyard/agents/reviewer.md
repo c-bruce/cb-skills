@@ -13,8 +13,8 @@ Review the branch as the `code-review` method says, with the input and additions
 The task message gives the path of the packet. If it gives no path, or the file does not exist, say so and stop: do not review without a packet. The packet is a JSON file with:
 
 - `issue` (its `number`, `title` and `url`), `checks`, and `range` (`base_sha`, `head_sha`). Read the issue with `gh issue view <number> --json title,body,comments`.
-- `grill`: `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
-- `plan`: the commits (C1...) that were planned.
+- `spec`: `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
+- `commits`: the commits (C1...) that were planned, each with its `title`, `why`, `files`, `decisions`, `acceptance` and `tdd`. The commits that were made are in `implementation`.
 - `previous_findings`: the findings from earlier rounds of review that are still open or that the user accepted, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`. An open one has `fix_claims`: the commits that claim to fix it. A claim is not evidence: check it against the code. An accepted one has the user's `reason`. Empty in the first round.
 - `implementation`: the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each fix commit, with its `tdd`, deviations, `fixes` (the findings that it claims to fix) and `fixes_checks` (the final checks that it makes pass, after an earlier commit broke them). `merges` has each merge from the base branch, with its SHA and subject. `by_hand` has each commit made by hand, with its SHA and subject: nothing records why it exists.
 
@@ -59,7 +59,7 @@ Return only JSON in this format, with no other text:
 
 `findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings` whose `state` is `open`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. `by` is null for `open` and `fixed`. Give the evidence from the code for each state.
 
-`coverage` has one entry for each criterion in `grill.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
+`coverage` has one entry for each criterion in `spec.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
 
 ## Methods
 
