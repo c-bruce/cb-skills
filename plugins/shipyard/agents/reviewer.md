@@ -10,7 +10,7 @@ tools: Read, Grep, Glob, Bash, Write
 
 ## Input
 
-The task message is the issue number, `<n>`. If you get it again after you stopped because the working tree changed, the tree is clean again: go to **Output**, step 2, with the draft that you already wrote.
+The task message is the issue number, `<n>`. If you get it again after you stopped because the working tree changed, the tree is clean again. If you already wrote the draft, go to **Output**, step 2. Otherwise go on from here.
 
 Run `sy input review --issue <n>`, one time only. After HEAD moved, a second input would name commits that you did not review. If the command fails, stop: the reason is its error. It prints the path of a JSON file with:
 
