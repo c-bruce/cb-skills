@@ -8,7 +8,9 @@ REVIEWER = os.path.join(HERE, "..", "agents", "reviewer.md")
 
 class Review(FlowCase):
     def assert_reviewer_stops(self, error, row):
-        """The error matches exactly this row of the reviewer's table, which stops, and nothing is stored."""
+        """The error matches exactly this row of the reviewer's table, which stops, and nothing is stored. The reviewer
+        reads the error, so it does not say to tell the user."""
+        self.assertNotIn("tell the user", error.lower())
         table = dict(re.findall(r"^\| (.+?) \| (.+) \|$", read(REVIEWER), re.M))
         self.assertEqual([case for case in table if case.lower() in error.lower()], [row])
         self.assertRegex(table[row], "^Stop")
