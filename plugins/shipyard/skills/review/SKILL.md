@@ -19,7 +19,7 @@ Run `sy begin review --issue <n>`. If it fails, tell the user its error, and end
 
 Start the `shipyard:reviewer` agent as `<plugin root>/shared/start-agent.md` says. The run has no options. Start a new reviewer for each round: never resume one from an earlier round.
 
-When it has replied, read the latest round in `review.json`. If its `n` is the `round` that `sy begin` gave, go to **Summary**. Otherwise nothing was stored, whatever the reply says: tell the user the reason, with every file that it lists, and end. If the reply is `stored`, the reason is that the reviewer said so but `review.json` has no new round. Do not restore or delete any of those files.
+When it has replied, read the latest round in `review.json`. If its `n` is the `round` that `sy begin` gave, go to **Summary**. Otherwise nothing was stored, whatever the reply says: tell the user the reason, with every file that it lists, and end. Do not restore or delete any of those files. If the reply is `stored`, the reason is that the reviewer said so but `review.json` has no new round.
 
 If the reason was that the working tree changed, and the user then says that it is clean again, resume the same reviewer, and handle its reply in the same way. After any other reason, a new try starts at **Begin**, with a new reviewer.
 
