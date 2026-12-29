@@ -15,7 +15,9 @@ Use each term only with the meaning given here.
 - **deviation**: a difference between a commit and what `plan-commits.json` says for it, recorded in the commit's entry. A *flagged* deviation has impact `flag`: the user must see it.
 - **entry**: what implement records about one commit, in `implement.json`: its planned commit or the review findings or failed final checks that it fixes, its TDD, its deviations, and who reviewed it. `sy record` makes it before the commit. An entry holds nothing that git knows, such as the SHA.
 - **ID**: `<n>-<random suffix>`, for example `12-k7f2`. The line `Shipyard-Id: <ID>` in a commit message points to the commit's entry. `sy progress` finds that line anywhere in the message, so the ID moves with the commit through an amend, a rebase or a squash. An indented line, as `git merge --squash` writes it, does not count.
-- **reviewer**: the `shipyard:reviewer` agent. It has a new context, and reviews the result against the specification and planned commits. Shipyard reviews only a branch that has both.
+- **stage agent**: an agent that does the job of one stage and stores its work through `sy`. Its skill starts it, and talks to the user.
+- **input**: what a stage agent reads about the issue. `sy input <stage>` writes it to `.shipyard/<n>/<stage>-input.json`.
+- **reviewer**: the `shipyard:reviewer` agent, the stage agent of review. It has a new context in each round, and reviews the result against the specification and planned commits. Shipyard reviews only a branch that has both.
 - **finding** (R1, ...): one problem that the reviewer found.
 - **fix commit**: a commit outside the planned commits that fixes one or more findings that the user named, or a failed final check. Its entry names each of them in `fixes` (`R<n>`, or `check <name>`), and has no `planned_commit`. The next review round checks each finding's claim; the check passing proves the other. A failed commit check needs no fix commit: fix it in the same commit.
 - **commit made by hand**: a commit with no ID of the issue. It has no entry, and `sy progress` lists it in `by_hand`.

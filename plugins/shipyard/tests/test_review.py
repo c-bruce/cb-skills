@@ -3,10 +3,17 @@ import json, os, re, shutil, unittest
 
 from flow_case import FIX, HERE, FlowCase, read
 
-REVIEW_SKILL = os.path.join(HERE, "..", "skills", "review", "SKILL.md")
+REVIEWER = os.path.join(HERE, "..", "agents", "reviewer.md")
 
 
 class Review(FlowCase):
+    def assert_reviewer_stops(self, error, row):
+        """The error matches exactly this row of the reviewer's table, which stops, and nothing is stored."""
+        table = dict(re.findall(r"^\| (.+?) \| (.+) \|$", read(REVIEWER), re.M))
+        self.assertEqual([case for case in table if case.lower() in error.lower()], [row])
+        self.assertRegex(table[row], "^Stop")
+        self.assertFalse(os.path.exists(os.path.join(self.d, "review.json")))
+
     def test_finding_fixed_again(self):
         self.start()
         self.implement_and_review()
@@ -82,11 +89,7 @@ class Review(FlowCase):
         message, _, lists = self.sy(*put, ok=False).partition("\nChanged:\n")
         self.assertEqual([[line.strip() for line in part.splitlines()] for part in lists.split("Untracked:\n")],
                          [sorted(tracked), sorted(untracked)])
-        # The error matches its own row of the review skill's table, which stops.
-        table = dict(re.findall(r"^\| (.+?) \| (.+) \|$", read(REVIEW_SKILL), re.M))
-        rows = [case for case in table if case.lower() in message]
-        self.assertEqual(rows, ["The working tree changed during the review"])
-        self.assertRegex(table[rows[0]], "^Tell the user .*and stop")
+        self.assert_reviewer_stops(message, "The working tree changed during the review")
         # A list with no files is left out.
         self.git("checkout", "--", ".")
         only_untracked = self.sy(*put, ok=False)
@@ -101,6 +104,15 @@ class Review(FlowCase):
         self.git("checkout", "--", ".")
         self.sy(*put)
         self.assertEqual(self.status()["review"], "done")
+
+    def test_head_moved_during_review(self):
+        self.start()
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        self.sy("input", "review", "--issue", "10")
+        self.git("commit", "-q", "--allow-empty", "-m", "moved")
+        error = self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10", ok=False)
+        self.assert_reviewer_stops(error, "HEAD moved during the review")
 
 
 if __name__ == "__main__":

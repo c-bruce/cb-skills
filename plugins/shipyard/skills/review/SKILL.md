@@ -13,36 +13,17 @@ If the user asks only to accept or reopen a finding, go to **Accept a finding**.
 
 ## 1. Begin
 
-Run `sy begin review --issue <n>`. If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason in its own words, and end.
+Run `sy begin review --issue <n>`. If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason in its own words, and end. Keep `round`: it is the number that this review will get.
 
-## 2. Make the input
+## 2. Start the reviewer
 
-Run `sy input review --issue <n>`. It prints the path of the input. If it fails, tell the user its error, and end.
+Start the `shipyard:reviewer` agent as `<plugin root>/shared/start-agent.md` says. The run has no options. Start a new reviewer for each round: never resume one from an earlier round.
 
-## 3. Start the reviewer
+When it has replied, read the latest round in `review.json`. If its `n` is the `round` that `sy begin` gave, go to **Summary**. Otherwise nothing was stored, whatever the reply says: tell the user the reason, with every file that it lists, and end. Do not restore or delete any of those files.
 
-Start the `shipyard:reviewer` agent. Pass no `model` or `effort`: they would override the ones that the agent sets.
+If the reason was that the working tree changed, and the user then says that it is clean again, resume the same reviewer, and handle its reply in the same way. After any other reason, a new try starts at **Begin**, with a new reviewer.
 
-The task message is the path of the input and nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: **Store the review** sends its errors back to this same reviewer.
-
-If `shipyard:reviewer` is not available, do not use another agent: tell the user to run `/reload-plugins` or restart Claude Code, and stop.
-
-## 4. Store the review
-
-1. Save the JSON from the reviewer to the draft `.shipyard/<n>/review.draft.json`.
-2. Run `sy put review .shipyard/<n>/review.draft.json --issue <n>`.
-
-If `sy put` rejects the review, find the one row that matches its error:
-
-| `sy put` says | Do |
-|---|---|
-| HEAD moved during the review | Tell the user, and stop. |
-| The working tree changed during the review | Tell the user every file that it lists, and stop. Do not restore or delete any of them. When the user says that the tree is clean again, run `sy put` again with the same draft. |
-| Any other rejection | Do **Correct the review**. |
-
-**Correct the review:** send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Stop when an answer is rejected by the same rule of the script as an earlier answer in this loop (the same kind of error, even with different details): tell the user the error.
-
-## 5. Summary
+## 3. Summary
 
 Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan adherence, criteria and questions from the latest round, and the findings from those that are open now:
 
@@ -85,6 +66,6 @@ The report is at:
 
 Mark a finding *(new)* when this round raised it. Give evidence only for a criterion that is `partial` or `no`. Leave out the commit or criterion in a finding's parentheses when it is null. Leave out the round number and **This round** in round 1. Leave out each section that would be empty. Done when every criterion, every open `blocking` and `important` finding, every change of state in this round, every accepted finding and every question is in the summary.
 
-## 6. Accept a finding
+## 4. Accept a finding
 
 Only the user accepts a finding. When the user accepts one, for example "accept R2: a Set is not worth it here", run `sy resolve R2 --accepted --reason "<their reason, in their words>" --issue <n>`. If they give no reason, ask for one. To reopen an accepted finding, run `sy resolve R2 --reopen --issue <n>`. Tell the user the finding's new state and where the report is.
