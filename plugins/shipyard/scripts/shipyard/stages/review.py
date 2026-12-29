@@ -33,7 +33,8 @@ def begin(a, d):
         raise End("the commits have problems; run sy progress to see them")
     if prog["next"]:
         raise End(f"the implementation is not done: {prog['next']} has no commit")
-    return {"choices": []}
+    review = load(d, "review")
+    return {"choices": [], "round": len(review["rounds"]) + 1 if review else 1}
 
 
 def review_input(d):

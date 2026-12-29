@@ -220,8 +220,19 @@ class Review(FlowBegin):
         self.assert_ends("the implementation is not done: C1 has no commit")
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
-        self.assertEqual(self.begin("review"), {"end": None, "choices": []})
+        self.assertEqual(self.begin("review"), {"end": None, "choices": [], "round": 1})
         self.sy("input", "review", "--issue", "10")
+
+    def test_round(self):
+        """The round that the review will get, so the skill can tell it from an earlier one."""
+        self.start()
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        self.assertEqual(self.begin("review")["round"], 1)
+        self.sy("input", "review", "--issue", "10")
+        self.assertEqual(self.begin("review")["round"], 1)  # not stored yet
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.assertEqual(self.begin("review")["round"], 2)
 
     def test_error_is_not_an_end(self):
         """A stage file that sy cannot read gives no answer, so sy begin fails."""
