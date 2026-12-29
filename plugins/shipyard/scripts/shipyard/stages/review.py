@@ -23,7 +23,8 @@ def needed(d, kind):
     data = load(d, kind)
     if not data:
         raise ShipyardError(f"Shipyard reviews a branch against its specification and planned commits, and "
-                            f"{kind}.json does not exist for this issue. To review a branch made outside Shipyard, use a general code review")
+                            f"{kind}.json does not exist for this issue. To review a branch made outside "
+                            f"Shipyard, use a general code review")
     return data
 
 
@@ -31,7 +32,7 @@ def cmd_packet(a):
     d = issue_dir(a.issue)
     work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
-        plan = needed(d, "plan-commits")
+        plan_commits = needed(d, "plan-commits")
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")
         prog, stop = store.progress(d), load(d, "stop")
@@ -41,10 +42,10 @@ def cmd_packet(a):
             raise ShipyardError("the commits have problems; run sy progress to see them")
         if prog["next"]:
             raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
-        titles = {c["id"]: c["title"] for c in plan["commits"]}
+        titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
-               "spec": plan["spec"], "commits": plan["commits"],
+               "spec": plan_commits["spec"], "commits": plan_commits["commits"],
                "previous_findings": earlier(load(d, "review"), prog),
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
@@ -67,7 +68,7 @@ def put_review(a, d, data):
         raise ShipyardError("\n".join(["the working tree changed during the review. Tell the user, and do not restore "
                                        "or delete these files", *lists]))
     prior = load(d, "review")
-    validate_review(data, pkt, pkt["spec"], prior)
+    validate_review(data, pkt["spec"], pkt["commits"], prior)
     review = findings.merge(prior, data, pkt["range"])
     validate_round(review)
     store.save(d, "review", review)

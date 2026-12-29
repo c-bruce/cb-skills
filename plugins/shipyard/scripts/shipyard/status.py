@@ -15,7 +15,7 @@ def issue_ids(commit, issue):
     return [i for i in commit["ids"] if i.startswith(f"{issue}-")]
 
 
-def match_entries(issue, plan, entries, commits, head, reviewed=None):
+def match_entries(issue, planned_commits, entries, commits, head, reviewed=None):
     """Match commits (oldest first, each {sha, parents, subject, ids}) to the entries of implement.json, and
     through them to the planned commits. Returns the `sy progress` result.
     commits: each planned commit, with a null sha until it is made. extra: the fix commits. by_hand: the commits with no
@@ -24,9 +24,10 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
     fix after it; it stays empty when reviewed is not on the branch, so no claim is skipped by mistake."""
     out = {"head": head, "next": None, "commits": [], "extra": [], "by_hand": [], "merges": [], "errors": [],
            "fixed_since_review": []}
-    if not plan:
+    if not planned_commits:
         return out
-    order, shas, by_id = [c["id"] for c in plan["commits"]], {c["sha"] for c in commits}, {e["id"]: e for e in entries}
+    order, shas = [c["id"] for c in planned_commits], {c["sha"] for c in commits}
+    by_id = {e["id"]: e for e in entries}
     planned, id_at, errors, after = {}, {}, out["errors"], False
     for c in commits:
         what, at = {"sha": c["sha"], "subject": c["subject"]}, f"{c['sha'][:7]} {c['subject']!r}"
@@ -65,12 +66,14 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
     return out
 
 
-def stages(plan, review, stop, prog):
+def stages(plan_commits, review, stop, prog):
     """Each stage as (key, label, state, detail)."""
-    detail = f"{len(plan['spec']['decisions'])} decisions, {len(plan['commits'])} commits" if plan else ""
-    if plan and plan["approved"]:
-        detail += ", approved"
-    out = [("plan-commits", "Plan commits", "done" if plan else "not_started", detail)]
+    if plan_commits:
+        approved = ", approved" if plan_commits["approved"] else ""
+        out = [("plan-commits", "Plan commits", "done",
+                f"{len(plan_commits['spec']['decisions'])} decisions, {len(plan_commits['commits'])} commits{approved}")]
+    else:
+        out = [("plan-commits", "Plan commits", "not_started", "")]
     n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
     st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
     out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))

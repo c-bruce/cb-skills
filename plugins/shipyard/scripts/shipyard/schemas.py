@@ -336,12 +336,13 @@ def validate_plan_commits(p):
         fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
 
 
-def validate_entry(entry, plan, review, final_checks):
-    """Check a draft entry. review: the stored review, or None. final_checks: the names of the final checks."""
+def validate_entry(entry, planned_commits, review, final_checks):
+    """Check a draft entry. planned_commits: the list in plan-commits.json. review: the stored
+    review, or None. final_checks: the names of the final checks."""
     load(EntryDraft, entry, "entry")
     if bool(entry["planned_commit"]) == bool(entry["fixes"]):
         fail("an entry needs either planned_commit or fixes: it is for a planned commit or for a fix commit")
-    if entry["planned_commit"] and entry["planned_commit"] not in {c["id"] for c in plan["commits"]}:
+    if entry["planned_commit"] and entry["planned_commit"] not in {c["id"] for c in planned_commits}:
         fail(f"entry.planned_commit: {entry['planned_commit']} is not a planned commit")
     findings = {f["id"] for f in review["findings"]} if review else set()
     checks = {f"check {name}" for name in final_checks}
@@ -352,7 +353,7 @@ def validate_entry(entry, plan, review, final_checks):
         fail("entry.tdd may be null only when the entry fixes only checks")
 
 
-def validate_review(r, plan, grill, prior=None):
+def validate_review(r, spec, planned_commits, prior=None):
     """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
     previous = r.get("previous") if isinstance(r, dict) else None
     for i, p in enumerate(previous if isinstance(previous, list) else []):
@@ -361,7 +362,7 @@ def validate_review(r, plan, grill, prior=None):
                  f"use {', '.join(get_args(ReviewerState))}")
     load(ReviewAnswer, r, "review")
     new_ids = unique_ids(r["findings"], "review.findings")
-    c_ids = {c["id"] for c in plan["commits"]}
+    c_ids = {c["id"] for c in planned_commits}
     for f in r["findings"]:
         if f["commit"] and f["commit"] not in c_ids:
             fail(f"finding {f['id']}: {f['commit']} is not a planned commit")
@@ -380,7 +381,7 @@ def validate_review(r, plan, grill, prior=None):
     missing = [i for i in was_open if i not in seen]
     if missing:
         fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
-    want, got = [x["id"] for x in grill["acceptance"]], [c["ac"] for c in r["coverage"]]
+    want, got = [x["id"] for x in spec["acceptance"]], [c["ac"] for c in r["coverage"]]
     if sorted(got) != sorted(want):
         fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
     for f in r["findings"]:

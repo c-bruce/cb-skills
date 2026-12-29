@@ -108,15 +108,17 @@ def entries(d):
 
 def progress(d):
     """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and planned commits."""
-    work, plan, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
+    work, plan_commits, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
+    planned_commits = plan_commits["commits"] if plan_commits else []
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
-    prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
+    prog = status.match_entries(issue, planned_commits, entries(d),
+                                git.commits(base_sha) if planned_commits else [], git.head(),
                                 review["rounds"][-1]["range"]["head_sha"] if review else None)
     return {"base_sha": base_sha, **prog}
 
 
 def stages(d, prog):
     """The state of each stage of the issue."""
-    plan, rv, stop = (load(d, k) for k in ("plan-commits", "review", "stop"))
-    return status.stages(plan, rv, stop, prog)
+    plan_commits, rv, stop = (load(d, k) for k in ("plan-commits", "review", "stop"))
+    return status.stages(plan_commits, rv, stop, prog)
