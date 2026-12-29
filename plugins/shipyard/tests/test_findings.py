@@ -42,6 +42,19 @@ class FirstRound(unittest.TestCase):
         self.assertEqual(a, before)
 
 
+class Choose(unittest.TestCase):
+    def test_choose(self):
+        """The findings to fix keep the review's order. Each other one is skipped once, with its reason."""
+        states = {"R1": "open", "R2": "fixed", "R3": "open", "R4": "superseded", "R5": "accepted", "R6": "open"}
+        review = {"findings": [{"id": i, "state": state} for i, state in states.items()]}
+        chosen, skipped = findings.choose(review, ["R6", "R9", "R1", "R2", "R3", "R4", "R5", "R9"], ["R3"])
+        self.assertEqual([f["id"] for f in chosen], ["R1", "R6"])
+        self.assertEqual([(s["id"], s["reason"]) for s in skipped],
+                         [("R9", "it is not in the review"), ("R2", "it is fixed"),
+                          ("R3", "a commit since the review already fixes it"), ("R4", "it is superseded"),
+                          ("R5", "it is accepted")])
+
+
 class ReReview(unittest.TestCase):
     def setUp(self):
         self.r1 = findings.merge(None, answer(), RANGE)  # R1 important, R2 nit, both open

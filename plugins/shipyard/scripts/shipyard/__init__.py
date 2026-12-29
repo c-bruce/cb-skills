@@ -9,3 +9,7 @@ with open(os.path.join(PLUGIN_ROOT, ".claude-plugin", "plugin.json"), encoding="
 
 class ShipyardError(Exception):
     """A problem to report to the user. sy.py prints it as 'shipyard: <message>' and exits with status 1."""
+
+
+class End(ShipyardError):
+    """The reason why a stage cannot start. `sy begin` prints it as "end" and exits with status 0."""

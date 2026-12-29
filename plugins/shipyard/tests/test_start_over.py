@@ -48,6 +48,26 @@ class StartOver(FlowCase):
         self.assertEqual((out["discards"], out["leaves"], out["archives"]), (["a.txt"], ["new.txt"], ["implement-1.json", "review-1.json"]))
         self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), sorted(os.listdir(self.d))), before)
 
+    def test_start_over_names_files_as_they_are(self):
+        """A name with a space has no quotes, and a rename gives the new name and the old one."""
+        self.write("old name.txt", "text\n")
+        self.git("add", ".")
+        self.commit("by hand")
+        self.start()
+        self.git("mv", "old name.txt", "new name.txt")
+        self.write("a.txt", "half done\n")
+        self.write("not added.txt", "new\n")
+        out = self.start_over()
+        self.assertEqual(sorted(out["discards"]), ["a.txt", "new name.txt", "old name.txt"])
+        self.assertEqual(out["leaves"], ["not added.txt"])
+
+    def test_start_over_names_a_file_that_is_not_utf_8(self):
+        """The file is only in the index, because not every file system can hold such a name."""
+        self.start()
+        name = os.fsdecode(b"caf\xe9.txt")
+        self.git("update-index", "--add", "--cacheinfo", f"100644,{self.git('rev-parse', 'HEAD:a.txt')},{name}")
+        self.assertEqual(self.start_over()["discards"], [name])
+
     def test_start_over(self):
         self.git("switch", "-qc", "by-hand")
         self.commit("by hand")

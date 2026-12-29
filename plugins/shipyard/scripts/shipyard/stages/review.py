@@ -1,7 +1,7 @@
 """Review: the packet for the reviewer, and review.json."""
 import os
 
-from .. import ShipyardError, findings, git, report, store
+from .. import End, ShipyardError, findings, git, report, store
 from ..schemas import validate_review, validate_round
 from ..store import issue_dir, load, locked, read_json, write_json
 
@@ -18,30 +18,29 @@ def earlier(review, prog):
             for f in review["findings"] if f["state"] in ("open", "accepted")]
 
 
-def needed(d, kind):
-    """A stage file that the review needs. Shipyard reviews a branch against its specification and planned commits."""
-    data = load(d, kind)
-    if not data:
-        raise ShipyardError(f"Shipyard reviews a branch against its specification and planned commits, and "
-                            f"{kind}.json does not exist for this issue. To review a branch made outside "
-                            f"Shipyard, use a general code review")
-    return data
+def begin(a, d):
+    """A review can start when every planned commit is made and nothing is uncommitted or stopped."""
+    for kind in ("work", "plan-commits"):
+        if not load(d, kind):
+            raise End(f"Shipyard reviews a branch against its specification and planned commits, and {kind}.json does "
+                      f"not exist for this issue. To review a branch made outside Shipyard, use a general code review")
+    if not git.tree_clean():
+        raise End("the working tree is not clean")
+    prog, stop = store.progress(d), load(d, "stop")
+    if stop:
+        raise End(f"the implementation is stopped: {stop['reason']}")
+    if prog["errors"]:
+        raise End("the commits have problems; run sy progress to see them")
+    if prog["next"]:
+        raise End(f"the implementation is not done: {prog['next']} has no commit")
+    return {"choices": []}
 
 
 def cmd_packet(a):
     d = issue_dir(a.issue)
-    work = needed(d, "work")  # before locked(), which makes the folder
+    begin(a, d)  # before locked(), which makes the folder
     with locked(d):
-        plan_commits = needed(d, "plan-commits")
-        if not git.tree_clean():
-            raise ShipyardError("the working tree is not clean")
-        prog, stop = store.progress(d), load(d, "stop")
-        if stop:
-            raise ShipyardError(f"the implementation is stopped: {stop['reason']}")
-        if prog["errors"]:
-            raise ShipyardError("the commits have problems; run sy progress to see them")
-        if prog["next"]:
-            raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
+        work, plan_commits, prog = load(d, "work"), load(d, "plan-commits"), store.progress(d)
         titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
@@ -83,9 +82,10 @@ def cmd_resolve(a):
 
 
 PUT = {"review": put_review}
+BEGIN = {"review": begin}
 
 
-def register(sub, put):
+def register(sub, put, begin):
     sub("packet", cmd_packet, "write review-packet.json for the reviewer")
     p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
     p.add_argument("finding", help="the finding's ID, for example R2")

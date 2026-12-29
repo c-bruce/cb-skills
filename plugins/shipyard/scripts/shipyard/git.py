@@ -6,11 +6,14 @@ from .status import issue_ids
 
 # NUL is the one character that a commit message cannot contain.
 LOG_FORMAT = "%H%x00%P%x00%s%x00%B%x00"
+# git status can refresh the index, a file of git's own. --no-optional-locks stops that.
+STATUS = ("git", "--no-optional-locks", "status", "--porcelain")
 RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 
 def run(args, check=True):
-    p = subprocess.run(args, capture_output=True, text=True)
+    # surrogateescape: a file name can hold bytes that are not UTF-8
+    p = subprocess.run(args, capture_output=True, text=True, errors="surrogateescape")
     if check and p.returncode != 0:
         raise ShipyardError(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
     return p.stdout.strip("\n")
@@ -68,16 +71,19 @@ def git_path(name):
 
 
 def tree_clean():
-    return run(["git", "status", "--porcelain"]) == ""
+    return run(STATUS) == ""
 
 
 def uncommitted(*options):
     """(changed files, untracked files). `git reset --hard` discards the first and leaves the second. options: more
-    options for git status, which shows an untracked folder as one entry by default."""
+    options for git status, which shows an untracked folder as one entry by default. A rename gives both names."""
     changed, untracked = [], []
-    for line in run(["git", "status", "--porcelain", *options]).splitlines():
-        state, name = line.split(None, 1)
+    fields = iter(run([*STATUS, "-z", *options]).split("\0")[:-1])  # -z: names have no quotes
+    for field in fields:
+        state, name = field[:2], field[3:]
         (untracked if state == "??" else changed).append(name)
+        if "R" in state or "C" in state:
+            changed.append(next(fields))  # the old name is a field of its own
     return changed, untracked
 
 

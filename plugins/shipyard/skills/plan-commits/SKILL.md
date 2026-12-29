@@ -11,18 +11,21 @@ description: "Shipyard: grill the user about a GitHub issue, then plan its commi
 
 ## 1. Begin
 
-If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/shared/setup.md`.
+Run `sy begin plan-commits --issue <n>`. If it fails, tell the user its error, and end. If `setup` is true, do `<plugin root>/shared/setup.md`.
 
-Look for the draft `.shipyard/<n>/plan-commits.draft.json` and for `plan-commits.json`. A draft is from a run that did not finish. If neither exists, go to **Read** for a new grill.
+If `choices` is empty, go to **Read** for a new grill. Otherwise, an earlier run left something. Tell the user what:
 
-Otherwise, tell the user what exists: a draft with or without `commits`, and a stored file that is approved or not. Ask them to choose, unless their request already says which:
+- `draft`: the draft `.shipyard/<n>/plan-commits.draft.json` of a run that did not finish. It holds only the specification (`spec`), or also the planned commits (`commits`).
+- `stored`: `plan-commits.json`, which is `approved` or `not_approved`.
 
-| Choice | Offer when | Do |
-|---|---|---|
-| Continue | there is a draft, or the stored file is not approved | With no draft, copy `spec` and `commits` from the stored file to the draft. If the draft has `commits`, go to **Store the draft**, otherwise to **Plan the commits**. |
-| Plan the commits again | always | Keep the draft's `spec`, or with no draft copy it from the stored file. Remove the draft's `commits`. Go to **Plan the commits**. |
-| New grill | always | Go to **Read**. An earlier draft stays until **Write the specification to the draft** replaces it, so an abandoned grill loses nothing. |
-| Leave it | always | End. Change nothing. |
+Ask them to choose one of `choices`, unless their request already says which:
+
+| Choice | Do |
+|---|---|
+| `continue` | With no draft, copy `spec` and `commits` from the stored file to the draft. If the draft has `commits`, go to **Store the draft**, otherwise to **Plan the commits**. |
+| `plan_again` | Keep the draft's `spec`, or with no draft copy it from the stored file. Remove the draft's `commits`. Go to **Plan the commits**. |
+| `new_grill` | Go to **Read**. An earlier draft stays until **Write the specification to the draft** replaces it, so an abandoned grill loses nothing. |
+| `leave` | End. Change nothing. |
 
 ## 2. Read
 

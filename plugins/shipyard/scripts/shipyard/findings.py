@@ -55,6 +55,23 @@ def open_findings(review):
     return [f for f in review["findings"] if f["state"] == "open"]
 
 
+def choose(review, ids, fixed_since_review):
+    """(the findings to fix, the skipped ones as {id, reason}), out of the ones in ids. A finding to fix is open, and
+    no commit since the review claims to fix it. They keep the order of the review."""
+    chosen = [f for f in open_findings(review) if f["id"] in ids and f["id"] not in fixed_since_review]
+    states = {f["id"]: f["state"] for f in review["findings"]}
+    skipped = []
+    for i in dict.fromkeys(ids):
+        state = states.get(i)
+        if not state:
+            skipped.append({"id": i, "reason": "it is not in the review"})
+        elif state != "open":
+            skipped.append({"id": i, "reason": f"it is {state}"})
+        elif i in fixed_since_review:
+            skipped.append({"id": i, "reason": "a commit since the review already fixes it"})
+    return chosen, skipped
+
+
 def verdict(review):
     """The verdict of the review as it stands: from the findings still open, and the latest round's questions."""
     still = open_findings(review)

@@ -20,6 +20,8 @@ Use each term only with the meaning given here.
 - **fix commit**: a commit outside the planned commits that fixes one or more findings that the user named, or a failed final check. Its entry names each of them in `fixes` (`R<n>`, or `check <name>`), and has no `planned_commit`. The next review round checks each finding's claim; the check passing proves the other. A failed commit check needs no fix commit: fix it in the same commit.
 - **commit made by hand**: a commit with no ID of the issue. It has no entry, and `sy progress` lists it in `by_hand`.
 - **fix run**: a run of implement that makes fix commits for the findings that the user names, in place of the planned commits. Its mode (`autonomous` or `user-review`) works as in a planned run.
+- **end**: the reason why a stage cannot start, or null when it can. `sy begin` gives it, from the first check that fails.
+- **choice**: one way to go on when an earlier run stopped or left something. `sy begin` says which choices the user has, and the skill says what each one does.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan-commits.json`. Each stage file has one owner.
 - **report**: `.shipyard/<n>/report.html`. The script makes it again after each change. *Where the report is*: the `file://` URL that `sy render --issue <n>` prints. Give it on its own line, not in backticks, so the terminal makes it a link.
 - **sy**: `python3 <plugin root>/scripts/sy.py`.

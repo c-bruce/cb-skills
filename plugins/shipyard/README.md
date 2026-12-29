@@ -28,6 +28,8 @@ Each stage file has `schema` (for example `shipyard/plan-commits@1`). The review
 
 `implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in the order of the planned commits.
 
+`sy begin <plan-commits|implement|review> --issue <n>` prints, as JSON, whether a stage can start, and changes nothing. `end` is null, or the reason why the stage cannot start; `choices` names what the user must choose first. The other keys are what the stage's skill needs, for example `next` and `keep` for implement, and they are left out when `end` is set. For a fix run, add `--fix R1 R3`, or `--fix` alone to list the open findings. The command fails only when it cannot work out the answer, for example when a stage file is corrupt. `sy packet` makes the same checks as `sy begin review`, and fails when one fails.
+
 `sy progress` finds the ID lines in the commit messages, matches each commit to its entry and planned commit, and prints the next commit. It lists a commit with no ID, such as one made by hand, in `by_hand`. It gives an error for an ID of the issue with no entry, the same ID on two commits, two commits for one planned commit, and planned commits out of order. An entry with no commit is ignored.
 
 You can rebase the issue branch onto its base branch, or merge the base branch into it, at any time. `sy` finds the fork point again on each command, from the local `<base>` and `origin/<base>`, without a fetch. A merge from the base branch needs no entry: `sy progress` lists it in `merges`, and the reviewer checks its conflict fixes. Either update makes the review stale.
@@ -57,8 +59,11 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     prints the templates generated from the drafts' classes.
   - `findings.py`: pure. The findings of a review, their state across its rounds, and the verdict they give.
   - `store.py` and `git.py`: file, git and gh input/output.
-  - `stages/`: one module for each stage. Each registers its own subcommands, and the kinds it stores through `sy put`.
+  - `stages/`: one module for each stage. Each registers its own subcommands, the kinds it stores through `sy put`,
+    and its checks for `sy begin`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
+- A check that decides whether a stage can start goes in the `begin` function of the stage's module, not in the
+  skill. The skill has only what to do for each choice.
 - The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill reads first, and `setup.md`, the setup for an issue. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
 - `agents/` holds the plugin's agents. `reviewer.md` sets the reviewer's model, effort, tools and instructions. The review skill sends it only the path of the packet, and passes no model or effort, because they would override the file. The model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`.
@@ -73,6 +78,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
   - `flow_case.py` is the base class of the flow tests, which run `sy` on a temporary repo with a stub `gh`. It holds their shared helpers, and no tests:
     - `test_flow.py`: the full chain.
+    - `test_begin.py`: `sy begin` for each stage, and that it changes no file.
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
     - `test_start_over.py`: `sy start-over`.
@@ -81,5 +87,5 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, and that the review skill starts it.
-  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, and that no doc describes the old commit format, from before `implement.json`.
+  - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill or a shared file names exists, that each skill runs `sy begin` for its own stage and has a row for each choice that `sy` can offer, and that no doc describes the old commit format, from before `implement.json`.
   - `test_report.py` compares each fixture report with `tests/golden/`, rendered with a fixed version so that a release does not change them. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.
