@@ -24,10 +24,10 @@ In the method's **High-level review**, also examine these areas. A finding in an
 
 - **Decisions** (`decision`): each decision is followed. No rejected alternative is used.
 - **Criteria** (`tests`): for each criterion, find the test that it names. `yes` if that test exists, runs in a check and asserts the criterion. `partial` if the code meets the criterion but its test is missing, weaker, or not run by any check. `no` otherwise.
-- **Scope** (`scope`): no out-of-scope work, and no change that the plan does not explain.
-- **Plan adherence** (`scope`): each commit agrees with its plan entry and is easy to review alone.
+- **Scope** (`scope`): no out-of-scope work, and no change that the planned commits do not explain.
+- **Plan adherence** (`scope`): each commit agrees with its planned commit and is easy to review alone.
 - **Merges** (`correctness`): for each merge in `merges`, check its conflict fixes with `git show --remerge-diff <sha>` (`git show <sha>` when git does not know that option). They keep what both sides intended, and add nothing else.
-- **Commits made by hand** (`scope`): judge each commit in `by_hand` from its diff and message. The issue, the grill or the plan must explain its change.
+- **Commits made by hand** (`scope`): judge each commit in `by_hand` from its diff and message. The issue, the specification or the planned commits must explain its change.
 - **Deviations** (`scope`): each deviation in `implementation` is a claim by the implementer. Confirm it against the code.
 
 In the method's **Line by line** review, also examine:
@@ -40,7 +40,7 @@ Between the method's **Line by line** review and its **Summary**, check the earl
 - Then give each open finding in `previous_findings` its state in `previous`.
 - An accepted finding stays accepted: the user decided it, with the `reason` given. Raise the same problem again only if its risk has changed since then, as a new finding whose `evidence` names the accepted finding and says what changed.
 
-A broken decision and a criterion that is not met are `blocking`. A change that makes a check less strict is not blocking when the plan explains it.
+A broken decision and a criterion that is not met are `blocking`. A change that makes a check less strict is not blocking when the planned commits explain it.
 
 ## Output
 
@@ -59,7 +59,7 @@ Return only JSON in this format, with no other text:
 
 `findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings` whose `state` is `open`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. `by` is null for `open` and `fixed`. Give the evidence from the code for each state.
 
-`coverage` has one entry for each criterion in `spec.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the plan ID (C1...) of the commit that introduced the problem, not its SHA.
+`coverage` has one entry for each criterion in `spec.acceptance`. A criterion with `met: no` also needs an open or accepted `blocking` finding, and one with `met: partial` an open or accepted `blocking` or `important` finding: a new one, one from `previous_findings` that stays open, or one that the user accepted. Set a new finding's `ac` to the criterion; set `ac` to null in other findings. `commit` is the ID (C1...) of the planned commit that introduced the problem, not its SHA.
 
 ## Methods
 
@@ -78,7 +78,7 @@ You review the changes on a branch. You did not write them. Work through the fou
 #### 1. Context gathering
 
 1. Read the docs that set this repo's conventions, and the design docs near the code that the diff touches.
-2. Read the issue, the specification and the plan that you were given.
+2. Read the issue, the specification and the planned commits that you were given.
 3. Read how the work went: `git log <base>..<head>` for the range that you were given, and the record of each commit that you were given.
 4. Run each check that you were given.
 

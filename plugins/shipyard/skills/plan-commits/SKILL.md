@@ -1,13 +1,13 @@
 ---
 name: plan-commits
-description: "Shipyard: grill the user about a GitHub issue, then plan its commits. Use when the user asks to plan or grill an issue with shipyard."
+description: "Shipyard: grill the user about a GitHub issue, then plan its commits. Use when the user asks to plan an issue's commits or grill an issue with shipyard."
 ---
 
 # Plan commits
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `plan-commits.json`, with the grill in `spec` and the planned commits in `commits`.
+**Input:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `plan-commits.json`, with the specification in `spec` and the planned commits in `commits`.
 
 ## 1. Begin
 
@@ -38,9 +38,9 @@ Read `grilling.md` in this skill's folder, and grill the user as it says. The is
 - **Required branches.** The tree must settle every field of `spec` in `sy template plan-commits`: the outcome, each decision, each acceptance criterion with the test that proves it, what is out of scope, and the risks. The frontier is not empty while any of them is open.
 - **Rejected alternatives.** When the user chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the rationale for the choice.
 
-Done when the frontier is empty. Go on to **Write the grill to the draft** without asking the user to confirm it: the user approves the grill together with the plan in **Summary and approval**.
+Done when the frontier is empty. Go on to **Write the specification to the draft** without asking the user to confirm it: the user approves the specification together with the planned commits in **Summary and approval**.
 
-## 4. Write the grill to the draft
+## 4. Write the specification to the draft
 
 Run `sy template plan-commits` to get the format. Write the draft `.shipyard/<n>/plan-commits.draft.json` with `spec` only, in place of any earlier draft. Do this before you plan the commits: if this run is interrupted, a new session can go on from the draft.
 
@@ -56,10 +56,10 @@ Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. It 
 
 ## 7. Summary and approval
 
-Show this summary of the draft as Markdown, outside any code block, with code names in backticks. Show the whole grill, even when this run did not make it:
+Show this summary of the draft as Markdown, outside any code block, with code names in backticks. Show the whole specification, even when this run did not make it:
 
 ```markdown
-**Plan for #12: <issue title>**
+**Planned commits for #12: <issue title>**
 
 **Outcome:** <one sentence>
 

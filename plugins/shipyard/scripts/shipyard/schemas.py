@@ -342,7 +342,7 @@ def validate_entry(entry, plan, review, final_checks):
     if bool(entry["planned_commit"]) == bool(entry["fixes"]):
         fail("an entry needs either planned_commit or fixes: it is for a planned commit or for a fix commit")
     if entry["planned_commit"] and entry["planned_commit"] not in {c["id"] for c in plan["commits"]}:
-        fail(f"entry.planned_commit: {entry['planned_commit']} is not in the plan")
+        fail(f"entry.planned_commit: {entry['planned_commit']} is not a planned commit")
     findings = {f["id"] for f in review["findings"]} if review else set()
     checks = {f"check {name}" for name in final_checks}
     for fix in entry["fixes"]:
@@ -364,7 +364,7 @@ def validate_review(r, plan, grill, prior=None):
     c_ids = {c["id"] for c in plan["commits"]}
     for f in r["findings"]:
         if f["commit"] and f["commit"] not in c_ids:
-            fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
+            fail(f"finding {f['id']}: {f['commit']} is not a planned commit")
     was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
     seen = set()
     for p in r["previous"]:
@@ -385,7 +385,7 @@ def validate_review(r, plan, grill, prior=None):
         fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
     for f in r["findings"]:
         if f["ac"] and f["ac"] not in want:
-            fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
+            fail(f"finding {f['id']}: {f['ac']} is not a criterion in the specification")
 
 
 def validate_round(review):

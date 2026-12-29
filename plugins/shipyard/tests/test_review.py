@@ -29,11 +29,11 @@ class Review(FlowCase):
         self.assertEqual([c["subject"] for c in pkt["previous_findings"][0]["fix_claims"]], ["fix: both", "fix: again"])
 
     def test_review_needs_plan_commits(self):
-        """Shipyard reviews a branch against its grill and plan; without them sy packet refuses and says why."""
+        """Shipyard reviews a branch against its specification and planned commits; without them sy packet refuses and says why."""
         def refused(name):
             out = self.sy("packet", "--issue", "10", ok=False)
             self.assertIn(f"{name} does not exist", out)
-            self.assertIn("against its grill and plan", out)
+            self.assertIn("against its specification and planned commits", out)
             self.assertIn("general code review", out)
             self.assertNotRegex(out, r"/[a-z]")  # names no skill
         refused("work.json")

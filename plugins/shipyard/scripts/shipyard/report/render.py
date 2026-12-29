@@ -148,7 +148,7 @@ def commits(plan, prog, repo):
     if not plan:
         return o + [not_yet("Plan commits")]
     if plan["approved"]:
-        o.append("<p class='mute'>Plan approved by the user.</p>")
+        o.append("<p class='mute'>The user approved the specification and the planned commits.</p>")
     plan_c = {c["id"]: c for c in plan["commits"]}
     sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
     dev_lines = lambda dvs: "".join(f"<div class='small'>{pill('Deviated', 's-cross')} {lines(dv['what'])}</div>" for dv in dvs)
@@ -225,8 +225,9 @@ def checks(work):
 
 
 def footer():
-    return [f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the plan and the diff, not the "
-            "implementer's reasoning. Blocking: fix before merge. Important: a fix is expected. Nit and suggestion: optional.</footer>"]
+    return [f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the specification, the planned "
+            "commits and the diff, not the implementer's reasoning. Blocking: fix before merge. Important: a fix is "
+            "expected. Nit and suggestion: optional.</footer>"]
 
 
 def render(files, prog, st):

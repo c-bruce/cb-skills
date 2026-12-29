@@ -71,7 +71,7 @@ class FlowCase(unittest.TestCase):
         return json.loads(read(os.path.join(self.d, "implement.json")))["entries"]
 
     def commit(self, subject, planned_commit=None, fixes=(), end="", **entry):
-        """Record and make a commit for a plan entry or for fixes. With neither, it is a commit made by hand.
+        """Record and make a commit for a planned commit or for fixes. With neither, it is a commit made by hand.
         end: text after the ID line."""
         line = ""
         if planned_commit or fixes:
@@ -114,5 +114,5 @@ class FlowCase(unittest.TestCase):
         self.git("branch", "-qf", "main", "main~1")
 
     def planned(self):
-        """The plan commits that sy progress matches, which must have no errors."""
+        """The planned commits that sy progress matches, which must have no errors."""
         return [(c["id"], c.get("subject")) for c in self.progress()["commits"]]

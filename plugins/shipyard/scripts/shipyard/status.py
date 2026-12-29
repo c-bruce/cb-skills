@@ -1,4 +1,4 @@
-"""Pure: where an issue stands. Matches commits to their entries and the plan, and works out the state of each stage."""
+"""Pure: where an issue stands. Matches commits to their entries and the planned commits, and works out the state of each stage."""
 from .findings import verdict
 from .schemas import RE_ID
 
@@ -17,8 +17,8 @@ def issue_ids(commit, issue):
 
 def match_entries(issue, plan, entries, commits, head, reviewed=None):
     """Match commits (oldest first, each {sha, parents, subject, ids}) to the entries of implement.json, and
-    through them to the plan. Returns the `sy progress` result.
-    commits: each plan commit, with a null sha until it is made. extra: the fix commits. by_hand: the commits with no
+    through them to the planned commits. Returns the `sy progress` result.
+    commits: each planned commit, with a null sha until it is made. extra: the fix commits. by_hand: the commits with no
     ID of this issue. merges: the merges from the base.
     reviewed: the head_sha of the latest review round. fixed_since_review lists the findings that commits claim to
     fix after it; it stays empty when reviewed is not on the branch, so no claim is skipped by mistake."""
@@ -51,13 +51,13 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
                 continue
             cid = entry["planned_commit"]
             if cid not in order:
-                errors.append(f"{at}: {cid} is not in the plan")
+                errors.append(f"{at}: {cid} is not a planned commit")
             elif cid in planned:
                 errors.append(f"{at}: {cid} already has commit {planned[cid]['sha'][:7]}")
             else:
                 want = order[len(planned)]
                 if cid != want:
-                    errors.append(f"{at}: {cid} is out of plan order; the next commit in the plan is {want}")
+                    errors.append(f"{at}: {cid} is out of order; the next planned commit is {want}")
                 planned[cid] = {"id": cid, **record}
         after = after or c["sha"] == reviewed
     out["commits"] = [planned.get(cid, {"id": cid, "sha": None}) for cid in order]

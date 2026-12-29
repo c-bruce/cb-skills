@@ -41,7 +41,7 @@ class Implement(FlowCase):
         self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
         c1 = self.record().split()[1]
         before = read(os.path.join(self.d, "implement.json"))
-        for entry, args, error in [({"planned_commit": "C2"}, (), "C2 is not the next commit in the plan, which is C1"),
+        for entry, args, error in [({"planned_commit": "C2"}, (), "C2 is not the next planned commit, which is C1"),
                                    ({"planned_commit": None, "fixes": ["check test"]}, (), "check test is neither"),
                                    ({"planned_commit": None, "fixes": ["R1"]}, (), "R1 is neither"),
                                    ({}, ("--id", "10-none"), "no entry 10-none in implement.json")]:
@@ -49,7 +49,7 @@ class Implement(FlowCase):
                 self.assertIn(error, self.record(*args, ok=False, **entry))
         self.assertEqual(read(os.path.join(self.d, "implement.json")), before)
         self.commit("feat: C1", "C1")
-        self.assertIn("C1 is not the next commit in the plan, which is C2", self.record(ok=False))
+        self.assertIn("C1 is not the next planned commit, which is C2", self.record(ok=False))
         self.record("--id", c1, tdd="n/a: glue")  # an entry can change after its commit
         self.record(planned_commit=None, fixes=["check e2e"], tdd=None)
 
@@ -64,7 +64,7 @@ class Implement(FlowCase):
         self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
         self.sy("stop", "--issue", "10", "--clear")
         self.assertEqual(self.status()["implement"], "not_started")
-        # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
+        # A fix run stops on a finding: an open one in review.json, never with a planned commit as well.
         self.assertIn("review.json does not exist",
                       self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
         self.commit("feat: C1", "C1")
