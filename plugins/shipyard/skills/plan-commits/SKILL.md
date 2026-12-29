@@ -52,7 +52,7 @@ Add them to the draft as `commits`: for each commit, its `files`, its `tdd` (`ex
 
 ## 6. Store the draft
 
-Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. It stores the file as not approved. If the script rejects the draft's format, correct it and run the command again. If it asks for content that the grill did not settle, reopen that branch as **Grill** says, then correct the draft and store it again.
+Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. It stores the file as not approved. If the script rejects the draft's format, correct it and run the command again. If it asks for content that the grill did not settle, reopen that branch as **Grill** says, then go on from **Write the specification to the draft**.
 
 ## 7. Summary and approval
 
@@ -90,7 +90,7 @@ Leave out each section that would be empty.
 
 If the user asked for no approval, go to **Finish**: the stored file stays not approved.
 
-Otherwise, ask the user to approve it or say what to change. After each change, update the draft, do **Store the draft** and show the summary again. If a change alters the outcome, a decision, a criterion, what is out of scope or a risk, first reopen that branch as **Grill** says, write the new `spec` to the draft, and plan again from **Plan the commits**.
+Otherwise, ask the user to approve it or say what to change. If a change alters the outcome, a decision, a criterion, what is out of scope or a risk, reopen that branch as **Grill** says, then go on from **Write the specification to the draft**. That removes the commits planned for the old specification, so an interrupted run cannot go on with them. After any other change, update the draft and go on from **Store the draft**.
 
 When the user approves the summary without changes, run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --approved --issue <n>`.
 
