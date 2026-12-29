@@ -1,5 +1,6 @@
-"""The stages. Each module registers its own subcommands with register(sub, put), the kinds of stage file that it
-stores through `sy put` in its PUT dict, and the stage that it checks for `sy begin` in its BEGIN dict."""
+"""The stages. Each module registers its own subcommands with register(sub, put, begin), the kinds of stage file that
+it stores through `sy put` in its PUT dict, and the stage that it checks for `sy begin` in its BEGIN dict. put is the
+parser of `sy put`, and begin has the parser of `sy begin` for each stage: a module adds its own options to them."""
 import json, os
 
 from .. import End, report

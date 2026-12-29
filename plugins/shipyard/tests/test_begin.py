@@ -4,12 +4,41 @@ import json, os, unittest
 from flow_case import FIX, FlowCase, read
 
 
-class Begin(FlowCase):
+class FlowBegin(FlowCase):
+    """Helpers for each stage's tests, and no tests."""
     def begin(self, stage, *args):
         return json.loads(self.sy("begin", stage, "--issue", "10", *args))
 
+    def files(self):
+        """The text and the time of each file under the repo, and each folder. Leaves out git's index, which holds a
+        cache that git status updates."""
+        out = {}
+        for folder, _, names in os.walk(self.repo):
+            out[folder] = None
+            for path in (os.path.join(folder, n) for n in names):
+                if path != os.path.join(self.repo, ".git", "index"):
+                    with open(path, "rb") as f:
+                        out[path] = f.read(), os.stat(path).st_mtime_ns
+        return out
 
-class PlanCommits(Begin):
+
+class ChangesNothing(FlowBegin):
+    def test_changes_no_file(self):
+        def check():
+            for args in (["plan-commits"], ["implement"], ["implement", "--fix"], ["implement", "--fix", "R1"], ["review"]):
+                with self.subTest(args=args):
+                    before = self.files()
+                    self.begin(*args)
+                    self.assertEqual(self.files(), before)
+        check()  # the issue has no folder yet
+        self.start()
+        self.implement_and_review()
+        check()
+        self.sy("stop", "--issue", "10", "--reason", "x")
+        check()
+
+
+class PlanCommits(FlowBegin):
     def write_draft(self, text):
         with open(os.path.join(self.d, "plan-commits.draft.json"), "w", encoding="utf-8") as f:
             f.write(text)
@@ -46,7 +75,7 @@ class PlanCommits(Begin):
                 self.assertIn("plan-commits.draft.json", self.sy("begin", "plan-commits", "--issue", "10", ok=False))
 
 
-class Implement(Begin):
+class Implement(FlowBegin):
     def start_with_files(self, *files):
         """Set up issue 10 with these files for C1."""
         self.sy("init", "--issue", "10", "--check", "test=make test")
@@ -104,7 +133,68 @@ class Implement(Begin):
         self.assertEqual(out["stop"], {"reason": "C1 would change D2.", "commit": "C1", "finding": None})
 
 
-class Review(Begin):
+class FixRun(FlowBegin):
+    def test_reasons_in_order(self):
+        """Each state still has the problems of the later checks, so the reason shows which check comes first."""
+        def end(*args):
+            out = self.begin("implement", "--fix", *args)
+            self.assertEqual((set(out), out["choices"]), ({"end", "choices"}, []))
+            return out["end"]
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.write("other.txt", "new\n")
+        self.assertEqual(end("R1"), "this needs plan-commits.json")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+        self.assertEqual(end("R1"), "a fix run needs a review with open findings")
+        os.remove(os.path.join(self.repo, "other.txt"))
+        self.implement_and_review()
+        review = read(os.path.join(self.d, "review.json"))
+        for finding in ("R1", "R2"):
+            self.sy("resolve", finding, "--accepted", "--reason", "Fine.", "--issue", "10")
+        self.git("reset", "-q", "--hard", "HEAD~1")  # C2 has no commit
+        self.git("commit", "-q", "--allow-empty", "-m", "no entry", "-m", "Shipyard-Id: 10-none")
+        self.write("other.txt", "new\n")
+        self.sy("stop", "--issue", "10", "--reason", "x")
+        self.assertEqual(end("R1"), "a fix run needs a review with open findings")
+        with open(os.path.join(self.d, "review.json"), "w", encoding="utf-8") as f:
+            f.write(review)
+        self.assertIn("implement.json has no entry 10-none", end("R1"))
+        self.git("reset", "-q", "--soft", "HEAD~1")
+        self.assertEqual(end("R1"), "a fix run needs every planned commit, and C2 has no commit")
+        os.remove(os.path.join(self.repo, "other.txt"))
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        self.write("other.txt", "new\n")
+        self.assertIn("other.txt", end("R1"))
+        os.remove(os.path.join(self.repo, "other.txt"))
+        self.assertIsNone(self.begin("implement", "--fix", "R1")["end"])
+
+    def test_findings_to_fix(self):
+        self.start()
+        self.implement_and_review()
+        self.assertEqual(self.begin("implement", "--fix", "R2", "R1"),
+                         {"end": None, "choices": [], "stop": None, "next": None, "keep": [],
+                          "to_fix": ["R1", "R2"], "skipped": []})
+        self.commit("fix: R1", fixes=["R1"])
+        fixed = {"id": "R1", "reason": "a commit since the review already fixes it"}
+        out = self.begin("implement", "--fix")
+        self.assertEqual([(f["id"], set(f)) for f in out["open"]], [("R2", {"id", "severity", "finding"})])
+        self.assertEqual((out["to_fix"], out["skipped"]), ([], [fixed]))
+        self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
+        out = self.begin("implement", "--fix", "R1", "R2", "R9")
+        self.assertEqual((out["end"], out["to_fix"]), (None, []))
+        self.assertEqual(out["skipped"], [fixed, {"id": "R2", "reason": "it is accepted"},
+                                          {"id": "R9", "reason": "it is not in the review"}])
+
+    def test_stopped_fix_run(self):
+        self.start()
+        self.implement_and_review()
+        self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix would change D2.")
+        out = self.begin("implement", "--fix", "R1")
+        self.assertEqual(out["choices"], ["restart", "leave"])
+        self.assertEqual(out["stop"], {"reason": "The fix would change D2.", "commit": None, "finding": "R1"})
+        self.assertEqual(out["to_fix"], ["R1"])
+
+
+class Review(FlowBegin):
     def assert_ends(self, reason):
         """sy begin review gives the reason, and sy packet refuses with the same one."""
         self.assertEqual(self.begin("review"), {"end": reason, "choices": []})

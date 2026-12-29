@@ -42,5 +42,5 @@ PUT = {"plan-commits": put_plan_commits}
 BEGIN = {"plan-commits": begin}
 
 
-def register(sub, put):
+def register(sub, put, begin):
     put.add_argument("--approved", action="store_true", help="plan-commits only: the user approved it")

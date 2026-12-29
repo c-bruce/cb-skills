@@ -7,28 +7,51 @@ from ..store import issue_dir, load, locked, read_json
 
 
 PLANNED_RUN_CHOICES = ("carry_on", "start_over", "leave")
+FIX_RUN_CHOICES = ("restart", "leave")
 
 
 def begin(a, d):
-    """A planned run can start when the commits match their entries, and the only uncommitted files belong to the next
-    planned commit: they are an earlier run's work. The user chooses how to go on from a stop."""
-    plan_commits = load(d, "plan-commits")
+    """Whether a planned run can start, or with --fix a fix run. The user chooses how to go on from a stop."""
+    fix_run = a.fix is not None
+    plan_commits, review = load(d, "plan-commits"), load(d, "review")
     if not plan_commits:
         raise End("this needs plan-commits.json")
+    if fix_run and not (review and findings.open_findings(review)):
+        raise End("a fix run needs a review with open findings")
     prog, stop = store.progress(d), load(d, "stop")
     if prog["errors"]:
         raise End("\n  ".join(["the commits have problems:", *prog["errors"]]))
-    keep = []
-    if prog["next"]:
-        files = next(c["files"] for c in plan_commits["commits"] if c["id"] == prog["next"])
-        changed, untracked = git.uncommitted("--untracked-files=all")
-        keep = [f for f in changed + untracked if f in files]
-        others = [f for f in changed + untracked if f not in files]
-        if others:
-            raise End("\n  ".join([f"commit or discard these files, which are not files of {prog['next']}:", *others]))
-    return {"choices": PLANNED_RUN_CHOICES if stop else [],
+    if fix_run and prog["next"]:
+        raise End(f"a fix run needs every planned commit, and {prog['next']} has no commit")
+    choices = FIX_RUN_CHOICES if fix_run else PLANNED_RUN_CHOICES
+    return {"choices": choices if stop else [],
             "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "finding")},
-            "next": prog["next"], "keep": keep}
+            "next": prog["next"], "keep": files_to_keep(plan_commits, prog["next"], fix_run),
+            **(findings_to_fix(review, a.fix, prog["fixed_since_review"]) if fix_run else {})}
+
+
+def files_to_keep(plan_commits, following, fix_run):
+    """The uncommitted files that belong to the next planned commit: they are an earlier run's work. Any other one
+    ends the run, unless it is a planned run with only the final checks left."""
+    if not following and not fix_run:
+        return []
+    files = next((c["files"] for c in plan_commits["commits"] if c["id"] == following), [])
+    changed, untracked = git.uncommitted("--untracked-files=all")
+    others = [f for f in changed + untracked if f not in files]
+    if others:
+        which = f", which are not files of {following}" if following else ""
+        raise End("\n  ".join([f"commit or discard these files{which}:", *others]))
+    return changed + untracked
+
+
+def findings_to_fix(review, named, fixed_since_review):
+    """With no findings named, open has the ones that the user can choose from."""
+    ids = named or [f["id"] for f in findings.open_findings(review)]
+    chosen, skipped = findings.choose(review, ids, fixed_since_review)
+    if named:
+        return {"to_fix": [f["id"] for f in chosen], "skipped": skipped}
+    return {"to_fix": [], "skipped": skipped,
+            "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
 
 
 def new_id(issue, taken):
@@ -118,7 +141,9 @@ def cmd_start_over(a):
 BEGIN = {"implement": begin}
 
 
-def register(sub, put):
+def register(sub, put, begin):
+    begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
+                                    help="a fix run of these findings, for example R1 R3; with none, list the open ones")
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")

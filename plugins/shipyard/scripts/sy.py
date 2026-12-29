@@ -22,10 +22,9 @@ def main():
     put.add_argument("file")
     begin = sp.add_parser("begin", help="print whether a stage can start, and what the user must choose first; "
                                         "changes nothing").add_subparsers(dest="stage", required=True)
-    for stage in stages.BEGIN:
-        sub(stage, stages.cmd_begin, f"whether {stage} can start", to=begin)
+    begin = {stage: sub(stage, stages.cmd_begin, f"whether {stage} can start", to=begin) for stage in stages.BEGIN}
     for m in stages.MODULES:
-        m.register(sub, put)
+        m.register(sub, put, begin)
     a = ap.parse_args()
     try:
         a.fn(a)

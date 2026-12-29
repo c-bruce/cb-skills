@@ -85,7 +85,7 @@ PUT = {"review": put_review}
 BEGIN = {"review": begin}
 
 
-def register(sub, put):
+def register(sub, put, begin):
     sub("packet", cmd_packet, "write review-packet.json for the reviewer")
     p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
     p.add_argument("finding", help="the finding's ID, for example R2")
