@@ -9,11 +9,8 @@ class Flow(FlowCase):
         self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
         self.assertFalse(os.path.exists(os.path.join(self.repo, "PWNED")))
         self.sy("init", "--issue", "10")  # second call does nothing
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", ok=False)  # no grill yet
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan_uncovered.json"), "--issue", "10", ok=False)
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10", "--approved")
-        self.assertTrue(json.loads(read(os.path.join(self.d, "plan.json")))["approved"])
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits_uncovered.json"), "--issue", "10", ok=False)
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10", "--approved")
         self.assertEqual(self.status()["implement"], "not_started")
         self.assertEqual(self.progress()["next"], "C1")
         self.commit("feat: C1", "C1", reviewed_by="Jane <j@x>", deviations=[
@@ -53,7 +50,7 @@ class Flow(FlowCase):
         self.git("reset", "-q", "--hard", "HEAD~1")
         self.assertIn("review.verdict is not a known key", self.sy("put", "review", os.path.join(FIX, "review_bad_verdict.json"), "--issue", "10", ok=False))
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
-        self.assertEqual(self.status(), {"grill": "done", "plan": "done", "implement": "done", "review": "done"})
+        self.assertEqual(self.status(), {"plan-commits": "done", "implement": "done", "review": "done"})
         rv = json.loads(read(os.path.join(self.d, "review.json")))
         self.assertEqual([r["n"] for r in rv["rounds"]], [1])
         self.assertEqual(rv["rounds"][0]["range"], pkt["range"])
@@ -94,19 +91,19 @@ class Flow(FlowCase):
                          [("R2", "accepted", "A Set is not worth it here.")])
         self.sy("resolve", "R2", "--reopen", "--issue", "10")
         self.assertEqual(json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]["state"], "open")
-        # A changed grill makes the plan stale.
-        g = json.loads(read(os.path.join(FIX, "grill.json")))
-        g["outcome"] = "Changed."
-        p = os.path.join(self.tmp, "g2.json")
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(g, f)
-        self.sy("put", "grill", p, "--issue", "10")
-        self.assertEqual(self.status()["plan"], "stale")
-        self.assertEqual(json.loads(self.sy("status", "--issue", "10"))["plan"]["changed"], ["grill.json"])
-        self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
         # A new commit leaves the review stale.
         self.commit("later")
         self.assertEqual(self.status()["review"], "stale")
+        self.progress()  # renders the report again
+        self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
+
+    def test_approved_only_with_the_option(self):
+        """Storing the file again without --approved removes its approval."""
+        self.start()
+        put = ("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+        for options, approved in [((), False), (("--approved",), True), ((), False)]:
+            self.sy(*put, *options)
+            self.assertIs(json.loads(read(os.path.join(self.d, "plan-commits.json")))["approved"], approved)
 
 
 if __name__ == "__main__":

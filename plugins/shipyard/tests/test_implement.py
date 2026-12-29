@@ -37,9 +37,8 @@ class Implement(FlowCase):
 
     def test_record_rejects(self):
         self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
-        self.assertIn("plan.json does not exist", self.record(ok=False))
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.assertIn("plan-commits.json does not exist", self.record(ok=False))
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
         c1 = self.record().split()[1]
         before = read(os.path.join(self.d, "implement.json"))
         for entry, args, error in [({"planned_commit": "C2"}, (), "C2 is not the next commit in the plan, which is C1"),
@@ -56,8 +55,7 @@ class Implement(FlowCase):
 
     def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
         self.sy("stop", "--issue", "10", ok=False)  # needs --reason
         self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
         self.assertEqual(self.status()["implement"], "stopped")

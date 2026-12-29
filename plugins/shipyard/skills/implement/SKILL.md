@@ -1,13 +1,13 @@
 ---
 name: implement
-description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one commit at a time, with TDD, or fix the review findings that the user names. Use when a shipyard plan exists and the user asks to implement it or to fix review findings, optionally reviewing each commit."
+description: "Shipyard: implement the commit plan in .shipyard/<n>/plan-commits.json one commit at a time, with TDD, or fix the review findings that the user names. Use when a shipyard plan exists and the user asks to implement it or to fix review findings, optionally reviewing each commit."
 ---
 
 # Implement
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
@@ -19,9 +19,9 @@ Do these checks in order. At the first one that is true, tell the user what the 
 
 | Run | Look at | End if | Tell the user |
 |---|---|---|---|
-| both | `.shipyard/<n>/plan.json` | it does not exist | this needs `plan.json` |
+| both | `.shipyard/<n>/plan-commits.json` | it does not exist | this needs `plan-commits.json` |
 | fix | `.shipyard/<n>/review.json` | it does not exist, or has no open findings | a fix run needs a review with open findings |
-| both | `sy status --issue <n>` | `plan` is `stale` | `plan.json` is stale: `grill.json` changed after it was made |
+| both | `sy status --issue <n>` | `plan-commits` is `stale` | `plan-commits.json` is stale |
 | both | `sy progress --issue <n>` | it reports errors | the errors |
 | fix | `next` in `sy progress` | it is not null | a fix run needs every planned commit |
 | fix | changed files | there are any | the files, to commit or discard |
@@ -63,9 +63,9 @@ There are two kinds of commit: a planned commit, and a fix commit, which fixes f
 
 | | Planned commit | Fix commit: findings | Fix commit: failed check |
 |---|---|---|---|
-| **Read** | the plan entry, the text of its `decisions` and `acceptance` in `grill.json`, and its `files` | each finding's `file`, `line`, `finding`, `evidence` and `suggestion`, and the code that it names | the output of the check, and the change that made it fail |
+| **Read** | the plan entry, the text of its `decisions` and `acceptance` in the `spec` of `plan-commits.json`, and its `files` | each finding's `file`, `line`, `finding`, `evidence` and `suggestion`, and the code that it names | the output of the check, and the change that made it fail |
 | **Method** | `red-green-refactor` method | `red-green-refactor` method | `fix-loop` method |
-| **Specification** | the issue and `grill.json` | the finding | the failed check |
+| **Specification** | the issue and the `spec` of `plan-commits.json` | the finding | the failed check |
 | **Criteria** | the plan entry's `acceptance` | the finding | none |
 | **Red and Green** | when `tdd` is `expected` | when a test can show the finding | never |
 | **Heading** | `C2 of 5: <title>` | `Fix for R1` or `Fix for R1, R3` | `Fix for check e2e` |

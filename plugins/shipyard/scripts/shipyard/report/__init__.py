@@ -4,7 +4,7 @@ import os
 from .. import store
 from .render import render
 
-KINDS = ("work", "grill", "plan", "review", "stop")
+KINDS = ("work", "plan-commits", "review", "stop")
 
 
 def write(d, prog=None):

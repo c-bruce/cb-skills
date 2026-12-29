@@ -7,7 +7,7 @@ from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
-STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan,
+STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
           "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop}
 
 
@@ -127,7 +127,7 @@ def entries(d):
 
 def progress(d):
     """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and plan."""
-    work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
+    work, plan, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
     prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
@@ -137,5 +137,5 @@ def progress(d):
 
 def stages(d, prog):
     """The state of each stage of the issue."""
-    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
-    return status.stages(g, plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)
+    plan, rv, stop = (load(d, k) for k in ("plan-commits", "review", "stop"))
+    return status.stages(plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)

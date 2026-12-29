@@ -4,9 +4,9 @@ import os
 
 from .. import report
 from ..store import issue_dir, load, locked, read_json
-from . import implement, plan, review, setup
+from . import implement, plan_commits, review, setup
 
-MODULES = (setup, plan, implement, review)
+MODULES = (setup, plan_commits, implement, review)
 PUT = {kind: fn for m in MODULES for kind, fn in getattr(m, "PUT", {}).items()}
 
 

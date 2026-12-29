@@ -6,8 +6,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 from shipyard.git import parse_log  # noqa: E402
 from shipyard.status import match_entries, stages  # noqa: E402
 
-with open(os.path.join(HERE, "fixtures", "inputs", "plan.json"), encoding="utf-8") as f:
-    PLAN = json.load(f)  # C1 then C2
+with open(os.path.join(HERE, "fixtures", "inputs", "plan-commits.json"), encoding="utf-8") as f:
+    PLAN = {**json.load(f), "approved": False}  # C1 then C2
 
 
 def entry(eid, planned_commit=None, fixes=(), **more):
@@ -128,13 +128,12 @@ class Log(unittest.TestCase):
                 self.assertEqual(parse_log(logged("c" * 40, message=message))[0]["ids"], ids)
 
 
-GRILL = {"decisions": [{}], "acceptance": []}
 REVIEW = {"rounds": [{"n": 1, "range": {"head_sha": "h"}, "questions": []}], "findings": []}
 
 
 def states(plan=PLAN, plan_stale=False, review=None, stop=None, commits=()):
     prog = match(commits, plan=plan)
-    return {k: st for k, _, st, _ in stages(GRILL, plan, plan_stale, review, stop, prog)}
+    return {k: st for k, _, st, _ in stages(plan, plan_stale, review, stop, prog)}
 
 
 class Stages(unittest.TestCase):
@@ -145,12 +144,12 @@ class Stages(unittest.TestCase):
         self.assertEqual(states(stop={"reason": "x"}, commits=[FIRST])["implement"], "stopped")
 
     def test_stale(self):
-        self.assertEqual(states(plan_stale=True)["plan"], "stale")
+        self.assertEqual(states(plan_stale=True)["plan-commits"], "stale")
         self.assertEqual(states(review=REVIEW)["review"], "done")
         self.assertEqual(states(review={**REVIEW, "rounds": [{**REVIEW["rounds"][0], "range": {"head_sha": "old"}}]})["review"], "stale")
 
     def test_nothing_yet(self):
-        self.assertEqual(states(plan=None), {"grill": "done", "plan": "not_started", "implement": "not_started",
+        self.assertEqual(states(plan=None), {"plan-commits": "not_started", "implement": "not_started",
                                              "review": "not_started"})
 
 

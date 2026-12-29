@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implement", "review", "stop")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -148,7 +148,7 @@ class Criterion:
 
 
 @dataclass
-class GrillDraft:
+class Spec:
     outcome: str = field(metadata=text("One sentence: what is true when the issue is complete."))
     decisions: list[Decision]
     acceptance: list[Criterion]
@@ -157,12 +157,7 @@ class GrillDraft:
 
 
 @dataclass
-class Grill(GrillDraft):
-    schema: Literal[SCHEMA["grill"]]
-
-
-@dataclass
-class Commit:
+class PlannedCommit:
     id: CId = field(metadata=text("C1"))
     title: str
     why: str
@@ -173,15 +168,15 @@ class Commit:
 
 
 @dataclass
-class PlanDraft:
-    commits: list[Commit]
+class PlanCommitsDraft:
+    spec: Spec
+    commits: list[PlannedCommit]
 
 
 @dataclass
-class Plan(PlanDraft):
-    schema: Literal[SCHEMA["plan"]]
+class PlanCommits(PlanCommitsDraft):
+    schema: Literal[SCHEMA["plan-commits"]]
     approved: bool
-    inputs: dict
 
 
 @dataclass
@@ -305,7 +300,7 @@ class Stop:
     finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
-TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "implement": template(EntryDraft),
+TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),
              "review": template(ReviewAnswer)}
 
 def fail(msg):
@@ -322,25 +317,21 @@ def unique_ids(items, where):
     return seen
 
 
-def validate_grill(g):
-    load(GrillDraft, g, "grill")
-    if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
-        fail("grill needs an outcome, one or more decisions and one or more criteria")
-    unique_ids(g["decisions"], "grill.decisions")
-    unique_ids(g["acceptance"], "grill.acceptance")
-
-
-def validate_plan(p, g):
-    load(PlanDraft, p, "plan")
-    if not p["commits"]:
-        fail("plan needs one or more commits")
-    unique_ids(p["commits"], "plan.commits")
-    d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
-    for c in p["commits"]:
+def validate_plan_commits(p):
+    load(PlanCommitsDraft, p, "plan-commits")
+    spec, planned = p["spec"], p["commits"]
+    if not spec["outcome"] or not spec["decisions"] or not spec["acceptance"]:
+        fail("plan-commits.spec needs an outcome, one or more decisions and one or more criteria")
+    if not planned:
+        fail("plan-commits needs one or more commits")
+    d_ids = unique_ids(spec["decisions"], "plan-commits.spec.decisions")
+    a_ids = unique_ids(spec["acceptance"], "plan-commits.spec.acceptance")
+    unique_ids(planned, "plan-commits.commits")
+    for c in planned:
         bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
         if bad:
             fail(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
-    covered = {x for c in p["commits"] for x in c["decisions"] + c["acceptance"]}
+    covered = {x for c in planned for x in c["decisions"] + c["acceptance"]}
     if (d_ids | a_ids) - covered:
         fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
 

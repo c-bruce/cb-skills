@@ -118,7 +118,7 @@ def attention(st, findings, devs, questions):
 def specification(g):
     o = ["<h2>Specification</h2>"]
     if not g:
-        return o + [not_yet("Grill")]
+        return o + [not_yet("Plan commits")]
     o.append(f'<div class="card"><b>Outcome</b><div>{e(g["outcome"])}</div></div>')
     o.append(table(["ID", "Decision", "Why", "Rejected"], [
         [f"<span class='sid'>{e(x['id'])}</span>", e(x["decision"]), f"<span class='mute'>{e(x['rationale'])}</span>",
@@ -146,8 +146,8 @@ def risks(g):
 def commits(plan, prog, repo):
     o = ["<h2>Commits</h2>"]
     if not plan:
-        return o + [not_yet("Plan")]
-    if plan.get("approved"):
+        return o + [not_yet("Plan commits")]
+    if plan["approved"]:
         o.append("<p class='mute'>Plan approved by the user.</p>")
     plan_c = {c["id"]: c for c in plan["commits"]}
     sha_link = lambda sha: link(f"https://github.com/{repo}/commit/{sha}", sha[:7], "mono")
@@ -230,9 +230,10 @@ def footer():
 
 
 def render(files, prog, st):
-    """files: the issue's stage files by kind (work, grill, plan, review, stop; None if absent).
+    """files: the issue's stage files by kind (work, plan-commits, review, stop; None if absent).
     prog: the `sy progress` result. st: the stage states from status.stages."""
-    work, g, plan, rv, stop = (files.get(k) for k in ("work", "grill", "plan", "review", "stop"))
+    work, plan, rv, stop = (files.get(k) for k in ("work", "plan-commits", "review", "stop"))
+    g = plan["spec"] if plan else None
     iss = work["issue"]
     last = rv["rounds"][-1] if rv else None
     findings = sorted(open_findings(rv), key=lambda f: (SEV_ORDER[f["severity"]], f["id"])) if rv else []

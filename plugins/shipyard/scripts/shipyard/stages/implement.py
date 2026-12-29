@@ -19,7 +19,7 @@ def cmd_record(a):
     d = issue_dir(a.issue)
     draft = read_json(a.file)
     with locked(d):
-        work, plan = load(d, "work", required=True), load(d, "plan", required=True)
+        work, plan = load(d, "work", required=True), load(d, "plan-commits", required=True)
         validate_entry(draft, plan, load(d, "review"), store.final_checks(work))
         entries = store.entries(d)
         taken = [e["id"] for e in entries]
@@ -50,7 +50,7 @@ def cmd_progress(a):
 def cmd_stop(a):
     d = issue_dir(a.issue)
     with locked(d):
-        plan = load(d, "plan", required=True)
+        plan = load(d, "plan-commits", required=True)
         if a.clear:
             if store.remove(d, "stop"):
                 report.write(d)

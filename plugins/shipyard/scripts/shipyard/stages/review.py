@@ -6,10 +6,6 @@ from ..schemas import validate_review, validate_round
 from ..store import issue_dir, load, locked, read_json, write_json
 
 
-def strip(x):
-    return {k: v for k, v in x.items() if k not in ("schema", "inputs")}
-
-
 def earlier(review, prog):
     """The open and accepted findings of the stored review, with only what the reviewer needs to check them again:
     for each open one the commits that claim to fix it, and for each accepted one the user's reason."""
@@ -35,9 +31,9 @@ def cmd_packet(a):
     d = issue_dir(a.issue)
     work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
-        grill, plan = needed(d, "grill"), needed(d, "plan")
+        plan = needed(d, "plan-commits")
         if store.changed_inputs(d, plan):
-            raise ShipyardError("plan.json is stale: grill.json changed after it was made. Plan the commits again first")
+            raise ShipyardError("plan-commits.json is stale: an input changed after it was made. Plan the commits again first")
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")
         prog, stop = store.progress(d), load(d, "stop")
@@ -50,7 +46,7 @@ def cmd_packet(a):
         titles = {c["id"]: c["title"] for c in plan["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
-               "grill": strip(grill), "plan": strip(plan),
+               "grill": plan["spec"], "plan": {k: plan[k] for k in ("commits", "approved")},
                "previous_findings": earlier(load(d, "review"), prog),
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},

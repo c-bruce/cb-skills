@@ -4,7 +4,7 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 
 | Skill | Does | Writes |
 |---|---|---|
-| `/shipyard:plan-commits` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `grill.json`, `plan.json` |
+| `/shipyard:plan-commits` | Grills the user about the issue until the specification is settled, then plans the commits. Uses a stored grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `plan-commits.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
 | `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
@@ -24,7 +24,7 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `implement-1.json`, `review-1.json`, ...: the entries and the review from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
-Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
+Each stage file has `schema` (for example `shipyard/plan-commits@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
 `implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in plan order.
 
@@ -34,7 +34,7 @@ You can rebase the issue branch onto its base branch, or merge the base branch i
 
 `sy start-over` prints what starting over would remove: the first commit with an ID of the issue and everything after it. With `--confirm <preview>` it resets the branch, archives `implement.json` and the review, and clears the stop, but only while the branch and the list of uncommitted files are as that preview showed them. Untracked files stay.
 
-Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a format.
+Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a format.
 
 ## Repo config (optional)
 

@@ -18,43 +18,33 @@ def fixture(name):
         return json.load(f)
 
 
-class Grill(unittest.TestCase):
+class PlanCommits(unittest.TestCase):
     def test_valid(self):
-        s.validate_grill(fixture("grill.json"))
-
-    def test_rejects(self):
-        g = fixture("grill.json")
-        for change, error in [(lambda g: g.pop("risks"), "missing: risks"),
-                              (lambda g: g.update(decisions=[]), "one or more decisions"),
-                              (lambda g: g["decisions"].append(dict(g["decisions"][0])), r"grill\.decisions\[2\]\.id: 'D1' is a duplicate"),
-                              (lambda g: g["acceptance"][0].update(id="X1"), r"grill\.acceptance\[0\]\.id: 'X1' does not match"),
-                              (lambda g: g["acceptance"][0].pop("test"), r"grill\.acceptance\[0\] is missing: test"),
-                              (lambda g: g.update(notes="x"), r"grill\.notes is not a known key")]:
-            bad = copy.deepcopy(g)
-            change(bad)
-            with self.assertRaisesRegex(ShipyardError, error):
-                s.validate_grill(bad)
-
-
-class Plan(unittest.TestCase):
-    def setUp(self):
-        self.grill, self.plan = fixture("grill.json"), fixture("plan.json")
-
-    def test_valid(self):
-        s.validate_plan(self.plan, self.grill)
+        s.validate_plan_commits(fixture("plan-commits.json"))
 
     def test_uncovered(self):
-        with self.assertRaisesRegex(ShipyardError, "no commit covers"):
-            s.validate_plan(fixture("plan_uncovered.json"), self.grill)
+        with self.assertRaisesRegex(ShipyardError, "no commit covers: AC2, D2"):
+            s.validate_plan_commits(fixture("plan-commits_uncovered.json"))
 
     def test_rejects(self):
-        for change, error in [(lambda p: p["commits"][0].update(tdd="maybe"), r"plan\.commits\[0\]\.tdd: 'maybe' does not match"),
-                              (lambda p: p["commits"][0]["decisions"].append("D9"), "unknown ids: D9"),
-                              (lambda p: p.update(commits=[]), "one or more commits")]:
-            bad = copy.deepcopy(self.plan)
+        for change, error in [(lambda p: p.pop("spec"), "plan-commits is missing: spec"),
+                              (lambda p: p["spec"].pop("risks"), r"plan-commits\.spec is missing: risks"),
+                              (lambda p: p["spec"].update(outcome=""), "an outcome"),
+                              (lambda p: p["spec"].update(decisions=[]), "one or more decisions"),
+                              (lambda p: p["spec"].update(acceptance=[]), "one or more criteria"),
+                              (lambda p: p["spec"]["decisions"].append(dict(p["spec"]["decisions"][0])),
+                               r"spec\.decisions\[2\]\.id: 'D1' is a duplicate"),
+                              (lambda p: p["spec"]["acceptance"][0].update(id="X1"), r"spec\.acceptance\[0\]\.id: 'X1' does not match"),
+                              (lambda p: p["spec"]["acceptance"][0].pop("test"), r"spec\.acceptance\[0\] is missing: test"),
+                              (lambda p: p["spec"].update(notes="x"), r"spec\.notes is not a known key"),
+                              (lambda p: p.pop("commits"), "plan-commits is missing: commits"),
+                              (lambda p: p.update(commits=[]), "one or more commits"),
+                              (lambda p: p["commits"][0].update(tdd="maybe"), r"commits\[0\]\.tdd: 'maybe' does not match"),
+                              (lambda p: p["commits"][0]["decisions"].append("D9"), "unknown ids: D9")]:
+            bad = fixture("plan-commits.json")
             change(bad)
-            with self.assertRaisesRegex(ShipyardError, error):
-                s.validate_plan(bad, self.grill)
+            with self.subTest(error=error), self.assertRaisesRegex(ShipyardError, error):
+                s.validate_plan_commits(bad)
 
 
 class Entry(unittest.TestCase):
@@ -64,7 +54,7 @@ class Entry(unittest.TestCase):
 
     def validate(self, entry):
         review = findings.merge(None, fixture("review.json"), RANGE)
-        s.validate_entry(entry, fixture("plan.json"), review, {"e2e"})
+        s.validate_entry(entry, fixture("plan-commits.json"), review, {"e2e"})
 
     def test_valid(self):
         deviation = {"impact": "flag", "what": "Changed `$API`.\nTwice.", "why": "AC2."}
@@ -96,7 +86,7 @@ class Entry(unittest.TestCase):
 
     def test_fix_of_a_finding_needs_a_review(self):
         with self.assertRaisesRegex(ShipyardError, "R1 is neither a finding"):
-            s.validate_entry(self.FIX, fixture("plan.json"), None, {"e2e"})
+            s.validate_entry(self.FIX, fixture("plan-commits.json"), None, {"e2e"})
 
     def test_stored_file_holds_nothing_that_git_knows(self):
         entry = {"id": "10-k7f2", **self.PLANNED}
@@ -115,7 +105,8 @@ class Entry(unittest.TestCase):
 class Review(unittest.TestCase):
     """The reviewer's answer (validate_review) and the review after the answer is merged (validate_round)."""
     def setUp(self):
-        self.grill, self.plan, self.review = fixture("grill.json"), fixture("plan.json"), fixture("review.json")
+        self.plan, self.review = fixture("plan-commits.json"), fixture("review.json")
+        self.grill = self.plan["spec"]
         self.r1 = findings.merge(None, self.review, RANGE)  # R1 important on AC2, R2 nit, both open
 
     def check(self, r, error, prior=None):
@@ -329,8 +320,7 @@ class Loader(unittest.TestCase):
 class Formats(unittest.TestCase):
     """The dataclass for each file format."""
     def test_drafts_load(self):
-        s.load(s.GrillDraft, fixture("grill.json"), "grill")
-        s.load(s.PlanDraft, fixture("plan.json"), "plan")
+        s.load(s.PlanCommitsDraft, fixture("plan-commits.json"), "plan-commits")
         s.load(s.ReviewAnswer, fixture("review.json"), "review")
         s.load(s.Config, {"checks": [{"name": "e2e", "cmd": "make e2e", "when": "final"}, {"name": "t", "cmd": "x"}]},
                ".shipyard.json")
@@ -341,16 +331,16 @@ class Formats(unittest.TestCase):
         s.load(s.Review, {"schema": "shipyard/review@1", **r1}, "review")
 
     def test_tdd(self):
-        plan = fixture("plan.json")
+        plan = fixture("plan-commits.json")
         for tdd in ("maybe", "n/a:", "expected ", "expected\n"):
             plan["commits"][0]["tdd"] = tdd
-            with self.assertRaisesRegex(ShipyardError, r"plan\.commits\[0\]\.tdd: .* does not match"):
-                s.load(s.PlanDraft, plan, "plan")
+            with self.assertRaisesRegex(ShipyardError, r"plan-commits\.commits\[0\]\.tdd: .* does not match"):
+                s.load(s.PlanCommitsDraft, plan, "plan-commits")
 
 
 class Templates(unittest.TestCase):
     def test_generated_from_dataclasses(self):
-        self.assertEqual(s.TEMPLATES, {"grill": s.template(s.GrillDraft), "plan": s.template(s.PlanDraft),
+        self.assertEqual(s.TEMPLATES, {"plan-commits": s.template(s.PlanCommitsDraft),
                                        "implement": s.template(s.EntryDraft),
                                        "review": s.template(s.ReviewAnswer)})
         self.assertEqual(s.template(Outer), {"name": "...", "items": [{"id": "...", "severity": "blocking | nit", "line": "..."}],
@@ -365,7 +355,7 @@ class Templates(unittest.TestCase):
 
     def test_matches_golden(self):
         """`sy template <kind>` prints what tests/golden/template-<kind>.json holds, byte for byte."""
-        for kind in ("grill", "plan", "implement", "review"):
+        for kind in ("plan-commits", "implement", "review"):
             with open(os.path.join(HERE, "golden", f"template-{kind}.json"), encoding="utf-8") as f:
                 self.assertEqual(json.dumps(s.TEMPLATES[kind], indent=2) + "\n", f.read(), kind)
 

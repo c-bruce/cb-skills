@@ -89,10 +89,9 @@ class FlowCase(unittest.TestCase):
         return {k: v["state"] for k, v in json.loads(self.sy("status", "--issue", "10")).items()}
 
     def start(self):
-        """Set up issue 10 with its grill and plan."""
+        """Set up issue 10 with its plan-commits.json."""
         self.sy("init", "--issue", "10", "--check", "test=make test")
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
 
     def implement_and_review(self):
         self.commit("feat: C1", "C1")
