@@ -7,23 +7,27 @@ description: "Shipyard: review a GitHub issue branch against the issue's specifi
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `work.json` and `plan-commits.json`, every planned commit made, and nothing stopped (`sy packet` checks this). Shipyard reviews a branch only against its specification and planned commits. **Output:** `review.json`. Each review adds a round to it; the findings of earlier rounds keep their IDs.
+**Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `work.json` and `plan-commits.json`, every planned commit made, and nothing stopped (`sy begin` checks this). Shipyard reviews a branch only against its specification and planned commits. **Output:** `review.json`. Each review adds a round to it; the findings of earlier rounds keep their IDs.
 
 If the user asks only to accept or reopen a finding, go to **Accept a finding**.
 
-## 1. Make the packet
+## 1. Begin
 
-Run `sy packet --issue <n>`. If it fails, tell the user its error in its own words, and stop. Otherwise it prints the path of the packet.
+Run `sy begin review --issue <n>`. If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason in its own words, and end.
 
-## 2. Start the reviewer
+## 2. Make the packet
+
+Run `sy packet --issue <n>`. It prints the path of the packet. If it fails, tell the user its error, and end.
+
+## 3. Start the reviewer
 
 Start the `shipyard:reviewer` agent. Pass no `model` or `effort`: they would override the ones that the agent sets.
 
-The task message is the path of the packet and nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: step 3 sends its errors back to this same reviewer.
+The task message is the path of the packet and nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: **Store the review** sends its errors back to this same reviewer.
 
 If `shipyard:reviewer` is not available, do not use another agent: tell the user to run `/reload-plugins` or restart Claude Code, and stop.
 
-## 3. Store the review
+## 4. Store the review
 
 1. Save the JSON from the reviewer to the draft `.shipyard/<n>/review.draft.json`.
 2. Run `sy put review .shipyard/<n>/review.draft.json --issue <n>`.
@@ -38,7 +42,7 @@ If `sy put` rejects the review, find the one row that matches its error:
 
 **Correct the review:** send the script's error to the same reviewer and ask for corrected JSON. Only the reviewer changes the review. Save its answer and run `sy put` again. Stop when an answer is rejected by the same rule of the script as an earlier answer in this loop (the same kind of error, even with different details): tell the user the error.
 
-## 4. Summary
+## 5. Summary
 
 Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan adherence, criteria and questions from the latest round, and the findings from those that are open now:
 
@@ -81,6 +85,6 @@ The report is at:
 
 Mark a finding *(new)* when this round raised it. Give evidence only for a criterion that is `partial` or `no`. Leave out the commit or criterion in a finding's parentheses when it is null. Leave out the round number and **This round** in round 1. Leave out each section that would be empty. Done when every criterion, every open `blocking` and `important` finding, every change of state in this round, every accepted finding and every question is in the summary.
 
-## 5. Accept a finding
+## 6. Accept a finding
 
 Only the user accepts a finding. When the user accepts one, for example "accept R2: a Set is not worth it here", run `sy resolve R2 --accepted --reason "<their reason, in their words>" --issue <n>`. If they give no reason, ask for one. To reopen an accepted finding, run `sy resolve R2 --reopen --issue <n>`. Tell the user the finding's new state and where the report is.

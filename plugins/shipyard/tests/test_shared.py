@@ -1,11 +1,17 @@
 """The files that the skills share: every skill reads the terms and rules first, each plugin path that a skill or
-a shared file names exists, and no doc names the old commit trailers."""
+a shared file names exists, each skill runs sy begin and knows its choices, and no doc names the old commit trailers."""
 import glob
 import os
 import re
+import sys
 import unittest
 
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
+sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
+from shipyard.stages import BEGIN, implement, plan_commits  # noqa: E402
+
+CHOICES = {"plan-commits": plan_commits.CHOICES, "review": (),
+           "implement": implement.PLANNED_RUN_CHOICES + implement.FIX_RUN_CHOICES}
 PLUGIN_PATH = re.compile(r"<plugin root>/([\w/.-]*\w)")
 OLD_TRAILER = re.compile(r"\btrailers?\b|\b(Plan|TDD|Deviation|Fixes|Reviewed-by|Refs):(?!\*)", re.I)  # not the bold **TDD:**
 DOCS = ("skills/**/*.md", "shared/*.md", "agents/*.md", "README.md", "../../README.md")
@@ -29,6 +35,18 @@ class Shared(unittest.TestCase):
             for path in paths:
                 with self.subTest(file=os.path.relpath(file, PLUGIN), path=path):
                     self.assertTrue(os.path.isfile(os.path.join(PLUGIN, path)))
+
+    def test_skills_run_sy_begin(self):
+        """Each skill runs sy begin for its own stage, and its table says what to do for exactly the choices that
+        sy can offer."""
+        self.assertEqual(set(CHOICES), set(BEGIN))
+        for stage, choices in CHOICES.items():
+            with open(os.path.join(PLUGIN, "skills", stage, "SKILL.md"), encoding="utf-8") as f, self.subTest(stage=stage):
+                text = f.read()
+                self.assertEqual(set(re.findall(r"`sy begin ([\w-]+)", text)), {stage})
+                table = re.search(r"^\| Choice \| Do \|\n.*\n((?:\|.*\n)*)", text, re.M)
+                rows = re.findall(r"^\| `(\w+)` \|", table[1], re.M) if table else []
+                self.assertEqual(sorted(rows), sorted(set(choices)))
 
     def test_no_doc_names_the_old_trailers(self):
         """The record of a commit is its entry in implement.json."""

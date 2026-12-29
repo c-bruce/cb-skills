@@ -20,7 +20,7 @@ class Agents(unittest.TestCase):
                                   "tools": "Read, Grep, Glob, Bash"})
 
     def test_review_skill_starts_reviewer(self):
-        start = read("skills", "review", "SKILL.md").split("\n## 2. Start the reviewer\n")[1].split("\n## ")[0]
+        start = read("skills", "review", "SKILL.md").split("\n## 3. Start the reviewer\n")[1].split("\n## ")[0]
         self.assertIn("`shipyard:reviewer`", start)
         self.assertIn("`/reload-plugins`", start)
 

@@ -15,34 +15,27 @@ description: "Shipyard: implement the planned commits in .shipyard/<n>/plan-comm
 
 ## 1. Begin
 
-Do these checks in order. At the first one that is true, tell the user what the last column says, and end. A stop stays in place.
+Run `sy begin implement --issue <n>`. In a fix run, add `--fix` and the findings that the user names, for example `--fix R1 R3`, or `--fix` alone when they name none.
 
-| Run | Look at | End if | Tell the user |
-|---|---|---|---|
-| both | `.shipyard/<n>/plan-commits.json` | it does not exist | this needs `plan-commits.json` |
-| fix | `.shipyard/<n>/review.json` | it does not exist, or has no open findings | a fix run needs a review with open findings |
-| both | `sy progress --issue <n>` | it reports errors | the errors |
-| fix | `next` in `sy progress` | it is not null | a fix run needs every planned commit |
-| fix | changed files | there are any | the files, to commit or discard |
-| planned | changed files, when `next` is not null | any is not in the `files` of `next` | the files, to commit or discard |
+If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason, and end. A stop stays in place.
 
-In a planned run, keep uncommitted changes to the `files` of `next`: they are an earlier run's work.
+`keep` lists uncommitted files that an earlier run left for `next`. Keep their changes, and go on from them.
 
-If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask them to choose:
+If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in `stop`, with its `commit` or `finding`, and ask them to choose one of `choices`:
 
-| Choice | Offer in | Do |
-|---|---|---|
-| Carry on | planned run | Run `sy stop --clear --issue <n>`. Go on from `next`. |
-| Start over | planned run | Do **Start over**. |
-| Restart | fix run | Run `sy stop --clear --issue <n>`. `fixed_since_review` in `sy progress` shows what is already fixed. |
-| Leave it | both | End. |
+| Choice | Do |
+|---|---|
+| `carry_on` | Run `sy stop --clear --issue <n>`. Go on from `next`. |
+| `start_over` | Do **Start over**. |
+| `restart` | Run `sy stop --clear --issue <n>`. Go on with the findings that `sy begin` gave. |
+| `leave` | End. |
 
 **Start over:**
 
 1. Run `sy start-over --issue <n>`. It changes nothing. Show the user its output: the commit that the branch goes back to (`to`), the commits that it `removes` (with any merges from the base branch and commits made by hand), the uncommitted changes that it `discards`, the untracked files that it `leaves`, and the names that it `archives` the record of the commits and the review under.
 2. Ask the user to confirm that these commits and changes can go, and which of the files in `leaves` to delete, if any. If they do not confirm, end.
 3. Run `sy start-over --confirm <preview> --issue <n>`, with the `preview` value from step 1. It also clears the stop. If it says that the branch or the files changed since the preview, go back to step 1. Delete only the untracked files that the user named.
-4. Go through the checks in **Begin** again.
+4. Do **Begin** again: the branch has changed.
 
 ## 2. Choose the commits
 
@@ -50,11 +43,10 @@ If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask 
 
 **Fix run:**
 
-1. Take the findings that the user names. If they name none, show the open findings in `review.json` (ID, severity and finding) and ask which to fix.
-2. Leave out each one that is not `open` in `review.json`, and tell the user its state (`accepted`, `fixed`, `superseded`, or not in the review).
-3. Leave out each one in `fixed_since_review` in the `sy progress` output, and tell the user: an earlier fix run since the latest review fixed it.
-4. If none is left, tell the user, and go to **Final checks**.
-5. Make one fix commit for each finding, in the order of the findings. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
+1. Tell the user each finding in `skipped`, with its reason.
+2. Fix the findings in `to_fix`. When the user named none, show the findings in `open` (ID, severity and finding) and ask which to fix.
+3. If there is none to fix, tell the user, and go to **Final checks**.
+4. Make one fix commit for each finding, in the order of the findings. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
 
 ## 3. Make each commit
 
