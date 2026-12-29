@@ -1,4 +1,4 @@
-"""What a review needs, a finding fixed again, and a working tree that changes during a review."""
+"""What a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review."""
 import json, os, re, shutil, unittest
 
 from flow_case import FIX, HERE, FlowCase, read
