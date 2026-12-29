@@ -111,7 +111,7 @@ The user reads the diff in their editor. Show them this review block as Markdown
 
 After the last planned commit, or the last fix of a finding, write `Next: final checks`. Leave out **Next** when the commit fixes a failed check, and **TDD** and **Deviations** when the entry has none.
 
-Ask the user to approve it or to say what to change. Change the code, the draft entry or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from its planned commit, add a deviation to the draft. When they approve, set `reviewed_by` in the draft.
+Ask the user to approve it or to say what to change. Change the code, the draft entry or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from what `plan-commits.json` says for it, add a deviation to the draft. When they approve, set `reviewed_by` in the draft.
 
 ## 4. Entry
 
@@ -125,13 +125,13 @@ Each commit has one entry in `implement.json`, which `sy record` makes from the 
 | `deviations` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
 | `reviewed_by` | `"<name> <<email>>"` in user-review mode, otherwise null | the same |
 
-- **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, the planned commit's `tdd` text.
+- **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, its `tdd` text in `plan-commits.json`.
 - **`fixes`:** a finding is a claim: the next review checks it. For a check, use the name of a final check in `work.json`, and say in the commit body which commit made it fail.
 - **`reviewed_by`:** from `git config user.name` and `git config user.email`.
 
 To change an entry after `sy record`, change the draft and run `sy record` again with `--id <id>`. It replaces the whole entry and keeps the ID, so the commit stays as it is. An entry whose commit was never made, for example after an interrupted run, is ignored: record a new one.
 
-A deviation is a difference from the planned commit. Its impact is one of:
+A deviation is a difference from what `plan-commits.json` says for the commit. Its impact is one of:
 
 - `minor`: only you need to know. For example: a different file, a helper, or a case that a criterion needs.
 - `flag`: the user must see it. For example: a public API change that the planned commits do not include, or an assumption in the specification that is false.
