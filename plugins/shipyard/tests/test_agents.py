@@ -37,6 +37,14 @@ class Agents(unittest.TestCase):
                 self.assertEqual(headings[:4], SECTIONS)
                 self.assertIn(headings[4:], ([], ["Methods"]))
 
+    def test_agent_gets_its_format_from_sy(self):
+        """A copy of the format in the agent file could differ from the one that sy checks."""
+        for agent, stage in SKILLS.items():
+            with self.subTest(agent=agent):
+                text = read("agents", f"{agent}.md")
+                self.assertIn(f"`sy template {stage}`", text)
+                self.assertNotIn("```json", text)
+
     def test_skill_uses_start_agent(self):
         for agent, skill in SKILLS.items():
             with self.subTest(agent=agent):

@@ -48,7 +48,7 @@ A broken decision and a criterion that is not met are `blocking`. A change that 
 
 ## Output
 
-1. Write the review to the draft `review.draft.json`, in the same folder as the input. It is JSON in the format below. It is the only file that you write.
+1. Write the review to the draft `review.draft.json`, in the same folder as the input. It is the only file that you write. Run `sy template review` to get its JSON format.
 2. Run `sy put review <draft> --issue <n>`. If it rejects the review, find the one row that matches its error:
 
 | `sy put` says | Do |
@@ -56,19 +56,6 @@ A broken decision and a criterion that is not met are `blocking`. A change that 
 | HEAD moved during the review | Stop. The reason is the error. |
 | The working tree changed during the review | Stop. The reason is the error, with every file that it lists. Do not restore or delete any of them. |
 | Any other rejection | Correct the draft, and do step 2 again. Stop when the same rule rejects it as earlier (the same kind of error, even with different details): the reason is the error. |
-
-The format:
-
-```json
-{"summary": "Two or three sentences.",
- "plan_adherence": "One or two sentences.",
- "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
- "findings": [{"id": "N1", "severity": "blocking | important | nit | suggestion",
-   "category": "correctness | decision | scope | tests | health | security | other",
-   "file": "path", "line": 0, "commit": "C2 or null", "ac": "AC1 or null", "finding": "...", "evidence": "...", "suggestion": "..."}],
- "previous": [{"id": "R1", "state": "open | fixed | superseded", "by": "N1 if superseded, else null", "evidence": "..."}],
- "questions": ["Decisions that only the user can make."]}
-```
 
 `findings` holds only the findings that are new in this round, numbered N1, N2, ...; the script gives them their R IDs. `previous` has one entry for each finding in `previous_findings` whose `state` is `open`, with its state now: `open` if the problem is still in the code, `fixed` if the code no longer has it, or `superseded` if a new finding replaces it, with `by` naming that finding. `by` is null for `open` and `fixed`. Give the evidence from the code for each state.
 

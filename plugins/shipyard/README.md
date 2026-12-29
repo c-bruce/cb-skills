@@ -72,7 +72,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - The agent file is the whole prompt. It finds the plugin through `${CLAUDE_PLUGIN_ROOT}`, and has these sections, then its methods:
     - **Input:** run `sy input <stage>`, and what its fields mean.
     - **Job:** the steps, and the methods that they use.
-    - **Output:** store the result through `sy`, and correct it if `sy` rejects it.
+    - **Output:** store the result through `sy`, in the format that `sy template <stage>` prints, and correct it if `sy` rejects it.
     - **Report:** reply only `stored`, or `stopped: <reason>`.
   - The skill has four steps: check with `sy begin`, start the agent as `start-agent.md` says, show the summary from the stored state, and record what the user decides. It checks in the stored state that the work was stored, and does not rely on the reply. It says when it resumes an agent and when it starts a new one.
   - The task message is only the issue number and the options of the run. The skill passes no model or effort, because they would override the agent file.
