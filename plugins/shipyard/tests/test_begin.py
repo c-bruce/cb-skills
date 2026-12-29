@@ -10,15 +10,13 @@ class FlowBegin(FlowCase):
         return json.loads(self.sy("begin", stage, "--issue", "10", *args))
 
     def files(self):
-        """The text and the time of each file under the repo, and each folder. Leaves out git's index, which holds a
-        cache that git status updates."""
+        """The text and the time of each file under the repo, and each folder."""
         out = {}
         for folder, _, names in os.walk(self.repo):
             out[folder] = None
             for path in (os.path.join(folder, n) for n in names):
-                if path != os.path.join(self.repo, ".git", "index"):
-                    with open(path, "rb") as f:
-                        out[path] = f.read(), os.stat(path).st_mtime_ns
+                with open(path, "rb") as f:
+                    out[path] = f.read(), os.stat(path).st_mtime_ns
         return out
 
 
@@ -27,6 +25,7 @@ class ChangesNothing(FlowBegin):
         def check():
             for args in (["plan-commits"], ["implement"], ["implement", "--fix"], ["implement", "--fix", "R1"], ["review"]):
                 with self.subTest(args=args):
+                    os.utime(os.path.join(self.repo, "a.txt"))  # a new time makes git status refresh its index
                     before = self.files()
                     self.begin(*args)
                     self.assertEqual(self.files(), before)

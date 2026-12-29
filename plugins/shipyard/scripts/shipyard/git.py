@@ -6,6 +6,8 @@ from .status import issue_ids
 
 # NUL is the one character that a commit message cannot contain.
 LOG_FORMAT = "%H%x00%P%x00%s%x00%B%x00"
+# git status can refresh the index, a file of git's own. --no-optional-locks stops that.
+STATUS = ("git", "--no-optional-locks", "status", "--porcelain")
 RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 
@@ -69,14 +71,14 @@ def git_path(name):
 
 
 def tree_clean():
-    return run(["git", "status", "--porcelain"]) == ""
+    return run(STATUS) == ""
 
 
 def uncommitted(*options):
     """(changed files, untracked files). `git reset --hard` discards the first and leaves the second. options: more
     options for git status, which shows an untracked folder as one entry by default. A rename gives both names."""
     changed, untracked = [], []
-    fields = iter(run(["git", "status", "--porcelain", "-z", *options]).split("\0")[:-1])  # -z: names have no quotes
+    fields = iter(run([*STATUS, "-z", *options]).split("\0")[:-1])  # -z: names have no quotes
     for field in fields:
         state, name = field[:2], field[3:]
         (untracked if state == "??" else changed).append(name)
