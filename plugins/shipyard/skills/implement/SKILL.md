@@ -1,17 +1,17 @@
 ---
 name: implement
-description: "Shipyard: implement the commit plan in .shipyard/<n>/plan.json one commit at a time, with TDD, or fix the review findings that the user names. Use when a shipyard plan exists and the user asks to implement it or to fix review findings, optionally reviewing each commit."
+description: "Shipyard: implement the planned commits in .shipyard/<n>/plan-commits.json one at a time, with TDD, or fix the review findings that the user names. Use when shipyard's planned commits exist and the user asks to implement them or to fix review findings, optionally reviewing each commit."
 ---
 
 # Implement
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
-**Run:** a planned run (default) makes the commits in the plan. A fix run makes fix commits, when the user asks to fix review findings, for example `/shipyard:implement #1234 fix R1 R3`.
+**Run:** a planned run (default) makes the planned commits. A fix run makes fix commits, when the user asks to fix review findings, for example `/shipyard:implement #1234 fix R1 R3`.
 
 ## 1. Begin
 
@@ -19,9 +19,8 @@ Do these checks in order. At the first one that is true, tell the user what the 
 
 | Run | Look at | End if | Tell the user |
 |---|---|---|---|
-| both | `.shipyard/<n>/plan.json` | it does not exist | this needs `plan.json` |
+| both | `.shipyard/<n>/plan-commits.json` | it does not exist | this needs `plan-commits.json` |
 | fix | `.shipyard/<n>/review.json` | it does not exist, or has no open findings | a fix run needs a review with open findings |
-| both | `sy status --issue <n>` | `plan` is `stale` | `plan.json` is stale: `grill.json` changed after it was made |
 | both | `sy progress --issue <n>` | it reports errors | the errors |
 | fix | `next` in `sy progress` | it is not null | a fix run needs every planned commit |
 | fix | changed files | there are any | the files, to commit or discard |
@@ -47,7 +46,7 @@ If `implement` is `stopped` in `sy status`, tell the user its `reason`, and ask 
 
 ## 2. Choose the commits
 
-**Planned run:** make one planned commit for each plan entry, in sequence, from `next`. If `next` is null, go to **Final checks**.
+**Planned run:** make each planned commit, in sequence, from `next`. If `next` is null, go to **Final checks**.
 
 **Fix run:**
 
@@ -63,10 +62,10 @@ There are two kinds of commit: a planned commit, and a fix commit, which fixes f
 
 | | Planned commit | Fix commit: findings | Fix commit: failed check |
 |---|---|---|---|
-| **Read** | the plan entry, the text of its `decisions` and `acceptance` in `grill.json`, and its `files` | each finding's `file`, `line`, `finding`, `evidence` and `suggestion`, and the code that it names | the output of the check, and the change that made it fail |
+| **Read** | the planned commit, the text of its `decisions` and `acceptance` in the `spec` of `plan-commits.json`, and its `files` | each finding's `file`, `line`, `finding`, `evidence` and `suggestion`, and the code that it names | the output of the check, and the change that made it fail |
 | **Method** | `red-green-refactor` method | `red-green-refactor` method | `fix-loop` method |
-| **Specification** | the issue and `grill.json` | the finding | the failed check |
-| **Criteria** | the plan entry's `acceptance` | the finding | none |
+| **Specification** | the issue and the `spec` of `plan-commits.json` | the finding | the failed check |
+| **Criteria** | the planned commit's `acceptance` | the finding | none |
 | **Red and Green** | when `tdd` is `expected` | when a test can show the finding | never |
 | **Heading** | `C2 of 5: <title>` | `Fix for R1` or `Fix for R1, R3` | `Fix for check e2e` |
 | **Source line** | `**Covers:** D2 · AC1` | `**Fixes:** R1` | `**Fixes:** check e2e` |
@@ -112,7 +111,7 @@ The user reads the diff in their editor. Show them this review block as Markdown
 
 After the last planned commit, or the last fix of a finding, write `Next: final checks`. Leave out **Next** when the commit fixes a failed check, and **TDD** and **Deviations** when the entry has none.
 
-Ask the user to approve it or to say what to change. Change the code, the draft entry or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from its plan entry, add a deviation to the draft. When they approve, set `reviewed_by` in the draft.
+Ask the user to approve it or to say what to change. Change the code, the draft entry or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from what `plan-commits.json` says for it, add a deviation to the draft. When they approve, set `reviewed_by` in the draft.
 
 ## 4. Entry
 
@@ -120,22 +119,22 @@ Each commit has one entry in `implement.json`, which `sy record` makes from the 
 
 | Key | Planned commit | Fix commit |
 |---|---|---|
-| `plan` | `"C2"` | null |
+| `planned_commit` | `"C2"` | null |
 | `fixes` | `[]` | each finding (`"R1"`), or the check (`"check e2e"`) |
 | `tdd` | yes | for findings; null for a check |
 | `deviations` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
 | `reviewed_by` | `"<name> <<email>>"` in user-review mode, otherwise null | the same |
 
-- **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, the plan entry's `tdd` text.
+- **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, its `tdd` text in `plan-commits.json`.
 - **`fixes`:** a finding is a claim: the next review checks it. For a check, use the name of a final check in `work.json`, and say in the commit body which commit made it fail.
 - **`reviewed_by`:** from `git config user.name` and `git config user.email`.
 
 To change an entry after `sy record`, change the draft and run `sy record` again with `--id <id>`. It replaces the whole entry and keeps the ID, so the commit stays as it is. An entry whose commit was never made, for example after an interrupted run, is ignored: record a new one.
 
-A deviation is a difference from the plan entry. Its impact is one of:
+A deviation is a difference from what `plan-commits.json` says for the commit. Its impact is one of:
 
 - `minor`: only you need to know. For example: a different file, a helper, or a case that a criterion needs.
-- `flag`: the user must see it. For example: a public API change that the plan does not include, or a grill assumption that is false.
+- `flag`: the user must see it. For example: a public API change that the planned commits do not include, or an assumption in the specification that is false.
 
 ## 5. Final checks
 
@@ -148,9 +147,9 @@ When they all pass, run `sy progress --issue <n>`. Done when it reports no error
 Stop at any time if:
 
 - a change would break or change a decision;
-- a change needs work in the grill's `out_of_scope`;
+- a change needs work in the specification's `out_of_scope`;
 - a planned commit needs work that no decision or criterion asks for;
-- a planned commit needs more than one git commit: that changes the plan;
+- a planned commit needs more than one git commit: that changes the planned commits;
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 

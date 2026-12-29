@@ -28,32 +28,26 @@ class Review(FlowCase):
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         self.assertEqual([c["subject"] for c in pkt["previous_findings"][0]["fix_claims"]], ["fix: both", "fix: again"])
 
-    def test_review_needs_grill_and_plan(self):
-        """Shipyard reviews a branch against its grill and plan; without them sy packet refuses and says why."""
+    def test_review_needs_plan_commits(self):
+        """Shipyard reviews a branch against its specification and planned commits; without them sy packet refuses and says why."""
         def refused(name):
             out = self.sy("packet", "--issue", "10", ok=False)
             self.assertIn(f"{name} does not exist", out)
-            self.assertIn("against its grill and plan", out)
+            self.assertIn("against its specification and planned commits", out)
             self.assertIn("general code review", out)
             self.assertNotRegex(out, r"/[a-z]")  # names no skill
         refused("work.json")
         self.sy("init", "--issue", "10", "--check", "test=make test")
-        refused("grill.json")
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        refused("plan.json")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")  # not approved
+        refused("plan-commits.json")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")  # not approved
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
-        self.assertFalse(pkt["plan"].get("approved"))
-        g = json.loads(read(os.path.join(FIX, "grill.json")))
-        g["outcome"] = "Changed."
-        p = os.path.join(self.tmp, "g2.json")
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(g, f)
-        self.sy("put", "grill", p, "--issue", "10")
-        self.assertIn("plan.json is stale", self.sy("packet", "--issue", "10", ok=False))
+        draft = json.loads(read(os.path.join(FIX, "plan-commits.json")))
+        self.assertEqual((pkt["spec"], pkt["planned_commits"]), (draft["spec"], draft["commits"]))
+        self.assertEqual(set(pkt), {"issue", "checks", "range", "spec", "planned_commits", "previous_findings",
+                                    "implementation"})
 
     def test_tree_changed_during_review(self):
         self.start()

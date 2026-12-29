@@ -1,0 +1,43 @@
+{
+  "spec": {
+    "outcome": "One sentence: what is true when the issue is complete.",
+    "decisions": [
+      {
+        "id": "D1",
+        "decision": "...",
+        "rationale": "...",
+        "rejected": "Alternatives not accepted, or null"
+      }
+    ],
+    "acceptance": [
+      {
+        "id": "AC1",
+        "criterion": "...",
+        "test": "The test that proves it, e.g. file > test name"
+      }
+    ],
+    "out_of_scope": [
+      "..."
+    ],
+    "risks": [
+      "..."
+    ]
+  },
+  "commits": [
+    {
+      "id": "C1",
+      "title": "...",
+      "why": "...",
+      "files": [
+        "path"
+      ],
+      "decisions": [
+        "D1"
+      ],
+      "acceptance": [
+        "AC1"
+      ],
+      "tdd": "expected | n/a: <reason>"
+    }
+  ]
+}

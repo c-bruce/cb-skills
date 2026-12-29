@@ -8,7 +8,7 @@ import unittest
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 FILES = ("skills/*/*.md", "agents/*.md")
 OPEN = re.compile(r'<method name="([a-z-]+)">')
-LEAK = re.compile(r"shipyard|\bsy\b|\.json\b|\bgrill\b|\bplan entry\b", re.I)
+LEAK = re.compile(r"shipyard|\bsy\b|\.json\b|\bgrill\b|\bplanned commits?\b", re.I)
 
 
 def methods(text):
@@ -54,7 +54,7 @@ class Methods(unittest.TestCase):
                 for name in self.check(f.read()):
                     self.assertNotIn(name, defined, f"method {name} is also defined in {defined.get(name)}")
                     defined[name] = file
-        self.assertEqual(defined, {"commit-planning": "skills/plan/SKILL.md",
+        self.assertEqual(defined, {"commit-planning": "skills/plan-commits/SKILL.md",
                                    "red-green-refactor": "skills/implement/SKILL.md",
                                    "fix-loop": "skills/implement/SKILL.md",
                                    "code-review": "agents/reviewer.md"})
@@ -62,7 +62,7 @@ class Methods(unittest.TestCase):
     def test_rejects_bad_blocks(self):
         ok = 'Plan as the `x` method says.\n\n### x\n\n<method name="x">\n\nRead the specification.\n\n</method>\n'
         self.check(ok)
-        for bad in (ok.replace("specification", "grill.json"),
+        for bad in (ok.replace("specification", "plan-commits.json"),
                     ok.replace("specification", "Shipyard docs"),
                     ok.replace("`x` method", "x"),
                     ok.replace("</method>\n", ""),

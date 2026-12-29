@@ -6,10 +6,6 @@ from ..schemas import validate_review, validate_round
 from ..store import issue_dir, load, locked, read_json, write_json
 
 
-def strip(x):
-    return {k: v for k, v in x.items() if k not in ("schema", "inputs")}
-
-
 def earlier(review, prog):
     """The open and accepted findings of the stored review, with only what the reviewer needs to check them again:
     for each open one the commits that claim to fix it, and for each accepted one the user's reason."""
@@ -23,11 +19,12 @@ def earlier(review, prog):
 
 
 def needed(d, kind):
-    """A stage file that the review needs. Shipyard reviews a branch against its grill and plan."""
+    """A stage file that the review needs. Shipyard reviews a branch against its specification and planned commits."""
     data = load(d, kind)
     if not data:
-        raise ShipyardError(f"Shipyard reviews a branch against its grill and plan, and {kind}.json does not exist for "
-                            f"this issue. To review a branch made outside Shipyard, use a general code review")
+        raise ShipyardError(f"Shipyard reviews a branch against its specification and planned commits, and "
+                            f"{kind}.json does not exist for this issue. To review a branch made outside "
+                            f"Shipyard, use a general code review")
     return data
 
 
@@ -35,9 +32,7 @@ def cmd_packet(a):
     d = issue_dir(a.issue)
     work = needed(d, "work")  # before locked(), which makes the folder
     with locked(d):
-        grill, plan = needed(d, "grill"), needed(d, "plan")
-        if store.changed_inputs(d, plan):
-            raise ShipyardError("plan.json is stale: grill.json changed after it was made. Plan the commits again first")
+        plan_commits = needed(d, "plan-commits")
         if not git.tree_clean():
             raise ShipyardError("the working tree is not clean")
         prog, stop = store.progress(d), load(d, "stop")
@@ -47,10 +42,10 @@ def cmd_packet(a):
             raise ShipyardError("the commits have problems; run sy progress to see them")
         if prog["next"]:
             raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
-        titles = {c["id"]: c["title"] for c in plan["commits"]}
+        titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
         pkt = {"issue": work["issue"], "checks": work["checks"],
                "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
-               "grill": strip(grill), "plan": strip(plan),
+               "spec": plan_commits["spec"], "planned_commits": plan_commits["commits"],
                "previous_findings": earlier(load(d, "review"), prog),
                "implementation": {
                    "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
@@ -73,7 +68,7 @@ def put_review(a, d, data):
         raise ShipyardError("\n".join(["the working tree changed during the review. Tell the user, and do not restore "
                                        "or delete these files", *lists]))
     prior = load(d, "review")
-    validate_review(data, pkt["plan"], pkt["grill"], prior)
+    validate_review(data, pkt["spec"], pkt["planned_commits"], prior)
     review = findings.merge(prior, data, pkt["range"])
     validate_round(review)
     store.save(d, "review", review)

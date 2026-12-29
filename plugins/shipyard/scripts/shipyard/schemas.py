@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "grill", "plan", "implement", "review", "stop")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -148,7 +148,7 @@ class Criterion:
 
 
 @dataclass
-class GrillDraft:
+class Spec:
     outcome: str = field(metadata=text("One sentence: what is true when the issue is complete."))
     decisions: list[Decision]
     acceptance: list[Criterion]
@@ -157,12 +157,7 @@ class GrillDraft:
 
 
 @dataclass
-class Grill(GrillDraft):
-    schema: Literal[SCHEMA["grill"]]
-
-
-@dataclass
-class Commit:
+class PlannedCommit:
     id: CId = field(metadata=text("C1"))
     title: str
     why: str
@@ -173,15 +168,15 @@ class Commit:
 
 
 @dataclass
-class PlanDraft:
-    commits: list[Commit]
+class PlanCommitsDraft:
+    spec: Spec
+    commits: list[PlannedCommit]
 
 
 @dataclass
-class Plan(PlanDraft):
-    schema: Literal[SCHEMA["plan"]]
+class PlanCommits(PlanCommitsDraft):
+    schema: Literal[SCHEMA["plan-commits"]]
     approved: bool
-    inputs: dict
 
 
 @dataclass
@@ -195,7 +190,7 @@ class Deviation:
 class EntryDraft:
     """What implement records about one commit. It holds nothing that git knows, such as the SHA: an amend or a
     rebase would put it out of date."""
-    plan: Optional[CId] = field(metadata=text("C1, or null for a fix commit"))
+    planned_commit: Optional[CId] = field(metadata=text("C1, or null for a fix commit"))
     fixes: list[Annotated[str, Match(r"^(R\d+|check [\w-]+)$")]] = field(
         metadata=text(["R1 or check <name>, for a fix commit only"]))
     tdd: Optional[Annotated[str, Match(r"^(red-seen|n/a:.*\S.*)$")]] = field(
@@ -248,7 +243,7 @@ class Previous:
 class ReviewAnswer:
     """The reviewer's answer: one round. The script works out its verdict."""
     summary: str = field(metadata=text("Two or three sentences."))
-    plan_fidelity: str = field(metadata=text("One or two sentences."))
+    plan_adherence: str = field(metadata=text("One or two sentences."))
     coverage: list[Coverage]
     findings: list[NewFinding]
     previous: list[Previous]
@@ -267,7 +262,7 @@ class Round:
     range: Range
     verdict: Verdict
     summary: str
-    plan_fidelity: str
+    plan_adherence: str
     coverage: list[Coverage]
     questions: list[str]
 
@@ -305,7 +300,7 @@ class Stop:
     finding: Optional[RId] = None  # the finding that a fix run stopped on
 
 
-TEMPLATES = {"grill": template(GrillDraft), "plan": template(PlanDraft), "implement": template(EntryDraft),
+TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),
              "review": template(ReviewAnswer)}
 
 def fail(msg):
@@ -322,36 +317,33 @@ def unique_ids(items, where):
     return seen
 
 
-def validate_grill(g):
-    load(GrillDraft, g, "grill")
-    if not g["outcome"] or not g["decisions"] or not g["acceptance"]:
-        fail("grill needs an outcome, one or more decisions and one or more criteria")
-    unique_ids(g["decisions"], "grill.decisions")
-    unique_ids(g["acceptance"], "grill.acceptance")
-
-
-def validate_plan(p, g):
-    load(PlanDraft, p, "plan")
-    if not p["commits"]:
-        fail("plan needs one or more commits")
-    unique_ids(p["commits"], "plan.commits")
-    d_ids, a_ids = {x["id"] for x in g["decisions"]}, {x["id"] for x in g["acceptance"]}
-    for c in p["commits"]:
+def validate_plan_commits(p):
+    load(PlanCommitsDraft, p, "plan-commits")
+    spec, planned = p["spec"], p["commits"]
+    if not spec["outcome"] or not spec["decisions"] or not spec["acceptance"]:
+        fail("plan-commits.spec needs an outcome, one or more decisions and one or more criteria")
+    if not planned:
+        fail("plan-commits needs one or more commits")
+    d_ids = unique_ids(spec["decisions"], "plan-commits.spec.decisions")
+    a_ids = unique_ids(spec["acceptance"], "plan-commits.spec.acceptance")
+    unique_ids(planned, "plan-commits.commits")
+    for c in planned:
         bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
         if bad:
             fail(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
-    covered = {x for c in p["commits"] for x in c["decisions"] + c["acceptance"]}
+    covered = {x for c in planned for x in c["decisions"] + c["acceptance"]}
     if (d_ids | a_ids) - covered:
         fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
 
 
-def validate_entry(entry, plan, review, final_checks):
-    """Check a draft entry. review: the stored review, or None. final_checks: the names of the final checks."""
+def validate_entry(entry, planned_commits, review, final_checks):
+    """Check a draft entry. planned_commits: the list in plan-commits.json. review: the stored
+    review, or None. final_checks: the names of the final checks."""
     load(EntryDraft, entry, "entry")
-    if bool(entry["plan"]) == bool(entry["fixes"]):
-        fail("an entry needs either plan or fixes: it is for a planned commit or for a fix commit")
-    if entry["plan"] and entry["plan"] not in {c["id"] for c in plan["commits"]}:
-        fail(f"entry.plan: {entry['plan']} is not in the plan")
+    if bool(entry["planned_commit"]) == bool(entry["fixes"]):
+        fail("an entry needs either planned_commit or fixes: it is for a planned commit or for a fix commit")
+    if entry["planned_commit"] and entry["planned_commit"] not in {c["id"] for c in planned_commits}:
+        fail(f"entry.planned_commit: {entry['planned_commit']} is not a planned commit")
     findings = {f["id"] for f in review["findings"]} if review else set()
     checks = {f"check {name}" for name in final_checks}
     for fix in entry["fixes"]:
@@ -361,7 +353,7 @@ def validate_entry(entry, plan, review, final_checks):
         fail("entry.tdd may be null only when the entry fixes only checks")
 
 
-def validate_review(r, plan, grill, prior=None):
+def validate_review(r, spec, planned_commits, prior=None):
     """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
     previous = r.get("previous") if isinstance(r, dict) else None
     for i, p in enumerate(previous if isinstance(previous, list) else []):
@@ -370,10 +362,10 @@ def validate_review(r, plan, grill, prior=None):
                  f"use {', '.join(get_args(ReviewerState))}")
     load(ReviewAnswer, r, "review")
     new_ids = unique_ids(r["findings"], "review.findings")
-    c_ids = {c["id"] for c in plan["commits"]}
+    c_ids = {c["id"] for c in planned_commits}
     for f in r["findings"]:
         if f["commit"] and f["commit"] not in c_ids:
-            fail(f"finding {f['id']}: commit {f['commit']} is not in the plan")
+            fail(f"finding {f['id']}: {f['commit']} is not a planned commit")
     was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
     seen = set()
     for p in r["previous"]:
@@ -389,12 +381,12 @@ def validate_review(r, plan, grill, prior=None):
     missing = [i for i in was_open if i not in seen]
     if missing:
         fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
-    want, got = [x["id"] for x in grill["acceptance"]], [c["ac"] for c in r["coverage"]]
+    want, got = [x["id"] for x in spec["acceptance"]], [c["ac"] for c in r["coverage"]]
     if sorted(got) != sorted(want):
         fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
     for f in r["findings"]:
         if f["ac"] and f["ac"] not in want:
-            fail(f"finding {f['id']}: {f['ac']} is not a criterion in the grill")
+            fail(f"finding {f['id']}: {f['ac']} is not a criterion in the specification")
 
 
 def validate_round(review):

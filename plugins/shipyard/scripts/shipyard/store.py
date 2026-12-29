@@ -1,5 +1,5 @@
-"""File input/output for the issue folder .shipyard/<n>/: stage files, hashes, the lock and the repo config."""
-import fcntl, hashlib, json, os
+"""File input/output for the issue folder .shipyard/<n>/: stage files, the lock and the repo config."""
+import fcntl, json, os
 from contextlib import contextmanager
 
 from . import VERSION, ShipyardError, git, status
@@ -7,7 +7,7 @@ from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
-STORED = {"work": schemas.Work, "grill": schemas.Grill, "plan": schemas.Plan,
+STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
           "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop}
 
 
@@ -59,11 +59,9 @@ def load(d, kind, required=False):
     return schemas.load(STORED[kind], data, f"{kind}.json")
 
 
-def save(d, kind, data, inputs=None):
-    """Write a stage file with its schema. inputs: the stage kinds it was made from, stored as hashes."""
+def save(d, kind, data):
+    """Write a stage file with its schema."""
     data = {"schema": SCHEMA[kind], **{k: v for k, v in data.items() if k != "schema"}}
-    if inputs is not None:
-        data["inputs"] = input_hashes(d, inputs)
     write_json(os.path.join(d, f"{kind}.json"), data)
 
 
@@ -83,23 +81,6 @@ def archive_names(d, kinds):
     while any(os.path.exists(os.path.join(d, f"{kind}-{k}.json")) for kind in kinds):
         k += 1
     return {kind: f"{kind}-{k}.json" for kind in kinds if os.path.exists(os.path.join(d, f"{kind}.json"))}
-
-
-def file_hash(d, kind):
-    p = os.path.join(d, f"{kind}.json")
-    if not os.path.exists(p):
-        return None
-    with open(p, "rb") as f:
-        return "sha256:" + hashlib.sha256(f.read()).hexdigest()
-
-
-def input_hashes(d, kinds):
-    return {f"{k}.json": h for k in kinds if (h := file_hash(d, k))}
-
-
-def changed_inputs(d, data):
-    """The input files that changed after data was saved."""
-    return [name for name, h in (data.get("inputs") or {}).items() if file_hash(d, name[:-5]) != h]
 
 
 def config_checks(root):
@@ -126,16 +107,18 @@ def entries(d):
 
 
 def progress(d):
-    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and plan."""
-    work, plan, review = load(d, "work", required=True), load(d, "plan"), load(d, "review")
+    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and planned commits."""
+    work, plan_commits, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
+    planned_commits = plan_commits["commits"] if plan_commits else []
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
-    prog = status.match_entries(issue, plan, entries(d), git.commits(base_sha) if plan else [], git.head(),
+    prog = status.match_entries(issue, planned_commits, entries(d),
+                                git.commits(base_sha) if planned_commits else [], git.head(),
                                 review["rounds"][-1]["range"]["head_sha"] if review else None)
     return {"base_sha": base_sha, **prog}
 
 
 def stages(d, prog):
     """The state of each stage of the issue."""
-    g, plan, rv, stop = (load(d, k) for k in ("grill", "plan", "review", "stop"))
-    return status.stages(g, plan, bool(plan and changed_inputs(d, plan)), rv, stop, prog)
+    plan_commits, rv, stop = (load(d, k) for k in ("plan-commits", "review", "stop"))
+    return status.stages(plan_commits, rv, stop, prog)

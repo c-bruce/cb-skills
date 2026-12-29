@@ -1,7 +1,7 @@
 {
   "verdict": "approve",
-  "summary": "Matches the plan. One weak test.",
-  "plan_fidelity": "Both commits match the plan.",
+  "summary": "Matches the specification. One weak test.",
+  "plan_adherence": "Both commits match the planned commits.",
   "coverage": [
     {
       "ac": "AC1",

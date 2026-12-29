@@ -23,7 +23,7 @@ class Implement(FlowCase):
         self.start()
         line = self.record()
         self.assertRegex(line, r"^Shipyard-Id: 10-[a-z0-9]{4}$")
-        first = {"id": line.split()[1], "plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [],
+        first = {"id": line.split()[1], "planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": [],
                  "reviewed_by": None}
         self.assertEqual(self.entries(), [first])
         # An entry with no commit does not give up its ID: the commit could be on another branch.
@@ -37,27 +37,25 @@ class Implement(FlowCase):
 
     def test_record_rejects(self):
         self.sy("init", "--issue", "10", "--check", "test=make test", "--final-check", "e2e=make e2e")
-        self.assertIn("plan.json does not exist", self.record(ok=False))
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.assertIn("plan-commits.json does not exist", self.record(ok=False))
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
         c1 = self.record().split()[1]
         before = read(os.path.join(self.d, "implement.json"))
-        for entry, args, error in [({"plan": "C2"}, (), "C2 is not the next commit in the plan, which is C1"),
-                                   ({"plan": None, "fixes": ["check test"]}, (), "check test is neither"),
-                                   ({"plan": None, "fixes": ["R1"]}, (), "R1 is neither"),
+        for entry, args, error in [({"planned_commit": "C2"}, (), "C2 is not the next planned commit, which is C1"),
+                                   ({"planned_commit": None, "fixes": ["check test"]}, (), "check test is neither"),
+                                   ({"planned_commit": None, "fixes": ["R1"]}, (), "R1 is neither"),
                                    ({}, ("--id", "10-none"), "no entry 10-none in implement.json")]:
             with self.subTest(entry=entry, args=args):
                 self.assertIn(error, self.record(*args, ok=False, **entry))
         self.assertEqual(read(os.path.join(self.d, "implement.json")), before)
         self.commit("feat: C1", "C1")
-        self.assertIn("C1 is not the next commit in the plan, which is C2", self.record(ok=False))
+        self.assertIn("C1 is not the next planned commit, which is C2", self.record(ok=False))
         self.record("--id", c1, tdd="n/a: glue")  # an entry can change after its commit
-        self.record(plan=None, fixes=["check e2e"], tdd=None)
+        self.record(planned_commit=None, fixes=["check e2e"], tdd=None)
 
     def test_stop(self):
         self.sy("init", "--issue", "10", "--check", "test=make test")
-        self.sy("put", "grill", os.path.join(FIX, "grill.json"), "--issue", "10")
-        self.sy("put", "plan", os.path.join(FIX, "plan.json"), "--issue", "10")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
         self.sy("stop", "--issue", "10", ok=False)  # needs --reason
         self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
         self.assertEqual(self.status()["implement"], "stopped")
@@ -66,7 +64,7 @@ class Implement(FlowCase):
         self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
         self.sy("stop", "--issue", "10", "--clear")
         self.assertEqual(self.status()["implement"], "not_started")
-        # A fix run stops on a finding: an open one in review.json, never with a plan commit as well.
+        # A fix run stops on a finding: an open one in review.json, never with a planned commit as well.
         self.assertIn("review.json does not exist",
                       self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
         self.commit("feat: C1", "C1")

@@ -1,13 +1,13 @@
 ---
 name: review
-description: "Shipyard: review a GitHub issue branch against the issue's grill and plan, in rounds. Use when the user asks for a shipyard review of an issue, or to accept or reopen one of its findings."
+description: "Shipyard: review a GitHub issue branch against the issue's specification and planned commits, in rounds. Use when the user asks for a shipyard review of an issue, or to accept or reopen one of its findings."
 ---
 
 # Review
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `work.json`, `grill.json` and `plan.json`, the plan not stale, every plan entry with its commit, and nothing stopped (`sy packet` checks this). Shipyard reviews a branch only against its grill and plan. **Output:** `review.json`. Each review adds a round to it; the findings of earlier rounds keep their IDs.
+**Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `work.json` and `plan-commits.json`, every planned commit made, and nothing stopped (`sy packet` checks this). Shipyard reviews a branch only against its specification and planned commits. **Output:** `review.json`. Each review adds a round to it; the findings of earlier rounds keep their IDs.
 
 If the user asks only to accept or reopen a finding, go to **Accept a finding**.
 
@@ -40,7 +40,7 @@ If `sy put` rejects the review, find the one row that matches its error:
 
 ## 4. Summary
 
-Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan fidelity, criteria and questions from the latest round, and the findings from those that are open now:
+Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan adherence, criteria and questions from the latest round, and the findings from those that are open now:
 
 ```markdown
 **Review of #12: <issue title>** (round 2)
@@ -49,7 +49,7 @@ Stop here: the findings are for the user to act on. Show this summary of `review
 
 **Summary:** <summary>
 
-**Plan fidelity:** <plan_fidelity>
+**Plan adherence:** <plan_adherence>
 
 **Criteria**
 - **AC1** yes

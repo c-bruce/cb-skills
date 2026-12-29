@@ -4,13 +4,13 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 
 | Skill | Does | Writes |
 |---|---|---|
-| `/shipyard:plan` | Grills the user about the issue until the specification is settled, then plans the commits. Uses an existing grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `grill.json`, `plan.json` |
+| `/shipyard:plan-commits` | Grills the user about the issue until the specification is settled, then plans the commits. If an earlier run left a draft or a stored file, asks the user how to go on. Asks the user to approve the specification and the planned commits together, unless told not to. | `plan-commits.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
-| `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
+| `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the specification and planned commits. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
-Typical use: `/shipyard:plan #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan grills the user first. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
+Typical use: `/shipyard:plan-commits #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan-commits grills the user first. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
 
-The grill in the plan skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan/grilling.md` and its license.
+The grill in the plan-commits skill is a fork of [grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md) by Matt Pocock (MIT): see `skills/plan-commits/grilling.md` and its license.
 
 The four phases of the reviewer's `code-review` method are adapted from [code-review-skill](https://github.com/awesome-skills/code-review-skill) by awesome-skills (MIT).
 
@@ -20,21 +20,21 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 
 - `work.json`: issue, base, branch and checks. Written by `sy init`.
 - One stage file for each skill. Each stage file has one owner.
-- `stop.json`: why implement stopped, and the plan commit or finding it stopped on. Written by `sy stop`, removed by `sy stop --clear`.
+- `stop.json`: why implement stopped, and the planned commit or finding it stopped on. Written by `sy stop`, removed by `sy stop --clear`.
 - `implement-1.json`, `review-1.json`, ...: the entries and the review from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
-Each stage file has `schema` (for example `shipyard/plan@1`). The plan is stale when `grill.json` changes after it (its `inputs` holds the grill's hash). The review is stale when HEAD is no longer the commit that its latest round reviewed.
+Each stage file has `schema` (for example `shipyard/plan-commits@1`). The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
-`implement.json` has one entry for each commit that implement makes: `plan` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in plan order.
+`implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in the order of the planned commits.
 
-`sy progress` finds the ID lines in the commit messages, matches each commit to its entry and the plan, and prints the next commit. It lists a commit with no ID, such as one made by hand, in `by_hand`. It gives an error for an ID of the issue with no entry, the same ID on two commits, two commits for one plan entry, and planned commits out of plan order. An entry with no commit is ignored.
+`sy progress` finds the ID lines in the commit messages, matches each commit to its entry and planned commit, and prints the next commit. It lists a commit with no ID, such as one made by hand, in `by_hand`. It gives an error for an ID of the issue with no entry, the same ID on two commits, two commits for one planned commit, and planned commits out of order. An entry with no commit is ignored.
 
 You can rebase the issue branch onto its base branch, or merge the base branch into it, at any time. `sy` finds the fork point again on each command, from the local `<base>` and `origin/<base>`, without a fetch. A merge from the base branch needs no entry: `sy progress` lists it in `merges`, and the reviewer checks its conflict fixes. Either update makes the review stale.
 
 `sy start-over` prints what starting over would remove: the first commit with an ID of the issue and everything after it. With `--confirm <preview>` it resets the branch, archives `implement.json` and the review, and clears the stop, but only while the branch and the list of uncommitted files are as that preview showed them. Untracked files stay.
 
-Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a format.
+Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a format.
 
 ## Repo config (optional)
 
@@ -62,7 +62,7 @@ Run `python3 scripts/sy.py template <grill|plan|implement|review>` to see a form
 - The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill reads first, and `setup.md`, the setup for an issue. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
 - `agents/` holds the plugin's agents. `reviewer.md` sets the reviewer's model, effort, tools and instructions. The review skill sends it only the path of the packet, and passes no model or effort, because they would override the file. The model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`.
-- Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a plan entry or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
+- Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a planned commit or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
 - To change a format, edit its dataclass in `schemas.py`. A field's type is its check: `Literal`, `Optional`
   (the value may be null), `list[...]`, a dataclass, or `Annotated[str, Match(...)]`. A key may be left out only
   when its field has a default. A field's template text goes in `field(metadata=text(...))`. Rules that compare
