@@ -14,7 +14,7 @@ The task message gives the path of the packet. If it gives no path, or the file 
 
 - `issue` (its `number`, `title` and `url`), `checks`, and `range` (`base_sha`, `head_sha`). Read the issue with `gh issue view <number> --json title,body,comments`.
 - `spec`: `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
-- `commits`: the commits (C1...) that were planned, each with its `title`, `why`, `files`, `decisions`, `acceptance` and `tdd`. The commits that were made are in `implementation`.
+- `planned_commits`: the commits (C1...) that were planned, each with its `title`, `why`, `files`, `decisions`, `acceptance` and `tdd`.
 - `previous_findings`: the findings from earlier rounds of review that are still open or that the user accepted, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`. An open one has `fix_claims`: the commits that claim to fix it. A claim is not evidence: check it against the code. An accepted one has the user's `reason`. Empty in the first round.
 - `implementation`: the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each fix commit, with its `tdd`, deviations, `fixes` (the findings that it claims to fix) and `fixes_checks` (the final checks that it makes pass, after an earlier commit broke them). `merges` has each merge from the base branch, with its SHA and subject. `by_hand` has each commit made by hand, with its SHA and subject: nothing records why it exists.
 
@@ -25,7 +25,7 @@ In the method's **High-level review**, also examine these areas. A finding in an
 - **Decisions** (`decision`): each decision is followed. No rejected alternative is used.
 - **Criteria** (`tests`): for each criterion, find the test that it names. `yes` if that test exists, runs in a check and asserts the criterion. `partial` if the code meets the criterion but its test is missing, weaker, or not run by any check. `no` otherwise.
 - **Scope** (`scope`): no out-of-scope work, and no change that the planned commits do not explain.
-- **Plan adherence** (`scope`): each commit agrees with its item in `commits` and is easy to review alone.
+- **Plan adherence** (`scope`): each commit agrees with its item in `planned_commits` and is easy to review alone.
 - **Merges** (`correctness`): for each merge in `merges`, check its conflict fixes with `git show --remerge-diff <sha>` (`git show <sha>` when git does not know that option). They keep what both sides intended, and add nothing else.
 - **Commits made by hand** (`scope`): judge each commit in `by_hand` from its diff and message. The issue, the specification or the planned commits must explain its change.
 - **Deviations** (`scope`): each deviation in `implementation` is a claim by the implementer. Confirm it against the code.

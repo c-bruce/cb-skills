@@ -45,8 +45,9 @@ class Review(FlowCase):
         self.sy("packet", "--issue", "10")
         pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
         draft = json.loads(read(os.path.join(FIX, "plan-commits.json")))
-        self.assertEqual((pkt["spec"], pkt["commits"]), (draft["spec"], draft["commits"]))
-        self.assertEqual(set(pkt), {"issue", "checks", "range", "spec", "commits", "previous_findings", "implementation"})
+        self.assertEqual((pkt["spec"], pkt["planned_commits"]), (draft["spec"], draft["commits"]))
+        self.assertEqual(set(pkt), {"issue", "checks", "range", "spec", "planned_commits", "previous_findings",
+                                    "implementation"})
 
     def test_tree_changed_during_review(self):
         self.start()
