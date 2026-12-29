@@ -10,9 +10,9 @@ with open(os.path.join(HERE, "fixtures", "inputs", "plan.json"), encoding="utf-8
     PLAN = json.load(f)  # C1 then C2
 
 
-def entry(eid, plan=None, fixes=(), **more):
-    return {"id": eid, "plan": plan, "fixes": list(fixes), "tdd": "red-seen", "deviations": [], "reviewed_by": None,
-            **more}
+def entry(eid, planned_commit=None, fixes=(), **more):
+    return {"id": eid, "planned_commit": planned_commit, "fixes": list(fixes), "tdd": "red-seen", "deviations": [],
+            "reviewed_by": None, **more}
 
 
 def commit(n, *ids, parents=()):

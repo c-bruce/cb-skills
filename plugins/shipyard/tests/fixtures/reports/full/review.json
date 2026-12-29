@@ -9,7 +9,7 @@
       },
       "verdict": "approve_with_comments",
       "summary": "Matches the plan. One weak test.",
-      "plan_fidelity": "Both commits match the plan.",
+      "plan_adherence": "Both commits match the plan.",
       "coverage": [
         {
           "ac": "AC1",
@@ -34,7 +34,7 @@
       },
       "verdict": "approve_with_comments",
       "summary": "R2 is fixed. One weak test remains.",
-      "plan_fidelity": "Both commits match the plan.",
+      "plan_adherence": "Both commits match the plan.",
       "coverage": [
         {
           "ac": "AC1",

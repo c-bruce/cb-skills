@@ -1,5 +1,5 @@
 {
-  "plan": "C1, or null for a fix commit",
+  "planned_commit": "C1, or null for a fix commit",
   "fixes": [
     "R1 or check <name>, for a fix commit only"
   ],

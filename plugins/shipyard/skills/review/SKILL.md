@@ -40,7 +40,7 @@ If `sy put` rejects the review, find the one row that matches its error:
 
 ## 4. Summary
 
-Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan fidelity, criteria and questions from the latest round, and the findings from those that are open now:
+Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan adherence, criteria and questions from the latest round, and the findings from those that are open now:
 
 ```markdown
 **Review of #12: <issue title>** (round 2)
@@ -49,7 +49,7 @@ Stop here: the findings are for the user to act on. Show this summary of `review
 
 **Summary:** <summary>
 
-**Plan fidelity:** <plan_fidelity>
+**Plan adherence:** <plan_adherence>
 
 **Criteria**
 - **AC1** yes

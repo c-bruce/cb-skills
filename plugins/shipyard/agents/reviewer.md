@@ -25,7 +25,7 @@ In the method's **High-level review**, also examine these areas. A finding in an
 - **Decisions** (`decision`): each decision is followed. No rejected alternative is used.
 - **Criteria** (`tests`): for each criterion, find the test that it names. `yes` if that test exists, runs in a check and asserts the criterion. `partial` if the code meets the criterion but its test is missing, weaker, or not run by any check. `no` otherwise.
 - **Scope** (`scope`): no out-of-scope work, and no change that the plan does not explain.
-- **Plan fidelity** (`scope`): each commit agrees with its plan entry and is easy to review alone.
+- **Plan adherence** (`scope`): each commit agrees with its plan entry and is easy to review alone.
 - **Merges** (`correctness`): for each merge in `merges`, check its conflict fixes with `git show --remerge-diff <sha>` (`git show <sha>` when git does not know that option). They keep what both sides intended, and add nothing else.
 - **Commits made by hand** (`scope`): judge each commit in `by_hand` from its diff and message. The issue, the grill or the plan must explain its change.
 - **Deviations** (`scope`): each deviation in `implementation` is a claim by the implementer. Confirm it against the code.
@@ -48,7 +48,7 @@ Return only JSON in this format, with no other text:
 
 ```json
 {"summary": "Two or three sentences.",
- "plan_fidelity": "One or two sentences.",
+ "plan_adherence": "One or two sentences.",
  "coverage": [{"ac": "AC1", "met": "yes | partial | no", "evidence": "..."}],
  "findings": [{"id": "N1", "severity": "blocking | important | nit | suggestion",
    "category": "correctness | decision | scope | tests | health | security | other",

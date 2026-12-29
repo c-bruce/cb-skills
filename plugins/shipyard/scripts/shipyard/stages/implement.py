@@ -29,8 +29,8 @@ def cmd_record(a):
             entries[taken.index(a.id)] = {"id": a.id, **draft}
         else:
             following = store.progress(d)["next"]
-            if draft["plan"] and draft["plan"] != following:
-                raise ShipyardError(f"{draft['plan']} is not the next commit in the plan, which is {following or 'none'}")
+            if draft["planned_commit"] and draft["planned_commit"] != following:
+                raise ShipyardError(f"{draft['planned_commit']} is not the next commit in the plan, which is {following or 'none'}")
             entries.append({"id": new_id(a.issue, taken), **draft})
         store.save(d, "implement", {"entries": entries})
         report.write(d)

@@ -59,8 +59,8 @@ class Plan(unittest.TestCase):
 
 class Entry(unittest.TestCase):
     """One entry of implement.json."""
-    PLANNED = {"plan": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None}
-    FIX = {**PLANNED, "plan": None, "fixes": ["R1", "check e2e"]}
+    PLANNED = {"planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None}
+    FIX = {**PLANNED, "planned_commit": None, "fixes": ["R1", "check e2e"]}
 
     def validate(self, entry):
         review = findings.merge(None, fixture("review.json"), RANGE)
@@ -74,14 +74,14 @@ class Entry(unittest.TestCase):
 
     def test_rejects(self):
         deviation = {"impact": "minor", "what": "Renamed.", "why": "Clearer."}
-        for change, error in [({"fixes": ["R1"]}, "either plan or fixes"),
-                              ({"plan": None}, "either plan or fixes"),
-                              ({"plan": "C9"}, "C9 is not in the plan"),
-                              ({"plan": None, "fixes": ["R9"]}, "R9 is neither a finding"),
-                              ({"plan": None, "fixes": ["check test"]}, "check test is neither a finding in review.json nor a final check"),
-                              ({"plan": None, "fixes": ["R1, R2"]}, r"entry\.fixes\[0\]: .* does not match"),
+        for change, error in [({"fixes": ["R1"]}, "either planned_commit or fixes"),
+                              ({"planned_commit": None}, "either planned_commit or fixes"),
+                              ({"planned_commit": "C9"}, "C9 is not in the plan"),
+                              ({"planned_commit": None, "fixes": ["R9"]}, "R9 is neither a finding"),
+                              ({"planned_commit": None, "fixes": ["check test"]}, "check test is neither a finding in review.json nor a final check"),
+                              ({"planned_commit": None, "fixes": ["R1, R2"]}, r"entry\.fixes\[0\]: .* does not match"),
                               ({"tdd": None}, "tdd may be null only"),
-                              ({"plan": None, "fixes": ["check e2e", "R1"], "tdd": None}, "tdd may be null only"),
+                              ({"planned_commit": None, "fixes": ["check e2e", "R1"], "tdd": None}, "tdd may be null only"),
                               ({"tdd": "green"}, r"entry\.tdd: 'green' does not match"),
                               ({"tdd": "n/a: "}, r"entry\.tdd: .* does not match"),
                               ({"deviations": [{**deviation, "impact": "big"}]}, "must be one of minor, flag"),
@@ -89,6 +89,10 @@ class Entry(unittest.TestCase):
                               ({"deviations": [{**deviation, "why": " \n"}]}, r"deviations\[0\]\.why: .* does not match")]:
             with self.subTest(change=change), self.assertRaisesRegex(ShipyardError, error):
                 self.validate({**self.PLANNED, **change})
+
+    def test_rejects_the_old_key(self):
+        with self.assertRaisesRegex(ShipyardError, r"entry\.plan is not a known key"):
+            self.validate({**self.PLANNED, "plan": "C1"})
 
     def test_fix_of_a_finding_needs_a_review(self):
         with self.assertRaisesRegex(ShipyardError, "R1 is neither a finding"):
@@ -100,7 +104,7 @@ class Entry(unittest.TestCase):
         s.load(s.Implement, stored, "implement")
         self.assertEqual([f.name for f in fields(s.Implement)], ["schema", "entries"])
         self.assertEqual({f.name for f in fields(s.Entry)},
-                         {"id", "plan", "fixes", "tdd", "deviations", "reviewed_by"})
+                         {"id", "planned_commit", "fixes", "tdd", "deviations", "reviewed_by"})
         for key in ("sha", "state", "head"):
             with self.assertRaisesRegex(ShipyardError, f"{key} is not a known key"):
                 s.load(s.Implement, {**stored, "entries": [{**entry, key: "x"}]}, "implement")
@@ -133,9 +137,12 @@ class Review(unittest.TestCase):
         s.validate_review(self.review, self.plan, self.grill)
         s.validate_round(self.r1)
 
-    def test_plan_fidelity_required(self):
-        """Every review has a plan, so plan_fidelity is never null."""
-        self.check({**self.review, "plan_fidelity": None}, r"review\.plan_fidelity must be str")
+    def test_plan_adherence_required(self):
+        """Every review has a plan, so plan_adherence is never null."""
+        self.check({**self.review, "plan_adherence": None}, r"review\.plan_adherence must be str")
+
+    def test_rejects_the_old_key(self):
+        self.check({**self.review, "plan_fidelity": "x"}, r"review\.plan_fidelity is not a known key")
 
     def test_verdict_is_not_in_the_answer(self):
         """The script works out the verdict, so the reviewer's answer has none."""

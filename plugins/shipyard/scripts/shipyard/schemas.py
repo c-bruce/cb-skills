@@ -195,7 +195,7 @@ class Deviation:
 class EntryDraft:
     """What implement records about one commit. It holds nothing that git knows, such as the SHA: an amend or a
     rebase would put it out of date."""
-    plan: Optional[CId] = field(metadata=text("C1, or null for a fix commit"))
+    planned_commit: Optional[CId] = field(metadata=text("C1, or null for a fix commit"))
     fixes: list[Annotated[str, Match(r"^(R\d+|check [\w-]+)$")]] = field(
         metadata=text(["R1 or check <name>, for a fix commit only"]))
     tdd: Optional[Annotated[str, Match(r"^(red-seen|n/a:.*\S.*)$")]] = field(
@@ -248,7 +248,7 @@ class Previous:
 class ReviewAnswer:
     """The reviewer's answer: one round. The script works out its verdict."""
     summary: str = field(metadata=text("Two or three sentences."))
-    plan_fidelity: str = field(metadata=text("One or two sentences."))
+    plan_adherence: str = field(metadata=text("One or two sentences."))
     coverage: list[Coverage]
     findings: list[NewFinding]
     previous: list[Previous]
@@ -267,7 +267,7 @@ class Round:
     range: Range
     verdict: Verdict
     summary: str
-    plan_fidelity: str
+    plan_adherence: str
     coverage: list[Coverage]
     questions: list[str]
 
@@ -348,10 +348,10 @@ def validate_plan(p, g):
 def validate_entry(entry, plan, review, final_checks):
     """Check a draft entry. review: the stored review, or None. final_checks: the names of the final checks."""
     load(EntryDraft, entry, "entry")
-    if bool(entry["plan"]) == bool(entry["fixes"]):
-        fail("an entry needs either plan or fixes: it is for a planned commit or for a fix commit")
-    if entry["plan"] and entry["plan"] not in {c["id"] for c in plan["commits"]}:
-        fail(f"entry.plan: {entry['plan']} is not in the plan")
+    if bool(entry["planned_commit"]) == bool(entry["fixes"]):
+        fail("an entry needs either planned_commit or fixes: it is for a planned commit or for a fix commit")
+    if entry["planned_commit"] and entry["planned_commit"] not in {c["id"] for c in plan["commits"]}:
+        fail(f"entry.planned_commit: {entry['planned_commit']} is not in the plan")
     findings = {f["id"] for f in review["findings"]} if review else set()
     checks = {f"check {name}" for name in final_checks}
     for fix in entry["fixes"]:

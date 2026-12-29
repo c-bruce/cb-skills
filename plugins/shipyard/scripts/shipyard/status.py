@@ -49,7 +49,7 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
                 if after:
                     out["fixed_since_review"] += [f for f in findings if f not in out["fixed_since_review"]]
                 continue
-            cid = entry["plan"]
+            cid = entry["planned_commit"]
             if cid not in order:
                 errors.append(f"{at}: {cid} is not in the plan")
             elif cid in planned:
