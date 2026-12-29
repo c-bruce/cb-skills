@@ -11,9 +11,9 @@ class Implement(FlowCase):
         deviation = {"impact": "flag", "what": what, "why": "`AC2`\n\nneeds \"$1\"."}
         self.commit("feat: C1", "C1", deviations=[deviation])
         self.commit("feat: C2", "C2")
-        self.sy("packet", "--issue", "10")
-        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
-        self.assertEqual(pkt["implementation"]["commits"][0]["deviations"], [deviation])
+        self.sy("input", "review", "--issue", "10")
+        inp = json.loads(read(os.path.join(self.d, "review-input.json")))
+        self.assertEqual(inp["implementation"]["commits"][0]["deviations"], [deviation])
         report = read(os.path.join(self.d, "report.html"))
         for text in (deviation["what"], deviation["why"]):
             self.assertRegex(report, r"class='lines[^']*'>" + re.escape(html.escape(text)) + "<")
@@ -69,7 +69,7 @@ class Implement(FlowCase):
                       self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "x", ok=False))
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
-        self.sy("packet", "--issue", "10")
+        self.sy("input", "review", "--issue", "10")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
         for bad in ("R9", "R2"):
@@ -80,7 +80,7 @@ class Implement(FlowCase):
         self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix for R1 would change D2.")
         self.assertEqual(json.loads(read(os.path.join(self.d, "stop.json")))["finding"], "R1")
         self.assertEqual(self.status()["implement"], "stopped")
-        self.assertIn("stopped", self.sy("packet", "--issue", "10", ok=False))
+        self.assertIn("stopped", self.sy("input", "review", "--issue", "10", ok=False))
 
 
 if __name__ == "__main__":

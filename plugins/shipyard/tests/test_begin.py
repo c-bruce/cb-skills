@@ -195,9 +195,9 @@ class FixRun(FlowBegin):
 
 class Review(FlowBegin):
     def assert_ends(self, reason):
-        """sy begin review gives the reason, and sy packet refuses with the same one."""
+        """sy begin review gives the reason, and sy input review refuses with the same one."""
         self.assertEqual(self.begin("review"), {"end": reason, "choices": []})
-        self.assertEqual(self.sy("packet", "--issue", "10", ok=False), f"shipyard: {reason}\n")
+        self.assertEqual(self.sy("input", "review", "--issue", "10", ok=False), f"shipyard: {reason}\n")
 
     def test_reasons_in_order(self):
         """Each state still has the problems of the later checks, so the reason shows which check comes first."""
@@ -221,7 +221,7 @@ class Review(FlowBegin):
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.assertEqual(self.begin("review"), {"end": None, "choices": []})
-        self.sy("packet", "--issue", "10")
+        self.sy("input", "review", "--issue", "10")
 
     def test_error_is_not_an_end(self):
         """A stage file that sy cannot read gives no answer, so sy begin fails."""

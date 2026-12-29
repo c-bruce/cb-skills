@@ -15,15 +15,15 @@ If the user asks only to accept or reopen a finding, go to **Accept a finding**.
 
 Run `sy begin review --issue <n>`. If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason in its own words, and end.
 
-## 2. Make the packet
+## 2. Make the input
 
-Run `sy packet --issue <n>`. It prints the path of the packet. If it fails, tell the user its error, and end.
+Run `sy input review --issue <n>`. It prints the path of the input. If it fails, tell the user its error, and end.
 
 ## 3. Start the reviewer
 
 Start the `shipyard:reviewer` agent. Pass no `model` or `effort`: they would override the ones that the agent sets.
 
-The task message is the path of the packet and nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: **Store the review** sends its errors back to this same reviewer.
+The task message is the path of the input and nothing more: no summary, no opinion, no information about how the work went. Keep its agent ID: **Store the review** sends its errors back to this same reviewer.
 
 If `shipyard:reviewer` is not available, do not use another agent: tell the user to run `/reload-plugins` or restart Claude Code, and stop.
 

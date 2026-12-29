@@ -6,9 +6,9 @@ from flow_case import FlowCase, read
 
 class ForkPoint(FlowCase):
     def review_range(self):
-        """The files that the range in a new packet changes."""
-        self.sy("packet", "--issue", "10")
-        rng = json.loads(read(os.path.join(self.d, "review-packet.json")))["range"]
+        """The files that the range in a new review input changes."""
+        self.sy("input", "review", "--issue", "10")
+        rng = json.loads(read(os.path.join(self.d, "review-input.json")))["range"]
         return self.git("diff", "--name-only", rng["base_sha"], rng["head_sha"]).splitlines()
 
     def test_rebase_onto_updated_base(self):
@@ -34,8 +34,8 @@ class ForkPoint(FlowCase):
         self.assertEqual((prog["merges"], prog["extra"]), ([merge], []))
         self.assertEqual(self.status()["review"], "stale")
         self.assertEqual(self.review_range(), ["a.txt"])
-        pkt = json.loads(read(os.path.join(self.d, "review-packet.json")))
-        self.assertEqual(pkt["implementation"]["merges"], [merge])
+        inp = json.loads(read(os.path.join(self.d, "review-input.json")))
+        self.assertEqual(inp["implementation"]["merges"], [merge])
 
     def test_branch_merged_into_base(self):
         """As after a pull request is merged and fetched: the base then contains HEAD."""

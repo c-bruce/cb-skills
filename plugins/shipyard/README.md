@@ -28,7 +28,9 @@ Each stage file has `schema` (for example `shipyard/plan-commits@1`). The review
 
 `implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in the order of the planned commits.
 
-`sy begin <plan-commits|implement|review> --issue <n>` prints, as JSON, whether a stage can start, and changes nothing. `end` is null, or the reason why the stage cannot start; `choices` names what the user must choose first. The other keys are what the stage's skill needs, for example `next` and `keep` for implement, and they are left out when `end` is set. For a fix run, add `--fix R1 R3`, or `--fix` alone to list the open findings. The command fails only when it cannot work out the answer, for example when a stage file is corrupt. `sy packet` makes the same checks as `sy begin review`, and fails when one fails.
+`sy begin <plan-commits|implement|review> --issue <n>` prints, as JSON, whether a stage can start, and changes nothing. `end` is null, or the reason why the stage cannot start; `choices` names what the user must choose first. The other keys are what the stage's skill needs, for example `next` and `keep` for implement, and they are left out when `end` is set. For a fix run, add `--fix R1 R3`, or `--fix` alone to list the open findings. The command fails only when it cannot work out the answer, for example when a stage file is corrupt.
+
+`sy input review --issue <n>` writes what the reviewer reads to `review-input.json`, deletes the draft of an earlier review, and prints the path. It makes the same checks as `sy begin review`, and fails when one fails.
 
 `sy progress` finds the ID lines in the commit messages, matches each commit to its entry and planned commit, and prints the next commit. It lists a commit with no ID, such as one made by hand, in `by_hand`. It gives an error for an ID of the issue with no entry, the same ID on two commits, two commits for one planned commit, and planned commits out of order. An entry with no commit is ignored.
 
@@ -60,13 +62,13 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - `findings.py`: pure. The findings of a review, their state across its rounds, and the verdict they give.
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, the kinds it stores through `sy put`,
-    and its checks for `sy begin`.
+    its checks for `sy begin`, and the input of its agent for `sy input`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
 - A check that decides whether a stage can start goes in the `begin` function of the stage's module, not in the
   skill. The skill has only what to do for each choice.
 - The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill reads first, and `setup.md`, the setup for an issue. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
-- `agents/` holds the plugin's agents. `reviewer.md` sets the reviewer's model, effort, tools and instructions. The review skill sends it only the path of the packet, and passes no model or effort, because they would override the file. The model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`.
+- `agents/` holds the plugin's agents. `reviewer.md` sets the reviewer's model, effort, tools and instructions. The review skill sends it only the path of its input, and passes no model or effort, because they would override the file. The model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`.
 - Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a planned commit or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
 - To change a format, edit its dataclass in `schemas.py`. A field's type is its check: `Literal`, `Optional`
   (the value may be null), `list[...]`, a dataclass, or `Annotated[str, Match(...)]`. A key may be left out only

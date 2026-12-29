@@ -1,9 +1,9 @@
-"""Review: the packet for the reviewer, and review.json."""
+"""Review: the input of the reviewer, and review.json."""
 import os
 
 from .. import End, ShipyardError, findings, git, report, store
 from ..schemas import validate_review, validate_round
-from ..store import issue_dir, load, locked, read_json, write_json
+from ..store import issue_dir, load, locked, read_json
 
 
 def earlier(review, prog):
@@ -36,29 +36,29 @@ def begin(a, d):
     return {"choices": []}
 
 
-def cmd_packet(a):
-    d = issue_dir(a.issue)
-    begin(a, d)  # before locked(), which makes the folder
-    with locked(d):
-        work, plan_commits, prog = load(d, "work"), load(d, "plan-commits"), store.progress(d)
-        titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
-        pkt = {"issue": work["issue"], "checks": work["checks"],
-               "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
-               "spec": plan_commits["spec"], "planned_commits": plan_commits["commits"],
-               "previous_findings": earlier(load(d, "review"), prog),
-               "implementation": {
-                   "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
-                                "title": titles[c["id"]]} for c in prog["commits"]],
-                   "extra": prog["extra"], "by_hand": prog["by_hand"], "merges": prog["merges"]}}
-        write_json(os.path.join(d, "review-packet.json"), pkt)
-    print(os.path.join(d, "review-packet.json"))
+def review_input(d):
+    """What the reviewer reads. Deletes the draft of an earlier review: the reviewer's Write tool refuses to replace
+    a file that it has not read."""
+    draft = os.path.join(d, "review.draft.json")
+    if os.path.exists(draft):
+        os.remove(draft)
+    work, plan_commits, prog = load(d, "work"), load(d, "plan-commits"), store.progress(d)
+    titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
+    return {"issue": work["issue"], "checks": work["checks"],
+            "range": {"base_sha": prog["base_sha"], "head_sha": prog["head"]},
+            "spec": plan_commits["spec"], "planned_commits": plan_commits["commits"],
+            "previous_findings": earlier(load(d, "review"), prog),
+            "implementation": {
+                "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
+                             "title": titles[c["id"]]} for c in prog["commits"]],
+                "extra": prog["extra"], "by_hand": prog["by_hand"], "merges": prog["merges"]}}
 
 
 def put_review(a, d, data):
-    pkt = read_json(os.path.join(d, "review-packet.json"))
+    inp = read_json(os.path.join(d, "review-input.json"))
     h = git.head()
-    if h != pkt["range"]["head_sha"]:
-        raise ShipyardError(f"HEAD moved during the review: the packet is for {pkt['range']['head_sha'][:7]}, HEAD is now "
+    if h != inp["range"]["head_sha"]:
+        raise ShipyardError(f"HEAD moved during the review: the review is of {inp['range']['head_sha'][:7]}, HEAD is now "
                             f"{h[:7]}. The review does not cover the new commits; tell the user")
     if not git.tree_clean():
         changed, untracked = git.uncommitted("--untracked-files=all")
@@ -67,8 +67,8 @@ def put_review(a, d, data):
         raise ShipyardError("\n".join(["the working tree changed during the review. Tell the user, and do not restore "
                                        "or delete these files", *lists]))
     prior = load(d, "review")
-    validate_review(data, pkt["spec"], pkt["planned_commits"], prior)
-    review = findings.merge(prior, data, pkt["range"])
+    validate_review(data, inp["spec"], inp["planned_commits"], prior)
+    review = findings.merge(prior, data, inp["range"])
     validate_round(review)
     store.save(d, "review", review)
 
@@ -83,10 +83,10 @@ def cmd_resolve(a):
 
 PUT = {"review": put_review}
 BEGIN = {"review": begin}
+INPUT = {"review": review_input}
 
 
 def register(sub, put, begin):
-    sub("packet", cmd_packet, "write review-packet.json for the reviewer")
     p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
     p.add_argument("finding", help="the finding's ID, for example R2")
     how = p.add_mutually_exclusive_group(required=True)
