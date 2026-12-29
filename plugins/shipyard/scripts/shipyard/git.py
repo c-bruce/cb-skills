@@ -73,11 +73,14 @@ def tree_clean():
 
 def uncommitted(*options):
     """(changed files, untracked files). `git reset --hard` discards the first and leaves the second. options: more
-    options for git status, which shows an untracked folder as one entry by default."""
+    options for git status, which shows an untracked folder as one entry by default. A rename gives both names."""
     changed, untracked = [], []
-    for line in run(["git", "status", "--porcelain", *options]).splitlines():
-        state, name = line.split(None, 1)
+    fields = iter(run(["git", "status", "--porcelain", "-z", *options]).split("\0")[:-1])  # -z: names have no quotes
+    for field in fields:
+        state, name = field[:2], field[3:]
         (untracked if state == "??" else changed).append(name)
+        if "R" in state or "C" in state:
+            changed.append(next(fields))  # the old name is a field of its own
     return changed, untracked
 
 
