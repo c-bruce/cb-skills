@@ -40,9 +40,7 @@ def begin(a, d):
 def review_input(d):
     """What the reviewer reads. Deletes the draft of an earlier review: the reviewer's Write tool refuses to replace
     a file that it has not read."""
-    draft = os.path.join(d, "review.draft.json")
-    if os.path.exists(draft):
-        os.remove(draft)
+    store.remove(d, "review.draft")
     work, plan_commits, prog = load(d, "work"), load(d, "plan-commits"), store.progress(d)
     titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
     return {"issue": work["issue"], "checks": work["checks"],

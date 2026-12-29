@@ -66,7 +66,7 @@ def save(d, kind, data):
 
 
 def remove(d, kind):
-    """Delete a stage file. Returns whether it existed."""
+    """Delete a stage file, or a draft ("<stage>.draft"). Returns whether it existed."""
     p = os.path.join(d, f"{kind}.json")
     if not os.path.exists(p):
         return False
