@@ -21,7 +21,7 @@ Otherwise, tell the user what exists: a draft with or without `commits`, and a s
 |---|---|---|
 | Continue | there is a draft, or the stored file is not approved | With no draft, copy `spec` and `commits` from the stored file to the draft. If the draft has `commits`, go to **Store the draft**, otherwise to **Plan the commits**. |
 | Plan the commits again | always | Keep the draft's `spec`, or with no draft copy it from the stored file. Remove the draft's `commits`. Go to **Plan the commits**. |
-| New grill | always | Go to **Read**. |
+| New grill | always | Go to **Read**. An earlier draft stays until **Write the specification to the draft** replaces it, so an abandoned grill loses nothing. |
 | Leave it | always | End. Change nothing. |
 
 ## 2. Read
