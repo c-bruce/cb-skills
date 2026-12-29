@@ -60,7 +60,7 @@ class Agents(unittest.TestCase):
         self.assertIn("The run has no options.", read("skills", "review", "SKILL.md"))
 
     def test_review_skill_leaves_the_job_to_the_agent(self):
-        """The input, the method, the output format and storing the review are only in reviewer.md."""
+        """The skill does not say how to get the input, do the review, format it or store it."""
         text = read("skills", "review", "SKILL.md")
         for word in ("sy input", "review-input", "code-review", "JSON", "draft", "sy put"):
             with self.subTest(word=word):
