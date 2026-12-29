@@ -1,9 +1,34 @@
-"""Implement: implement.json, progress from its entries, stop.json, and starting over."""
+"""Implement: whether it can start, implement.json, progress from its entries, stop.json, and starting over."""
 import hashlib, json, os, secrets, string
 
-from .. import ShipyardError, findings, git, report, status, store
+from .. import End, ShipyardError, findings, git, report, status, store
 from ..schemas import validate_entry
 from ..store import issue_dir, load, locked, read_json
+
+
+PLANNED_RUN_CHOICES = ("carry_on", "start_over", "leave")
+
+
+def begin(a, d):
+    """A planned run can start when the commits match their entries, and the only uncommitted files belong to the next
+    planned commit: they are an earlier run's work. The user chooses how to go on from a stop."""
+    plan_commits = load(d, "plan-commits")
+    if not plan_commits:
+        raise End("this needs plan-commits.json")
+    prog, stop = store.progress(d), load(d, "stop")
+    if prog["errors"]:
+        raise End("\n  ".join(["the commits have problems:", *prog["errors"]]))
+    keep = []
+    if prog["next"]:
+        files = next(c["files"] for c in plan_commits["commits"] if c["id"] == prog["next"])
+        changed, untracked = git.uncommitted("--untracked-files=all")
+        keep = [f for f in changed + untracked if f in files]
+        others = [f for f in changed + untracked if f not in files]
+        if others:
+            raise End("\n  ".join([f"commit or discard these files, which are not files of {prog['next']}:", *others]))
+    return {"choices": PLANNED_RUN_CHOICES if stop else [],
+            "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "finding")},
+            "next": prog["next"], "keep": keep}
 
 
 def new_id(issue, taken):
@@ -88,6 +113,9 @@ def cmd_start_over(a):
             store.remove(d, "stop")
             report.write(d)
     print(json.dumps(out, indent=2))
+
+
+BEGIN = {"implement": begin}
 
 
 def register(sub, put):
