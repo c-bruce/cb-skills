@@ -1,13 +1,13 @@
 ---
-name: plan
+name: plan-commits
 description: "Shipyard: grill the user about a GitHub issue, then plan its commits. Use when the user asks to plan or grill an issue with shipyard."
 ---
 
-# Plan
+# Plan commits
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `grill.json` and `plan.json`.
+**Input:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `grill.json` and `plan.json`.
 
 ## 1. Setup
 
