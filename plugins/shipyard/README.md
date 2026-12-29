@@ -4,7 +4,7 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 
 | Skill | Does | Writes |
 |---|---|---|
-| `/shipyard:plan-commits` | Grills the user about the issue until the specification is settled, then plans the commits. Uses a stored grill if there is one. Asks the user to approve the grill and plan together, unless told not to. | `plan-commits.json` |
+| `/shipyard:plan-commits` | Grills the user about the issue until the specification is settled, then plans the commits. If an earlier run left a draft or a stored file, asks the user how to go on. Asks the user to approve the grill and plan together, unless told not to. | `plan-commits.json` |
 | `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
 | `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the grill and plan. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 

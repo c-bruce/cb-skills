@@ -9,16 +9,27 @@ description: "Shipyard: grill the user about a GitHub issue, then plan its commi
 
 **Input:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `plan-commits.json`, with the grill in `spec` and the planned commits in `commits`.
 
-## 1. Setup
+## 1. Begin
 
 If `.shipyard/<n>/work.json` does not exist, do `<plugin root>/shared/setup.md`.
+
+Look for the draft `.shipyard/<n>/plan-commits.draft.json` and for `plan-commits.json`. A draft is from a run that did not finish. If neither exists, go to **Read** for a new grill.
+
+Otherwise, tell the user what exists: a draft with or without `commits`, and a stored file that is approved or not. Ask them to choose, unless their request already says which:
+
+| Choice | Offer when | Do |
+|---|---|---|
+| Continue | there is a draft, or the stored file is not approved | With no draft, copy `spec` and `commits` from the stored file to the draft. If the draft has `commits`, go to **Store the draft**, otherwise to **Plan the commits**. |
+| Plan the commits again | always | Keep the draft's `spec`, or with no draft copy it from the stored file. Remove the draft's `commits`. Go to **Plan the commits**. |
+| New grill | always | Go to **Read**. |
+| Leave it | always | End. Change nothing. |
 
 ## 2. Read
 
 1. Read the issue: `gh issue view <n> --json title,body,comments`.
 2. Read the code that the issue touches, and any design or architecture docs near it.
 
-If `plan-commits.json` exists and the user did not ask for a grill, copy its `spec` to the draft `.shipyard/<n>/plan-commits.draft.json` and go to **Plan the commits**. A grill always starts the tree from the issue alone, even when `plan-commits.json` exists.
+A new grill starts the tree from the issue alone: do not read the draft or the stored file.
 
 ## 3. Grill
 
@@ -31,7 +42,7 @@ Done when the frontier is empty. Go on to **Write the grill to the draft** witho
 
 ## 4. Write the grill to the draft
 
-Run `sy template plan-commits` to get the format. Write the draft `.shipyard/<n>/plan-commits.draft.json` with `spec` only, before you plan the commits: if this run is interrupted, a new session can go on from it.
+Run `sy template plan-commits` to get the format. Write the draft `.shipyard/<n>/plan-commits.draft.json` with `spec` only, in place of any earlier draft. Do this before you plan the commits: if this run is interrupted, a new session can go on from the draft.
 
 ## 5. Plan the commits
 
@@ -39,7 +50,11 @@ Plan the commits as the `commit-planning` method says, with the draft's `spec` a
 
 Add them to the draft as `commits`: for each commit, its `files`, its `tdd` (`expected`, or `n/a:` and the reason), and the IDs of its decisions and criteria.
 
-## 6. Summary and approval
+## 6. Store the draft
+
+Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. It stores the file as not approved. If the script rejects the draft's format, correct it and run the command again. If it asks for content that the grill did not settle, reopen that branch as **Grill** says, then correct the draft and store it again.
+
+## 7. Summary and approval
 
 Show this summary of the draft as Markdown, outside any code block, with code names in backticks. Show the whole grill, even when this run did not make it:
 
@@ -73,13 +88,15 @@ Show this summary of the draft as Markdown, outside any code block, with code na
 
 Leave out each section that would be empty.
 
-Then ask the user to approve it or say what to change, unless the user asked for no approval. Change the plan until the user approves it. If a change alters the outcome, a decision, a criterion, what is out of scope or a risk, reopen that branch as **Grill** says, write the new `spec` to the draft, plan again from **Plan the commits**, and show the summary again. Done when the user approves the summary without changes, or at once when the user asked for no approval.
+If the user asked for no approval, go to **Finish**: the stored file stays not approved.
 
-## 7. Store the draft
+Otherwise, ask the user to approve it or say what to change. After each change, update the draft, do **Store the draft** and show the summary again. If a change alters the outcome, a decision, a criterion, what is out of scope or a risk, first reopen that branch as **Grill** says, write the new `spec` to the draft, and plan again from **Plan the commits**.
 
-Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. Add `--approved` when the user approved the summary in **Summary and approval**. If the script rejects the draft's format, correct it and run the command again. If it asks for content that the grill did not settle, reopen that branch as **Grill** says. If a correction changes what the user approved, show the summary again for approval.
+When the user approves the summary without changes, run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --approved --issue <n>`.
 
-Tell the user that `plan-commits.json` is stored, whether it is approved, and where the report is.
+## 8. Finish
+
+Delete the draft `.shipyard/<n>/plan-commits.draft.json`. Tell the user that `plan-commits.json` is stored, whether it is approved, and where the report is.
 
 ## Methods
 
