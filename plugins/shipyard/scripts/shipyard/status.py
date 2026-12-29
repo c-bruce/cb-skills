@@ -65,12 +65,12 @@ def match_entries(issue, plan, entries, commits, head, reviewed=None):
     return out
 
 
-def stages(plan, plan_stale, review, stop, prog):
-    """Each stage as (key, label, state, detail). plan_stale: whether an input of the plan changed after it."""
+def stages(plan, review, stop, prog):
+    """Each stage as (key, label, state, detail)."""
     detail = f"{len(plan['spec']['decisions'])} decisions, {len(plan['commits'])} commits" if plan else ""
     if plan and plan["approved"]:
         detail += ", approved"
-    out = [("plan-commits", "Plan commits", ("stale" if plan_stale else "done") if plan else "not_started", detail)]
+    out = [("plan-commits", "Plan commits", "done" if plan else "not_started", detail)]
     n_done, n = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
     st = "stopped" if stop else "done" if n and n_done == n else "in_progress" if n_done else "not_started"
     out.append(("implement", "Implement", st, f"{n_done} of {n} committed" if n else ""))

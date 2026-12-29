@@ -17,8 +17,7 @@ def render(name):
     with open(os.path.join(d, "progress.json"), encoding="utf-8") as f:
         prog = json.load(f)
     files = {k: store.load(d, k) for k in report.KINDS}
-    plan_stale = bool(files["plan-commits"] and store.changed_inputs(d, files["plan-commits"]))
-    st = status.stages(files["plan-commits"], plan_stale, files["review"], files["stop"], prog)
+    st = status.stages(files["plan-commits"], files["review"], files["stop"], prog)
     return report.render(files, prog, st)
 
 

@@ -131,9 +131,9 @@ class Log(unittest.TestCase):
 REVIEW = {"rounds": [{"n": 1, "range": {"head_sha": "h"}, "questions": []}], "findings": []}
 
 
-def states(plan=PLAN, plan_stale=False, review=None, stop=None, commits=()):
+def states(plan=PLAN, review=None, stop=None, commits=()):
     prog = match(commits, plan=plan)
-    return {k: st for k, _, st, _ in stages(plan, plan_stale, review, stop, prog)}
+    return {k: st for k, _, st, _ in stages(plan, review, stop, prog)}
 
 
 class Stages(unittest.TestCase):
@@ -144,7 +144,6 @@ class Stages(unittest.TestCase):
         self.assertEqual(states(stop={"reason": "x"}, commits=[FIRST])["implement"], "stopped")
 
     def test_stale(self):
-        self.assertEqual(states(plan_stale=True)["plan-commits"], "stale")
         self.assertEqual(states(review=REVIEW)["review"], "done")
         self.assertEqual(states(review={**REVIEW, "rounds": [{**REVIEW["rounds"][0], "range": {"head_sha": "old"}}]})["review"], "stale")
 

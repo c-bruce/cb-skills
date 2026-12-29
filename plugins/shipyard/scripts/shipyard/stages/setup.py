@@ -3,7 +3,7 @@ import json, os, pathlib
 
 from .. import ShipyardError, git, report, store
 from ..schemas import CONFIG, RE_REPO, TEMPLATES, parse_checks, safe_url, slug
-from ..store import changed_inputs, issue_dir, load, locked
+from ..store import issue_dir, load, locked
 
 
 def cmd_init(a):
@@ -38,10 +38,8 @@ def cmd_init(a):
 
 def cmd_status(a):
     d = issue_dir(a.issue)
-    plan, stop = load(d, "plan-commits"), load(d, "stop")
+    stop = load(d, "stop")
     out = {k: {"state": st} for k, _, st, _ in store.stages(d, store.progress(d))}
-    if out["plan-commits"]["state"] == "stale":
-        out["plan-commits"]["changed"] = changed_inputs(d, plan)
     if stop:
         out["implement"]["reason"] = stop["reason"]
     print(json.dumps(out, indent=2))

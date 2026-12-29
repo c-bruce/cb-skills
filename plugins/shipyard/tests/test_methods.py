@@ -62,7 +62,7 @@ class Methods(unittest.TestCase):
     def test_rejects_bad_blocks(self):
         ok = 'Plan as the `x` method says.\n\n### x\n\n<method name="x">\n\nRead the specification.\n\n</method>\n'
         self.check(ok)
-        for bad in (ok.replace("specification", "grill.json"),
+        for bad in (ok.replace("specification", "plan-commits.json"),
                     ok.replace("specification", "Shipyard docs"),
                     ok.replace("`x` method", "x"),
                     ok.replace("</method>\n", ""),

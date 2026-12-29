@@ -7,7 +7,7 @@ description: "Shipyard: implement the commit plan in .shipyard/<n>/plan-commits.
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`, not stale. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
@@ -21,7 +21,6 @@ Do these checks in order. At the first one that is true, tell the user what the 
 |---|---|---|---|
 | both | `.shipyard/<n>/plan-commits.json` | it does not exist | this needs `plan-commits.json` |
 | fix | `.shipyard/<n>/review.json` | it does not exist, or has no open findings | a fix run needs a review with open findings |
-| both | `sy status --issue <n>` | `plan-commits` is `stale` | `plan-commits.json` is stale |
 | both | `sy progress --issue <n>` | it reports errors | the errors |
 | fix | `next` in `sy progress` | it is not null | a fix run needs every planned commit |
 | fix | changed files | there are any | the files, to commit or discard |
