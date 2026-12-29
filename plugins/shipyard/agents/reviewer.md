@@ -48,7 +48,7 @@ A broken decision and a criterion that is not met are `blocking`. A change that 
 
 ## Output
 
-1. Write the review to the draft `review.draft.json`, in the same folder as the input. It is the only file that you write. Run `sy template review` to get its JSON format.
+1. Run `sy template review` to get the JSON format. In that format, write the review to the draft `review.draft.json`, in the same folder as the input, with the Write tool. It is the only file that you write.
 2. Run `sy put review <draft> --issue <n>`. If it rejects the review, find the one row that matches its error:
 
 | `sy put` says | Do |
