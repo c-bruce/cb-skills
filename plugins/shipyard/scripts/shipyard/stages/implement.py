@@ -11,24 +11,24 @@ PLANNED_RUN_CHOICES = ("continue", "start_over", "not_now")
 FIX_RUN_CHOICES = ("continue", "not_now")
 
 
-def begin(a, d):
+def begin(args, issue_dir):
     """Whether a planned run can start, or with --fix a fix run. The user chooses how to go on from a stop."""
-    fix_run = a.fix is not None
-    plan_commits, review = load(d, "plan-commits"), load(d, "review")
+    fix_run = args.fix is not None
+    plan_commits, review = load(issue_dir, "plan-commits"), load(issue_dir, "review")
     if not plan_commits:
         raise End("this needs plan-commits.json")
     if fix_run and not (review and findings.open_findings(review)):
         raise End("a fix run needs a review with open findings")
-    prog, stop = store.progress(d), load(d, "stop")
-    if prog["errors"]:
-        raise End("\n  ".join(["the commits have problems:", *prog["errors"]]))
-    if fix_run and prog["next"]:
-        raise End(f"a fix run needs every planned commit, and {prog['next']} has no commit")
+    progress, stop = store.progress(issue_dir), load(issue_dir, "stop")
+    if progress["errors"]:
+        raise End("\n  ".join(["the commits have problems:", *progress["errors"]]))
+    if fix_run and progress["next"]:
+        raise End(f"a fix run needs every planned commit, and {progress['next']} has no commit")
     choices = FIX_RUN_CHOICES if fix_run else PLANNED_RUN_CHOICES
     return {"choices": choices if stop else [],
             "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "findings")},
-            "next": prog["next"], "keep": files_to_keep(plan_commits, prog["next"], fix_run),
-            **(findings_to_fix(review, a.fix, prog["fixed_since_review"]) if fix_run else {})}
+            "next": progress["next"], "keep": files_to_keep(plan_commits, progress["next"], fix_run),
+            **(findings_to_fix(review, args.fix, progress["fixed_since_review"]) if fix_run else {})}
 
 
 def files_to_keep(plan_commits, following, fix_run):
@@ -55,18 +55,18 @@ def findings_to_fix(review, named, fixed_since_review):
             "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
 
 
-def implement_input(a, d, begun):
+def implement_input(args, issue_dir, begun):
     """What a run reads. begun: what begin gave for it. to_fix is null in a planned run. In a fix run it can be empty:
     only the final checks are left."""
     if begun["choices"]:
         raise ShipyardError(f"the implementation is stopped, and the user must choose how to go on: {begun['stop']['reason']}")
-    work, plan_commits, to_fix = load(d, "work"), load(d, "plan-commits"), None
+    work, plan_commits, to_fix = load(issue_dir, "work"), load(issue_dir, "plan-commits"), None
     if "to_fix" in begun:
         keep = ("id", "severity", "category", "file", "line", "commit", "ac", "finding", "evidence", "suggestion")
-        to_fix = [{k: f[k] for k in keep} for f in load(d, "review")["findings"] if f["id"] in begun["to_fix"]]
+        to_fix = [{k: f[k] for k in keep} for f in load(issue_dir, "review")["findings"] if f["id"] in begun["to_fix"]]
     return {"issue": work["issue"], "checks": work["checks"], "spec": plan_commits["spec"],
-            "planned_commits": plan_commits["commits"], "progress": store.progress(d), "keep": begun["keep"],
-            "answers": store.answers(d), "to_fix": to_fix}
+            "planned_commits": plan_commits["commits"], "progress": store.progress(issue_dir), "keep": begun["keep"],
+            "answers": store.answers(issue_dir), "to_fix": to_fix}
 
 
 def new_id(issue, taken):
@@ -78,95 +78,98 @@ def new_id(issue, taken):
             return f"{issue}-{suffix}"
 
 
-def cmd_record(a):
-    d = find_issue_dir(a.issue)
-    draft = read_json(a.file)
-    with locked(d):
-        work, planned_commits = load(d, "work", required=True), load(d, "plan-commits", required=True)["commits"]
-        validate_entry(draft, planned_commits, load(d, "review"), store.final_checks(work))
-        entries = store.entries(d)
+def cmd_record(args):
+    issue_dir = find_issue_dir(args.issue)
+    draft = read_json(args.file)
+    with locked(issue_dir):
+        work = load(issue_dir, "work", required=True)
+        planned_commits = load(issue_dir, "plan-commits", required=True)["commits"]
+        validate_entry(draft, planned_commits, load(issue_dir, "review"), store.final_checks(work))
+        entries = store.entries(issue_dir)
         taken = [e["id"] for e in entries]
-        if a.id:
-            if a.id not in taken:
-                raise ShipyardError(f"no entry {a.id} in implement.json")
-            entries[taken.index(a.id)] = {"id": a.id, **draft}
+        if args.id:
+            if args.id not in taken:
+                raise ShipyardError(f"no entry {args.id} in implement.json")
+            entries[taken.index(args.id)] = {"id": args.id, **draft}
         else:
-            following = store.progress(d)["next"]
+            following = store.progress(issue_dir)["next"]
             if draft["planned_commit"] and draft["planned_commit"] != following:
                 raise ShipyardError(f"{draft['planned_commit']} is not the next planned commit, which is {following or 'none'}")
-            entries.append({"id": new_id(a.issue, taken), **draft})
-        store.save(d, "implement", {"entries": entries})
-        report.write(d)
-    print(f"Shipyard-Id: {a.id or entries[-1]['id']}")
+            entries.append({"id": new_id(args.issue, taken), **draft})
+        store.save(issue_dir, "implement", {"entries": entries})
+        report.write(issue_dir)
+    print(f"Shipyard-Id: {args.id or entries[-1]['id']}")
 
 
-def cmd_progress(a):
-    d = find_issue_dir(a.issue)
-    with locked(d):
-        prog = store.progress(d)
-        report.write(d, prog)
-    print(json.dumps(prog, indent=2))
-    if prog["errors"]:
-        raise ShipyardError(f"{len(prog['errors'])} problem(s) in the commits; see errors")
+def cmd_progress(args):
+    issue_dir = find_issue_dir(args.issue)
+    with locked(issue_dir):
+        progress = store.progress(issue_dir)
+        report.write(issue_dir, progress)
+    print(json.dumps(progress, indent=2))
+    if progress["errors"]:
+        raise ShipyardError(f"{len(progress['errors'])} problem(s) in the commits; see errors")
 
 
-def cmd_stop(a):
-    d = find_issue_dir(a.issue)
-    with locked(d):
-        planned_commits = load(d, "plan-commits", required=True)["commits"]
-        if a.clear:
-            clear_stop(d, a.answer)
-            report.write(d)
+def cmd_stop(args):
+    issue_dir = find_issue_dir(args.issue)
+    with locked(issue_dir):
+        planned_commits = load(issue_dir, "plan-commits", required=True)["commits"]
+        if args.clear:
+            clear_stop(issue_dir, args.answer)
+            report.write(issue_dir)
             return
-        if a.answer:
+        if args.answer:
             raise ShipyardError("--answer needs --clear")
-        if not a.reason:
+        if not args.reason:
             raise ShipyardError("give --reason, or --clear with --answer")
-        if a.commit and a.commit not in {c["id"] for c in planned_commits}:
-            raise ShipyardError(f"{a.commit} is not a planned commit")
-        if a.finding:
-            still_open = {f["id"] for f in findings.open_findings(load(d, "review", required=True))}
-            for i in a.finding:
-                if i not in still_open:
-                    raise ShipyardError(f"{i} is not an open finding in review.json")
-        store.save(d, "stop", {"commit": a.commit, "findings": a.finding, "reason": a.reason, "head_sha": git.head()})
-        report.write(d)
+        if args.commit and args.commit not in {c["id"] for c in planned_commits}:
+            raise ShipyardError(f"{args.commit} is not a planned commit")
+        if args.finding:
+            still_open = {f["id"] for f in findings.open_findings(load(issue_dir, "review", required=True))}
+            for finding_id in args.finding:
+                if finding_id not in still_open:
+                    raise ShipyardError(f"{finding_id} is not an open finding in review.json")
+        store.save(issue_dir, "stop", {"commit": args.commit, "findings": args.finding, "reason": args.reason,
+                                       "head_sha": git.head()})
+        report.write(issue_dir)
 
 
-def clear_stop(d, answer):
+def clear_stop(issue_dir, answer):
     """Move the stop to answers.json, with the user's answer."""
-    stop = load(d, "stop")
+    stop = load(issue_dir, "stop")
     if not stop:
         raise ShipyardError("there is no stop to answer")
     if not (answer or "").strip():
         raise ShipyardError("--clear needs --answer, with what the user said")
     answered = {**{k: stop[k] for k in ("commit", "findings", "reason")}, "answer": answer}
-    store.save(d, "answers", {"answers": [*store.answers(d), answered]})
-    store.remove(d, "stop")
+    store.save(issue_dir, "answers", {"answers": [*store.answers(issue_dir), answered]})
+    store.remove(issue_dir, "stop")
 
 
-def cmd_start_over(a):
+def cmd_start_over(args):
     """Reset to just before the first commit with an ID of the issue. Commits made by hand before it stay."""
-    d = find_issue_dir(a.issue)
-    work = load(d, "work", required=True)
+    issue_dir = find_issue_dir(args.issue)
+    work = load(issue_dir, "work", required=True)
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
-    with locked(d):
-        to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
+    with locked(issue_dir):
+        reset_to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
-        archives = store.archive_names(d, ("implement", "review", "answers"))
-        out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
+        archives = store.archive_names(issue_dir, ("implement", "review", "answers"))
+        out = {"to": reset_to,
+               "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, reset_to)],
                "discards": discards, "leaves": leaves, "archives": list(archives.values())}
         out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
-        if a.confirm and a.confirm != out["preview"]:
+        if args.confirm and args.confirm != out["preview"]:
             raise ShipyardError("the branch or its uncommitted files changed since that preview; run sy start-over "
                                 "again and confirm the new one with the user")
-        if a.confirm:
-            git.reset_hard(to)
+        if args.confirm:
+            git.reset_hard(reset_to)
             for kind, name in archives.items():
-                os.rename(os.path.join(d, f"{kind}.json"), os.path.join(d, name))
-            store.remove(d, "stop")
-            report.write(d)
+                os.rename(os.path.join(issue_dir, f"{kind}.json"), os.path.join(issue_dir, name))
+            store.remove(issue_dir, "stop")
+            report.write(issue_dir)
     print(json.dumps(out, indent=2))
 
 
