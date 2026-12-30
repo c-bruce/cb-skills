@@ -5,7 +5,7 @@ A Claude Code plugin that takes a GitHub issue from a grill to a reviewed branch
 | Skill | Does | Writes |
 |---|---|---|
 | `/shipyard:plan-commits` | Grills the user about the issue until the specification is settled, then plans the commits. If an earlier run left a draft or a stored file, asks the user how to go on. Asks the user to approve the specification and the planned commits together, unless told not to. | `plan-commits.json` |
-| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. | `implement.json`, commits |
+| `/shipyard:implement` | Makes each planned commit, with TDD where it applies. In a fix run, makes a fix commit for each review finding that the user names. Autonomous, or user-review per commit. When only the user can decide, stops and asks. | `implement.json`, commits |
 | `/shipyard:review` | The `shipyard:reviewer` agent, with a new context, reviews the branch against the specification and planned commits, and stores its review. Needs both: for a branch made outside Shipyard, use a general code review. Each review is a new round; only the user accepts a finding (`sy resolve`). | `review.json` |
 
 Typical use: `/shipyard:plan-commits #1234`, then `/shipyard:implement` and `/shipyard:review` on the issue branch. Plan-commits grills the user first. To act on the review, fix the findings you choose with `/shipyard:implement #1234 fix R1 R3`, accept the others, and run `/shipyard:review` again: the next round checks each fix commit's claim.
@@ -20,8 +20,9 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 
 - `work.json`: issue, base, branch and checks. Written by `sy init`.
 - One stage file for each skill. Each stage file has one owner.
-- `stop.json`: why implement stopped, and the planned commit or finding it stopped on. Written by `sy stop`, removed by `sy stop --clear`.
-- `implement-1.json`, `review-1.json`, ...: the entries and the review from before each start over, under one number. Written by `sy start-over`.
+- `stop.json`: why implement stopped, and the planned commit or findings it stopped on. Written by `sy stop`, removed by `sy stop --clear --answer "<the user's words>"`.
+- `answers.json`: each stop that was cleared, with the user's answer, so that a later run does not stop again for the same reason. A start over archives it.
+- `implement-1.json`, `review-1.json`, `answers-1.json`, ...: the entries, the review and the answers from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
 Each stage file has `schema` (for example `shipyard/plan-commits@1`). The review is stale when HEAD is no longer the commit that its latest round reviewed.
@@ -32,11 +33,13 @@ Each stage file has `schema` (for example `shipyard/plan-commits@1`). The review
 
 `sy input review --issue <n>` writes what the reviewer reads to `review-input.json`, deletes the draft of an earlier review, and prints the path. It makes the same checks as `sy begin review`, and fails when one fails.
 
+`sy input implement --issue <n>` writes what a run of implement reads to `implement-input.json`, and prints the path: the issue, the checks, the specification, the planned commits, the progress, the kept files, the user's answers and, with `--fix R1 R3`, the findings to fix. It makes the same checks as `sy begin implement`, and also fails while a stop is not cleared.
+
 `sy progress` finds the ID lines in the commit messages, matches each commit to its entry and planned commit, and prints the next commit. It lists a commit with no ID, such as one made by hand, in `by_hand`. It gives an error for an ID of the issue with no entry, the same ID on two commits, two commits for one planned commit, and planned commits out of order. An entry with no commit is ignored.
 
 You can rebase the issue branch onto its base branch, or merge the base branch into it, at any time. `sy` finds the fork point again on each command, from the local `<base>` and `origin/<base>`, without a fetch. A merge from the base branch needs no entry: `sy progress` lists it in `merges`, and the reviewer checks its conflict fixes. Either update makes the review stale.
 
-`sy start-over` prints what starting over would remove: the first commit with an ID of the issue and everything after it. With `--confirm <preview>` it resets the branch, archives `implement.json` and the review, and clears the stop, but only while the branch and the list of uncommitted files are as that preview showed them. Untracked files stay.
+`sy start-over` prints what starting over would remove: the first commit with an ID of the issue and everything after it. With `--confirm <preview>` it resets the branch, archives `implement.json`, the review and the answers, and clears the stop, but only while the branch and the list of uncommitted files are as that preview showed them. Untracked files stay.
 
 Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a format.
 
@@ -62,7 +65,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - `findings.py`: pure. The findings of a review, their state across its rounds, and the verdict they give.
   - `store.py` and `git.py`: file, git and gh input/output.
   - `stages/`: one module for each stage. Each registers its own subcommands, the kinds it stores through `sy put`,
-    its checks for `sy begin`, and the input of its agent for `sy input`.
+    its checks for `sy begin`, and its input for `sy input`.
   - `report/`: `render.py` (pure) makes the HTML, inside `page.html` and styled by `report.css`.
 - A check that decides whether a stage can start goes in the `begin` function of the stage's module, not in the
   skill. The skill has only what to do for each choice.
@@ -77,6 +80,16 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - The skill has four steps: check with `sy begin`, start the agent as `start-agent.md` says, show the summary from the stored state, and record what the user decides. It checks in the stored state that the work was stored, and does not rely on the reply. It says when it resumes an agent and when it starts a new one.
   - The task message is only the issue number and the options of the run. The skill passes no model or effort, because they would override the agent file.
   - To add a stage agent: write `agents/<name>.md`, add the stage's input to `INPUT` in its module, and add the agent to `SKILLS` in `test_agents.py`.
+- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Implement is one. The skill has these steps, then its methods:
+  1. **Begin:** check with `sy begin`.
+  2. **Do the job**, with the same sections as an agent file, but no **Report**, because there is no agent to report back:
+     - **Input:** run `sy input <stage>`, and what its fields mean. The skill takes what it knows about the issue from there, not from the conversation.
+     - **Job:** the steps, and the methods that they use.
+     - **Output:** store the result through `sy`.
+  3. **Summary:** show it from the stored state.
+  4. **Record the user's decisions**, through `sy`.
+
+  To add one: write the skill, add the stage's input to `INPUT` in its module, and add the stage to `IN_SESSION` in `test_skills.py`.
 - The reviewer's model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`. It has the Write tool for its draft only.
 - Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a planned commit or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
 - To change a format, edit its dataclass in `schemas.py`. A field's type is its check: `Literal`, `Optional`
@@ -93,10 +106,11 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
     - `test_start_over.py`: `sy start-over`.
-    - `test_implement.py`: `sy record` and `sy stop`.
+    - `test_implement.py`: `sy record`, `sy stop` and `sy input implement`.
     - `test_review.py`: what a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, the sections of each stage agent, that it gets its format from `sy template`, that its skill starts it through `start-agent.md`, and that the review skill leaves the job to the reviewer.
+  - `test_skills.py` checks the steps of the skill of each in-session stage, and the sections of its job.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill, an agent or a shared file names exists, that each skill runs `sy begin` for its own stage and has a row for each choice that `sy` can offer, and that no doc describes the old commit format, from before `implement.json`.
   - `test_report.py` compares each fixture report with `tests/golden/`, rendered with a fixed version so that a release does not change them. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.
