@@ -25,7 +25,7 @@ If the reason was that the working tree changed, and the user then says that it 
 
 ## 3. Summary
 
-Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan adherence, criteria and questions from the latest round, and the findings from those that are open now:
+Stop here: the findings are for the user to act on. Show this summary of `review.json` as Markdown, outside any code block, with code names in backticks. Take the verdict, summary, plan adherence, criteria results and questions from the latest round, the text of each criterion from the `spec` of `plan-commits.json`, and the findings from those that are open now:
 
 ```markdown
 **Review of #12: <issue title>** (round 2)
@@ -37,8 +37,10 @@ Stop here: the findings are for the user to act on. Show this summary of `review
 **Plan adherence:** <plan_adherence>
 
 **Criteria**
-- **AC1** yes
-- **AC2** partial: <evidence>
+- **AC1** <criterion>
+  - *Met:* yes
+- **AC2** <criterion>
+  - *Met:* partial. <evidence>
 
 **Blocking**
 - **R5** *(new)* `<file>:<line>` (<commit>, <ac>): <finding>
@@ -47,7 +49,11 @@ Stop here: the findings are for the user to act on. Show this summary of `review
 **Important**
 - **R2** ...
 
-**Nits and suggestions:** <n> nits and <n> suggestions, listed in the report.
+**Nits**
+- **R7** ...
+
+**Suggestions**
+- **R8** ...
 
 **This round:** R1 fixed. R3 superseded by R5.
 
@@ -64,7 +70,7 @@ The report is at:
 <where the report is>
 ```
 
-Mark a finding *(new)* when this round raised it. Give evidence only for a criterion that is `partial` or `no`. Leave out the commit or criterion in a finding's parentheses when it is null. Leave out the round number and **This round** in round 1. Leave out each section that would be empty. Done when every criterion, every open `blocking` and `important` finding, every change of state in this round, every accepted finding and every question is in the summary.
+Show every open finding in full, whatever its severity and however many there are, in the format of **R5**. Mark a finding *(new)* when this round raised it. Give evidence only for a criterion that is `partial` or `no`. Leave out each part of a finding that is null: the file, line, commit, criterion or *Fix* line. Leave out the round number and **This round** in round 1. Leave out each section that would be empty. Done when every criterion, every open finding, every change of state in this round, every accepted finding and every question is in the summary.
 
 ## 4. Accept a finding
 
