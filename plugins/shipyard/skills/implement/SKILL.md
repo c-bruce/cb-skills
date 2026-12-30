@@ -21,7 +21,7 @@ If it fails, tell the user its error, and end. If `end` is not null, tell the us
 
 `keep` lists uncommitted files that an earlier run left for `next`. Keep their changes, and go on from them.
 
-If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in `stop`, with its `commit` or `finding`, and ask them to choose one of `choices`:
+If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in `stop`, with its `commit` or `findings`, and ask them to choose one of `choices`:
 
 | Choice | Do |
 |---|---|
@@ -145,7 +145,7 @@ Stop at any time if:
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 
-Run `sy stop --issue <n> [--commit <C> | --finding <R>] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, `--finding` with the first finding of a fix commit in progress, and neither when the commit fixes a failed check. Tell the user, and end.
+Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, `--finding` with each finding that you stop on, and neither when the commit fixes a failed check. Tell the user, and end.
 
 ## 7. Summary
 

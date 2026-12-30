@@ -297,7 +297,7 @@ class Stop:
     commit: Optional[CId]
     reason: str
     head_sha: str
-    finding: Optional[RId] = None  # the finding that a fix run stopped on
+    findings: list[RId]  # the findings that a fix run stopped on
 
 
 TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),

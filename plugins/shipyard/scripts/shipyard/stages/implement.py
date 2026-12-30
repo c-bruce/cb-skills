@@ -25,7 +25,7 @@ def begin(a, d):
         raise End(f"a fix run needs every planned commit, and {prog['next']} has no commit")
     choices = FIX_RUN_CHOICES if fix_run else PLANNED_RUN_CHOICES
     return {"choices": choices if stop else [],
-            "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "finding")},
+            "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "findings")},
             "next": prog["next"], "keep": files_to_keep(plan_commits, prog["next"], fix_run),
             **(findings_to_fix(review, a.fix, prog["fixed_since_review"]) if fix_run else {})}
 
@@ -107,9 +107,12 @@ def cmd_stop(a):
             raise ShipyardError("give --reason, or --clear")
         if a.commit and a.commit not in {c["id"] for c in planned_commits}:
             raise ShipyardError(f"{a.commit} is not a planned commit")
-        if a.finding and a.finding not in {f["id"] for f in findings.open_findings(load(d, "review", required=True))}:
-            raise ShipyardError(f"{a.finding} is not an open finding in review.json")
-        store.save(d, "stop", {"commit": a.commit, "finding": a.finding, "reason": a.reason, "head_sha": git.head()})
+        if a.finding:
+            still_open = {f["id"] for f in findings.open_findings(load(d, "review", required=True))}
+            for i in a.finding:
+                if i not in still_open:
+                    raise ShipyardError(f"{i} is not an open finding in review.json")
+        store.save(d, "stop", {"commit": a.commit, "findings": a.finding, "reason": a.reason, "head_sha": git.head()})
         report.write(d)
 
 
@@ -152,7 +155,7 @@ def register(sub, put, begin):
     p.add_argument("--reason")
     on = p.add_mutually_exclusive_group()
     on.add_argument("--commit", help="the planned commit in progress")
-    on.add_argument("--finding", help="the open finding that a fix run stopped on")
+    on.add_argument("--finding", nargs="+", default=[], help="the open findings that a fix run stopped on")
     p.add_argument("--clear", action="store_true")
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
     p.add_argument("--confirm", metavar="PREVIEW",
