@@ -1,4 +1,5 @@
-"""Implement: whether it can start, implement.json, progress from its entries, stop.json, and starting over."""
+"""Implement: whether it can start, implement.json, progress from its entries, stop.json and the answers to it, and
+starting over."""
 import hashlib, json, os, secrets, string
 
 from .. import End, ShipyardError, findings, git, report, status, store
@@ -100,11 +101,13 @@ def cmd_stop(a):
     with locked(d):
         planned_commits = load(d, "plan-commits", required=True)["commits"]
         if a.clear:
-            if store.remove(d, "stop"):
-                report.write(d)
+            clear_stop(d, a.answer)
+            report.write(d)
             return
+        if a.answer:
+            raise ShipyardError("--answer needs --clear")
         if not a.reason:
-            raise ShipyardError("give --reason, or --clear")
+            raise ShipyardError("give --reason, or --clear with --answer")
         if a.commit and a.commit not in {c["id"] for c in planned_commits}:
             raise ShipyardError(f"{a.commit} is not a planned commit")
         if a.finding:
@@ -116,6 +119,18 @@ def cmd_stop(a):
         report.write(d)
 
 
+def clear_stop(d, answer):
+    """Move the stop to answers.json, with the user's answer."""
+    stop = load(d, "stop")
+    if not stop:
+        raise ShipyardError("there is no stop to answer")
+    if not (answer or "").strip():
+        raise ShipyardError("--clear needs --answer, with what the user said")
+    answered = {**{k: stop[k] for k in ("commit", "findings", "reason")}, "answer": answer}
+    store.save(d, "answers", {"answers": [*store.answers(d), answered]})
+    store.remove(d, "stop")
+
+
 def cmd_start_over(a):
     """Reset to just before the first commit with an ID of the issue. Commits made by hand before it stay."""
     d = issue_dir(a.issue)
@@ -125,7 +140,7 @@ def cmd_start_over(a):
     with locked(d):
         to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
-        archives = store.archive_names(d, ("implement", "review"))
+        archives = store.archive_names(d, ("implement", "review", "answers"))
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
                "discards": discards, "leaves": leaves, "archives": list(archives.values())}
         out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
@@ -157,7 +172,8 @@ def register(sub, put, begin):
     on.add_argument("--commit", help="the planned commit in progress")
     on.add_argument("--finding", nargs="+", default=[], help="the open findings that a fix run stopped on")
     p.add_argument("--clear", action="store_true")
+    p.add_argument("--answer", help="with --clear: the user's answer to the stop, for later runs")
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
     p.add_argument("--confirm", metavar="PREVIEW",
                    help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the branch, "
-                        "archive its record and the review, clear the stop")
+                        "archive its record, the review and the answers, clear the stop")

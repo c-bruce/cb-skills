@@ -62,7 +62,7 @@ class Implement(FlowCase):
         full = json.loads(self.sy("status", "--issue", "10"))
         self.assertEqual(full["implement"]["reason"], "C1 would change D2.")
         self.assertIn("C1 would change D2.", read(os.path.join(self.d, "report.html")))
-        self.sy("stop", "--issue", "10", "--clear")
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Go on.")
         self.assertEqual(self.status()["implement"], "not_started")
         # A fix run stops on findings: open ones in review.json, never with a planned commit as well.
         self.assertIn("review.json does not exist",
@@ -73,7 +73,7 @@ class Implement(FlowCase):
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
         self.sy("stop", "--issue", "10", "--finding", "R1", "R2", "--reason", "Both are wrong.")
         self.assertEqual(json.loads(read(os.path.join(self.d, "stop.json")))["findings"], ["R1", "R2"])
-        self.sy("stop", "--issue", "10", "--clear")
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Go on.")
         self.sy("resolve", "R2", "--accepted", "--reason", "Fine as it is.", "--issue", "10")
         for bad in ("R9", "R2"):
             self.assertIn(f"{bad} is not an open finding",
@@ -84,6 +84,25 @@ class Implement(FlowCase):
         self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix for R1 would change D2.")
         self.assertEqual(self.status()["implement"], "stopped")
         self.assertIn("stopped", self.sy("input", "review", "--issue", "10", ok=False))
+
+    def test_answer(self):
+        """The user's answer outlives the stop, so a later session does not stop again for the same reason."""
+        self.start()
+        self.implement_and_review()
+        clear = ("stop", "--issue", "10", "--clear")
+        self.assertIn("there is no stop to answer", self.sy(*clear, "--answer", "Do it.", ok=False))
+        self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "The API is gone.")
+        self.assertIn("--answer needs --clear", self.sy("stop", "--issue", "10", "--answer", "x", ok=False))
+        self.assertIn("--clear needs --answer", self.sy(*clear, ok=False))
+        self.assertIn("--clear needs --answer", self.sy(*clear, "--answer", " ", ok=False))
+        self.assertEqual(self.status()["implement"], "stopped")
+        self.sy(*clear, "--answer", "Use \"v2\".\nNot v3.")
+        self.assertEqual(self.status()["implement"], "done")
+        self.sy("stop", "--issue", "10", "--finding", "R1", "R2", "--reason", "Both are wrong.")
+        self.sy(*clear, "--answer", "Fix R1 anyway.")
+        self.assertEqual(json.loads(read(os.path.join(self.d, "answers.json")))["answers"], [
+            {"commit": "C1", "findings": [], "reason": "The API is gone.", "answer": "Use \"v2\".\nNot v3."},
+            {"commit": None, "findings": ["R1", "R2"], "reason": "Both are wrong.", "answer": "Fix R1 anyway."}])
 
 
 if __name__ == "__main__":

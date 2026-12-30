@@ -25,14 +25,16 @@ If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in
 
 | Choice | Do |
 |---|---|
-| `carry_on` | Run `sy stop --clear --issue <n>`. Go on from `next`. |
+| `carry_on` | Clear the stop. Go on from `next`. |
 | `start_over` | Do **Start over**. |
-| `restart` | Run `sy stop --clear --issue <n>`. Go on with the findings that `sy begin` gave. |
+| `restart` | Clear the stop. Go on with the findings that `sy begin` gave. |
 | `leave` | End. |
+
+**Clear the stop:** run `sy stop --clear --answer "<the user's answer, in their words>" --issue <n>`. The earlier answers are in `.shipyard/<n>/answers.json`: follow them.
 
 **Start over:**
 
-1. Run `sy start-over --issue <n>`. It changes nothing. Show the user its output: the commit that the branch goes back to (`to`), the commits that it `removes` (with any merges from the base branch and commits made by hand), the uncommitted changes that it `discards`, the untracked files that it `leaves`, and the names that it `archives` the record of the commits and the review under.
+1. Run `sy start-over --issue <n>`. It changes nothing. Show the user its output: the commit that the branch goes back to (`to`), the commits that it `removes` (with any merges from the base branch and commits made by hand), the uncommitted changes that it `discards`, the untracked files that it `leaves`, and the names that it `archives` the record of the commits, the review and the answers under.
 2. Ask the user to confirm that these commits and changes can go, and which of the files in `leaves` to delete, if any. Tell them that a file that stays ends the run at step 4, unless it is in the `files` of the first planned commit: they must then commit or move it. If they do not confirm, end.
 3. Run `sy start-over --confirm <preview> --issue <n>`, with the `preview` value from step 1. It also clears the stop. If it says that the branch or the files changed since the preview, go back to step 1. Delete only the untracked files that the user named.
 4. Do **Begin** again: the branch has changed.

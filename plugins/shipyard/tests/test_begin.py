@@ -214,7 +214,7 @@ class Review(FlowBegin):
         self.assert_ends("the working tree is not clean")
         self.git("checkout", "--", ".")
         self.assert_ends("the implementation is stopped: C1 would change D2.")
-        self.sy("stop", "--issue", "10", "--clear")
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Go on.")
         self.assert_ends("the commits have problems; run sy progress to see them")
         self.git("reset", "-q", "--hard", "HEAD~1")
         self.assert_ends("the implementation is not done: C1 has no commit")
