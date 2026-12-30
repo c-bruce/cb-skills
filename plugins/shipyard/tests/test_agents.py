@@ -1,5 +1,5 @@
-"""The stage agents: the reviewer's fields, the sections of each agent file, where it gets its format, and the skill
-that starts it."""
+"""The stage agents: the fields and the sections of each agent file, where it gets its format, and the skill that
+starts it."""
 import glob
 import os
 import re
@@ -8,7 +8,7 @@ import unittest
 from test_shared import READ_FIRST
 
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
-SKILLS = {"reviewer": "review"}  # each stage agent, and the skill that starts it
+SKILLS = {"implementer": "implement", "reviewer": "review"}  # each stage agent, and the skill that starts it
 SECTIONS = ["Input", "Job", "Output", "Report"]
 
 
@@ -18,12 +18,18 @@ def read(*path):
 
 
 class Agents(unittest.TestCase):
-    def test_reviewer_fields(self):
-        front = read("agents", "reviewer.md").split("---\n")[1]
+    def check_fields(self, agent, **expected):
+        front = read("agents", f"{agent}.md").split("---\n")[1]
         fields = dict(re.findall(r"^(\w+): (.*)$", front, re.M))
         self.assertTrue(fields.pop("description"))
-        self.assertEqual(fields, {"name": "reviewer", "model": "claude-opus-5-6", "effort": "high",
-                                  "tools": "Read, Grep, Glob, Bash, Write"})
+        self.assertEqual(fields, {"name": agent, "model": "claude-opus-5-6", "effort": "high", **expected})
+
+    def test_reviewer_fields(self):
+        self.check_fields("reviewer", tools="Read, Grep, Glob, Bash, Write")
+
+    def test_implementer_fields(self):
+        """With no tools field, it has every tool that an agent can have."""
+        self.check_fields("implementer")
 
     def test_each_agent_has_a_skill(self):
         files = glob.glob(os.path.join(PLUGIN, "agents", "*.md"))
@@ -58,13 +64,24 @@ class Agents(unittest.TestCase):
         self.assertIn("The task message is the issue number, then the options of the run, if it has any, and nothing more",
                       read("shared", "start-agent.md"))
         self.assertIn("The run has no options.", read("skills", "review", "SKILL.md"))
+        self.assertIn("The options of the run are the mode, then in a fix run `fix` and the findings that the user "
+                      "named or chose, for example", read("skills", "implement", "SKILL.md"))
+
+    def check_skill_leaves_out(self, skill, *words):
+        text = read("skills", skill, "SKILL.md")
+        for word in words:
+            with self.subTest(word=word):
+                self.assertNotIn(word, text)
 
     def test_review_skill_leaves_the_job_to_the_agent(self):
         """The skill does not say how to get the input, do the review, format it or store it."""
-        text = read("skills", "review", "SKILL.md")
-        for word in ("sy input", "review-input", "code-review", "JSON", "draft", "sy put"):
-            with self.subTest(word=word):
-                self.assertNotIn(word, text)
+        self.check_skill_leaves_out("review", "sy input", "review-input", "code-review", "JSON", "draft", "sy put")
+
+    def test_implement_skill_leaves_the_job_to_the_agent(self):
+        """The skill does not say how to get the input, make a commit, format its entry or store it."""
+        self.check_skill_leaves_out("implement", "sy input", "implement-input", "red-green-refactor", "fix-loop",
+                                    "sy template", "implement.draft.json", "sy record", "git commit", "sy finish",
+                                    "sy stop --issue")
 
 
 if __name__ == "__main__":

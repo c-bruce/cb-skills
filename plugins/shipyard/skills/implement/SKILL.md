@@ -17,20 +17,23 @@ description: "Shipyard: implement the planned commits in .shipyard/<n>/plan-comm
 
 Run `sy begin implement --issue <n>`. In a fix run, add `--fix` and the findings that the user names, for example `--fix R1 R3`, or `--fix` alone when they name none.
 
-If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason, and end. A stop stays in place.
-
-`keep` lists uncommitted files that an earlier run left for `next`. Keep their changes, and go on from them.
+If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason, and end. A stop stays in place. Keep `key`: **Start the implementer** uses it.
 
 If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in `stop`, with its `commit` or `findings`, and ask them to choose one of `choices`:
 
 | Choice | Do |
 |---|---|
-| `carry_on` | Clear the stop. Go on from `next`. |
+| `carry_on` | Do **Clear the stop**. |
 | `start_over` | Do **Start over**. |
-| `restart` | Clear the stop. Go on with the findings that `sy begin` gave. |
+| `restart` | Do **Clear the stop**. |
 | `leave` | End. |
 
-**Clear the stop:** run `sy stop --clear --answer "<the user's answer, in their words>" --issue <n>`. Leave out `--answer` when the user gives none. If the answer changes a decision or the planned commits, do not clear the stop: tell the user that a run cannot change them, and end. The earlier answers are in `.shipyard/<n>/answers.json`: follow them.
+**Clear the stop:**
+
+1. When `stop` names `findings`, the implementer disagrees with them. Ask the user, for each one, to accept it with a reason, or to say that it must be fixed. When they accept one, run `sy resolve R3 --accepted --reason "<their reason, in their words>" --issue <n>`.
+2. If the user's answer changes a decision or the planned commits, do not clear the stop: tell them that a run cannot change these, and end.
+3. Run `sy stop --clear --answer "<the user's answer, in their words>" --issue <n>`. The implementer reads the answer from there. Leave out `--answer` when the user has nothing to add.
+4. Do **Begin** again.
 
 **Start over:**
 
@@ -39,119 +42,38 @@ If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in
 3. Run `sy start-over --confirm <preview> --issue <n>`, with the `preview` value from step 1. It also clears the stop. If it says that the branch or the files changed since the preview, go back to step 1. Delete only the untracked files that the user named.
 4. Do **Begin** again: the branch has changed.
 
-Then run `sy input implement --issue <n>`. In user-review mode, add `--mode user-review`: `sy record` then needs the user's approval of each commit. In a fix run, add `--fix` and the findings to fix, once **Choose the commits** has settled them.
+**Fix run:** tell the user each finding in `skipped`, with its reason. When the user named no findings, show the ones in `open` (ID, severity and finding), and ask which to fix. When there is none to fix, tell the user, and end if `sy progress --issue <n>` prints `final_checks_passed` as true.
 
-## 2. Choose the commits
+Keep `head` from `sy progress --issue <n>`: the commits after it are the ones that this run makes.
 
-**Planned run:** make each planned commit, in sequence, from `next`. If `next` is null, go to **Final checks**.
+## 2. Start the implementer
 
-**Fix run:**
+Start or resume the `shipyard:implementer` agent as `<plugin root>/shared/start-agent.md` says. The options of the run are the mode, then in a fix run `fix` and the findings that the user named or chose, for example `#12 autonomous` or `#12 user-review fix R1 R3`.
 
-1. Tell the user each finding in `skipped`, with its reason.
-2. Fix the findings in `to_fix`. When the user named none, show the findings in `open` (ID, severity and finding) and ask which to fix.
-3. If there is none to fix, tell the user, and go to **Final checks**.
-4. Make one fix commit for each finding, in the order of the findings. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly.
+- **Resume** the implementer that you started earlier in this conversation when the `key` that you kept with its agent ID is the same as now. It then fixes findings with the context of the implementation.
+- **Start a new one** when there is none, when the `key` is different, or when it cannot be resumed. Keep the new agent ID with `key`.
 
-## 3. Make each commit
+When it replies `user_review`, go to **User review**. After any other reply, run `sy begin` again, in a fix run with `--fix` and the findings of this run, and `sy progress --issue <n>`. Use the first row that is true:
 
-There are two kinds of commit: a planned commit, and a fix commit, which fixes findings or a failed final check. The steps are the same for each; where a step names a row, use the column for the commit:
+| Stored state | Do |
+|---|---|
+| `sy begin` fails, or `end` is not null | Tell the user the implementer's reply first, as it can have the reason why it stopped, then the error or the `end`. End. |
+| `stop` is not null | The implementer stopped. Tell the user the reason and ask them for a choice, as **Begin** says. |
+| `next` is null, `to_fix` is empty or absent, and `final_checks_passed` is true | Go to **Summary**. |
+| Anything else | The run is not finished, whatever the reply says. Tell the user the reply, `next` and the findings that are still in `to_fix`, and that running the skill again goes on from there. End. |
 
-| | Planned commit | Fix commit: findings | Fix commit: failed check |
-|---|---|---|---|
-| **Read** | the planned commit, the text of its `decisions` and `acceptance` in the `spec` of `plan-commits.json`, and its `files` | each finding's `file`, `line`, `finding`, `evidence` and `suggestion`, and the code that it names | the output of the check, and the change that made it fail |
-| **Method** | `red-green-refactor` method | `red-green-refactor` method | `fix-loop` method |
-| **Specification** | the issue and the `spec` of `plan-commits.json` | the finding | the failed check |
-| **Criteria** | the planned commit's `acceptance` | the finding | none |
-| **Red and Green** | when `tdd` is `expected` | when a test can show the finding | never |
-| **Heading** | `C2 of 5: <title>` | `Fix for R1` or `Fix for R1, R3` | `Fix for check e2e` |
-| **Source line** | `**Covers:** D2 · AC1` | `**Fixes:** R1` | `**Fixes:** check e2e` |
-| **Done when** | `next` is the following commit, or null after the last one | the commit is in `extra`, with its findings in `fixes` | the commit is in `extra`, with the check in `fixes_checks` |
+## 3. User review
 
-1. Read what the **Read** row names.
-2. Make the change as the **Method** row says, with the **Specification** and **Criteria** rows as its specification and criteria. Do **Red** and **Green** only as that row says.
-3. Run every check in `.shipyard/<n>/work.json` whose `when` is `commit`, as the `fix-loop` method says.
-4. Stage only the files this commit changed, each by path.
-5. Write the draft entry as **Entry** says, and the commit message in `.shipyard/<n>/commit-message.draft.txt`, in the message style of the repo (see `git log --oneline -20`). When the entry has a `flag` deviation, the body says in ordinary prose what it changes.
-6. **User-review mode only:** do **User review**.
-7. Run `sy record .shipyard/<n>/implement.draft.json --issue <n>`. If it rejects the entry, correct the draft and run it again. It prints the ID line, for example `Shipyard-Id: 12-k7f2`.
-8. Add the ID line to the message file, on a line of its own, exactly as printed. Commit with `git commit -F .shipyard/<n>/commit-message.draft.txt`. Git hooks are checks: handle a failed hook as the `fix-loop` method says, then commit with the same ID line. In user-review mode, if the fix changed the commit, do **User review** again first, and run `sy record` with `--id`.
-9. Run `sy progress --issue <n>`. Done when it reports no errors and the **Done when** row is true. If this commit is in `by_hand`, or its ID has no entry, the ID line is missing or wrong. Correct the message with `git commit --amend`.
+The user reads the diff in their editor. Show them `.shipyard/<n>/review-block.draft.md` as Markdown, exactly as it is, and then the text of `.shipyard/<n>/commit-message.draft.txt` in a code block, so that its line breaks show exactly, under the heading **Commit message**. The message has no ID line yet.
 
-### User review
+Ask the user to approve it or to say what to change. Never approve for them.
 
-The user reads the diff in their editor. Show them this review block as Markdown, with the line counts from `git diff --cached --numstat`. Take its heading and its source line from the table. Take the TDD and the deviations from the draft entry. Put only the commit message in a code block, so its line breaks show exactly. It has no ID line yet:
+- **They approve:** run `sy approve implement --issue <n>`. Then send `approved` to the same implementer. If the command fails, send its error instead.
+- **They ask for a change:** send their words to the same implementer.
 
-````markdown
-**C2 of 5: <title>**
+If it cannot be resumed, start a new one with the task message: it goes on from the files, and the user sees the block again. Handle its reply as **Start the implementer** says.
 
-**Changed**
-- `src/tracker.ts` (modified, +18 −4): <what changed, in a few words>
-- `test/tracker.test.ts` (added, +42): <what it tests>
-
-**Covers:** D2 · AC1
-
-**TDD:** red-seen
-
-**Deviations**
-- *(flag)* <what> *Why:* <why>
-
-**Commit message**
-```text
-<subject>
-
-<body>
-```
-
-**Next:** C3 <title>
-````
-
-After the last planned commit, or the last fix of a finding, write `Next: final checks`. Leave out **Next** when the commit fixes a failed check, and **TDD** and **Deviations** when the entry has none.
-
-Ask the user to approve it or to say what to change. Change the code, the draft entry or the message as they ask, and show the block again, until they approve. If their changes make the diff of a planned commit depart from what `plan-commits.json` says for it, add a deviation to the draft. When they approve, run `sy approve implement --issue <n>`. A change after that needs a new approval.
-
-## 4. Entry
-
-Each commit has one entry in `implement.json`, which `sy record` makes from the draft `.shipyard/<n>/implement.draft.json`. Run `sy template implement` to get the format. Write the draft with a file tool, not through the shell, so that no quoting changes its text.
-
-| Key | Planned commit | Fix commit |
-|---|---|---|
-| `planned_commit` | `"C2"` | null |
-| `fixes` | `[]` | each finding (`"R1"`), or the check (`"check e2e"`) |
-| `tdd` | yes | for findings; null for a check |
-| `deviations` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
-
-- **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, its `tdd` text in `plan-commits.json`.
-- **`fixes`:** a finding is a claim: the next review checks it. For a check, use the name of a final check in `work.json`, and say in the commit body which commit made it fail.
-
-The draft has no `reviewed_by`: `sy record` sets it from the user's approval.
-
-To change an entry after `sy record`, change the draft and run `sy record` again with `--id <id>`. It replaces the whole entry and keeps the ID, so the commit stays as it is. An entry whose commit was never made, for example after an interrupted run, is ignored: record a new one.
-
-A deviation is a difference from what `plan-commits.json` says for the commit. Its impact is one of:
-
-- `minor`: only you need to know. For example: a different file, a helper, or a case that a criterion needs.
-- `flag`: the user must see it. For example: a public API change that the planned commits do not include, or an assumption in the specification that is false.
-
-## 5. Final checks
-
-Run every check whose `when` is `final`. If one fails, make a fix commit for it, as **Make each commit** says. Then run the final checks again. Stop when the `fix-loop` method says to stop.
-
-When they all pass, or there are none, run `sy finish implement --issue <n>`. Done when `sy progress --issue <n>` prints `final_checks_passed` as true.
-
-## 6. Stop
-
-Stop at any time if:
-
-- a change would break or change a decision;
-- a change needs work in the specification's `out_of_scope`;
-- a planned commit needs work that no decision or criterion asks for;
-- a planned commit needs more than one git commit: that changes the planned commits;
-- a check still fails when the `fix-loop` method says to stop;
-- a file that you did not change has changed while you work.
-
-Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, `--finding` with each finding that you stop on, and neither when the commit fixes a failed check. Tell the user, and end.
-
-## 7. Summary
+## 4. Summary
 
 Show this summary as Markdown, outside any code block, with code names in backticks. Take each sha, TDD and deviation from the `sy progress` output, and the check names from `work.json`:
 
@@ -179,7 +101,7 @@ The report is at:
 <where the report is>
 ```
 
-In a fix run, show only the commits that this run made, and change these parts:
+In a fix run, show only the commits after the `head` that you kept in **Begin**, and change these parts:
 
 | Part | Fix run |
 |---|---|
@@ -189,35 +111,3 @@ In a fix run, show only the commits that this run made, and change these parts:
 | Before the report | ``Run `/shipyard:review #12` for the next round: it checks each fix.`` |
 
 List the fixes of failed checks last, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each part that would be empty. Done when every commit and every flagged deviation is in the summary.
-
-## Methods
-
-### red-green-refactor
-
-<method name="red-green-refactor">
-
-With no TDD, skip **Red** and **Green**: write the code, then go to **Refactor**.
-
-1. **Red.** Write the test that each criterion names (with no criteria, a test of the change), run it, and see it fail for the correct reason.
-2. **Green.** Write the code.
-3. **Refactor.** Keep the tests *green*, and make the code that the change adds or changes simple to read for someone who meets it cold. With no TDD, there is no new test yet, so the checks that follow prove that the behaviour is unchanged. Take the diff through these passes, in order:
-   1. **Delete** what the change does not need now: unused code, parameters and imports, options that no criterion asks for, and comments that repeat the code.
-   2. **Reuse:** where the repo already has a helper, replace the new code with it.
-   3. **Inline** each function, class or layer that the change added if it has one caller and only passes work to other code.
-   4. **Merge** logic that the change repeats into one place, when the copies would change for the same reason.
-   5. **Clarify** each new line for that reader: early returns in place of nested conditions, a named variable for a magic value or a long expression, and one level of detail in each function.
-   6. **Name** each new thing with the words of the specification.
-
-   Follow the conventions in the repo's docs, such as CLAUDE.md, AGENTS.md and contributing guides. Where nearby code differs from them, follow the docs. Code outside the change stays as it is. Done when the tests are green and the whole diff has been through each pass.
-
-</method>
-
-### fix-loop
-
-<method name="fix-loop">
-
-Run the checks. If one fails, fix it and run the checks again. Keep going while each attempt changes the failure. Stop when an attempt leaves the same failure as the one before, or when the fix is out of scope.
-
-A failed git hook is a failed check. Do not use `--no-verify`.
-
-</method>
