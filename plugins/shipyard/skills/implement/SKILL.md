@@ -19,14 +19,18 @@ Run `sy begin implement --issue <n>`. In a fix run, add `--fix` and the findings
 
 If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason, and end. A stop stays in place.
 
-If `choices` is not empty, an earlier run stopped. Tell the user the `reason` in `stop`, with its `commit` or `findings`, and ask them to choose one of `choices`:
+If `choices` is not empty, an earlier run stopped. If `stop` names `findings` and this is a planned run, make it a fix run: run `sy begin` again with `--fix` and those findings. If its `end` says that no finding is open, the user has accepted them all: keep the planned run. Then do **Ask about the stop**.
+
+**Ask about the stop:** tell the user the `reason` in `stop`, with its `commit` or `findings`, and ask them to choose one of `choices`:
 
 | Choice | Do |
 |---|---|
-| `carry_on` | Do **Clear the stop**, then go to **Do the job**. |
+| `carry_on` | Do **Clear the stop**, then go on with the planned commits. |
 | `start_over` | Do **Start over**. |
-| `restart` | Do **Clear the stop**, then go to **Do the job** with the findings that `sy begin` gave. |
-| `leave` | End. |
+| `restart` | Do **Clear the stop**, then go on with the findings of the run, without the ones that the user accepted. If none is left, go on without `--fix`: only the final checks are left. |
+| `leave` | End. The stop stays. |
+
+After a stop that an earlier run left, go on with this step. After a stop in this run, go on from where you stopped, with the input that you have: `sy input` can refuse the uncommitted files of the commit in progress.
 
 **Fix run:** tell the user each finding in `skipped`, with its reason. When the user named none, show the findings in `open` (ID, severity and finding) and ask which to fix. If `open` is empty, tell the user, and go on without `--fix`: only the final checks are left.
 
@@ -50,6 +54,8 @@ Run `sy input implement --issue <n>`. In a fix run, add `--fix` and the findings
 **Planned run:** make each planned commit, in sequence, from `next`. Then do **Final checks**.
 
 **Fix run:** make one fix commit for each finding in `to_fix`, in that order. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly. Then do **Final checks**. If `to_fix` is empty, tell the user, and do only **Final checks**.
+
+Check each finding against the code before you fix it. Put it aside when you think that it is wrong, or when its fix would break or change a decision or need work in `out_of_scope`, unless the user has already said to fix it. Leave none of its changes in the working tree. Fix the other findings first. Then, before **Final checks**, do **Stop** one time for all the findings that you put aside.
 
 #### Make each commit
 
@@ -112,16 +118,17 @@ When they all pass, run `sy progress --issue <n>`. Done when it reports no error
 
 #### Stop
 
-Stop at any time if:
+Stop at once if:
 
-- a change would break or change a decision;
-- a change needs work in the specification's `out_of_scope`;
+- a planned commit or the fix of a failed check would break or change a decision, or needs work in `out_of_scope`, and the user has not allowed it;
 - a planned commit needs work that no decision or criterion asks for;
 - a planned commit needs more than one git commit: that changes the planned commits;
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 
-Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, `--finding` with each finding that you stop on, and neither when the commit fixes a failed check. Tell the user, and end.
+Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with each finding that you put aside and each one in progress. The reason then says why for each, and which other findings have no fix yet.
+
+Then do **Ask about the stop**, with the `choices` of the run: `carry_on`, `start_over` and `leave` in a planned run, `restart` and `leave` in a fix run.
 
 ### Output
 
@@ -142,7 +149,7 @@ Run `sy template implement` to get the format. Write the draft with a file tool,
 | `planned_commit` | `"C2"` | null |
 | `fixes` | `[]` | each finding (`"R1"`), or the check (`"check e2e"`) |
 | `tdd` | yes | for findings; null for a check |
-| `deviations` | one for each deviation | only when the fix of a check changes what the user would see: `flag` |
+| `deviations` | one for each deviation | only when the fix of a check changes what the user would see, or the user allowed a departure from a decision: `flag` |
 | `reviewed_by` | `"<name> <<email>>"` in user-review mode, otherwise null | the same |
 
 - **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, its `tdd` text in `planned_commits`.
@@ -154,7 +161,7 @@ To change an entry after `sy record`, change the draft and run `sy record` again
 A deviation is a difference from what `planned_commits` says for the commit. Its impact is one of:
 
 - `minor`: only you need to know. For example: a different file, a helper, or a case that a criterion needs.
-- `flag`: the user must see it. For example: a public API change that the planned commits do not include, or an assumption in the specification that is false.
+- `flag`: the user must see it. For example: a public API change that the planned commits do not include, an assumption in the specification that is false, or a departure that the user allowed in their answer to a stop. For that one, quote the answer in `why`.
 
 ## 3. Summary
 
@@ -199,7 +206,11 @@ List the fixes of failed checks last, in the order they were made. Leave out **F
 
 ### Clear the stop
 
-Run `sy stop --clear --answer "<the user's answer, in their words>" --issue <n>`.
+1. For each finding that was put aside and is still open, ask the user to accept it with a reason, or to say that it must be fixed anyway. When they accept one, run `sy resolve R3 --accepted --reason "<their reason, in their words>" --issue <n>`.
+2. If the answer needs different planned commits (one added, dropped, split or moved), do not clear the stop. Tell the user that a run cannot change the planned commits, and end.
+3. Run `sy stop --clear --answer "<the user's answer, in their words>" --issue <n>`. If they only chose to go on, that is the answer.
+
+The answer can allow a commit to depart from a decision, or from what `planned_commits` says for it. Its entry then has a `flag` deviation, as **Entry** says.
 
 ### Start over
 
