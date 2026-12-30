@@ -128,7 +128,7 @@ class Implement(FlowBegin):
         self.start()
         self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
         out = self.begin("implement")
-        self.assertEqual(out["choices"], ["carry_on", "start_over", "leave"])
+        self.assertEqual(out["choices"], ["continue", "start_over", "not_now"])
         self.assertEqual(out["stop"], {"reason": "C1 would change D2.", "commit": "C1", "findings": []})
 
 
@@ -188,7 +188,7 @@ class FixRun(FlowBegin):
         self.implement_and_review()
         self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix would change D2.")
         out = self.begin("implement", "--fix", "R1")
-        self.assertEqual(out["choices"], ["restart", "leave"])
+        self.assertEqual(out["choices"], ["continue", "not_now"])
         self.assertEqual(out["stop"], {"reason": "The fix would change D2.", "commit": None, "findings": ["R1"]})
         self.assertEqual(out["to_fix"], ["R1"])
 

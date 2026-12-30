@@ -7,8 +7,8 @@ from ..schemas import validate_entry
 from ..store import issue_dir, load, locked, read_json
 
 
-PLANNED_RUN_CHOICES = ("carry_on", "start_over", "leave")
-FIX_RUN_CHOICES = ("restart", "leave")
+PLANNED_RUN_CHOICES = ("continue", "start_over", "not_now")
+FIX_RUN_CHOICES = ("continue", "not_now")
 
 
 def begin(a, d):
