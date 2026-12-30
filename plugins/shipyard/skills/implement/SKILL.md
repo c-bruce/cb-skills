@@ -7,11 +7,15 @@ description: "Shipyard: implement the planned commits in .shipyard/<n>/plan-comm
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`. In a fix run, also every planned commit and `review.json`. **Output:** commits on the issue branch, each with an entry in `implement.json`.
+**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`. In a fix run, also every planned commit and `review.json`.
+
+**Output:** commits on the issue branch, each with an entry in `implement.json`.
 
 **Mode:** `autonomous` (default) or `user-review` (if the user asks to review each commit). Use the mode that the user asks for in this run.
 
 **Run:** a planned run (default) makes the planned commits. A fix run makes fix commits, when the user asks to fix review findings, for example `/shipyard:implement #1234 fix R1 R3`.
+
+**Findings to fix**, in a fix run: the ones that the user names, or chooses when they name none, and the ones that an earlier run stopped on. Leave out any that the user accepted.
 
 ## 1. Begin
 
@@ -27,18 +31,18 @@ If `choices` is not empty, an earlier run stopped. If `stop` names `findings` an
 |---|---|
 | `carry_on` | Do **Clear the stop**, then go on with the planned commits. |
 | `start_over` | Do **Start over**. |
-| `restart` | Do **Clear the stop**, then go on with the findings of the run and the ones that the stop names, without the ones that the user accepted. If none is left, go on without `--fix`: only the final checks are left. |
+| `restart` | Do **Clear the stop**, then go on with the findings to fix. |
 | `leave` | End. The stop stays. |
 
 After a stop that an earlier run left, go on with this step. After a stop in this run, go on from where you stopped, with the input that you have: `sy input` can refuse the uncommitted files of the commit in progress.
 
-**Fix run:** tell the user each finding in `skipped`, with its reason. When the user named none, show the findings in `open` (ID, severity and finding) and ask which to fix. If `open` is empty, tell the user, and go on without `--fix`: only the final checks are left.
+**Fix run:** tell the user each finding in `skipped`, with its reason. When `sy begin` gives `open`, the user named none: show those findings (ID, severity and finding) and ask which to fix. If there are then no findings to fix, tell the user, and go on without `--fix`: only the final checks are left.
 
 ## 2. Do the job
 
 ### Input
 
-Run `sy input implement --issue <n>`. In a fix run, add `--fix` and the findings that the user named or chose. If it fails, tell the user its error, and end. It prints the path of a JSON file. Read it, even when this conversation already has the grill or the review: trust the file over what you remember. It has:
+Run `sy input implement --issue <n>`. In a fix run, add `--fix` and the findings to fix. If it fails, tell the user its error, and end. It prints the path of a JSON file. Read it, even when this conversation already has the grill or the review: trust the file over what you remember. It has:
 
 - `issue`: its `number`, `title` and `url`. Read the issue with `gh issue view <number> --json title,body,comments`.
 - `checks`: each check has a `name`, a `cmd` and a `when` (`commit` or `final`).
@@ -126,7 +130,7 @@ Stop at once if:
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 
-Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with every finding of the run that has no fix yet. The reason then says which ones you put aside and why, which ones are in progress, and which ones you did not reach.
+Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with each of the findings to fix that has no fix yet. The reason then says which ones you put aside and why, which ones are in progress, and which ones you did not reach.
 
 Then do **Ask about the stop**, with the `choices` of the run: `carry_on`, `start_over` and `leave` in a planned run, `restart` and `leave` in a fix run.
 
