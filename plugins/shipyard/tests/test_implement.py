@@ -1,4 +1,4 @@
-"""sy record and sy stop."""
+"""sy record, sy stop and sy input implement."""
 import html, json, os, re, unittest
 
 from flow_case import FIX, FlowCase, read
