@@ -149,7 +149,7 @@ Run `sy template implement` to get the format. Write the draft with a file tool,
 | `planned_commit` | `"C2"` | null |
 | `fixes` | `[]` | each finding (`"R1"`), or the check (`"check e2e"`) |
 | `tdd` | yes | for findings; null for a check |
-| `deviations` | one for each deviation | only when the fix of a check changes what the user would see, or the user allowed a departure from a decision: `flag` |
+| `deviations` | one for each deviation | only when the fix of a check changes what the user would see, or the user allowed a departure from a decision or work in `out_of_scope`: `flag` |
 | `reviewed_by` | `"<name> <<email>>"` in user-review mode, otherwise null | the same |
 
 - **`tdd`:** `red-seen` if you saw the test fail in **Red**. `n/a: test passed before the change` if it passed in **Red**, before the code existed; on a planned commit, also add a minor deviation that says so. Otherwise `n/a: <reason>`: on a planned commit, its `tdd` text in `planned_commits`.
