@@ -8,9 +8,9 @@ from ..store import find_issue_dir, load, locked, read_json
 CHOICES = ("continue", "plan_again", "new_grill", "not_now")
 
 
-def load_draft(d):
+def load_draft(issue_dir):
     """The draft of an unfinished run: its spec, and its commits when they are planned. None without a draft."""
-    path = os.path.join(d, "plan-commits.draft.json")
+    path = os.path.join(issue_dir, "plan-commits.draft.json")
     if not os.path.exists(path):
         return None
     draft = read_json(path)
@@ -19,9 +19,9 @@ def load_draft(d):
     return draft
 
 
-def begin(a, d):
+def begin(args, issue_dir):
     """Planning can always start. The user chooses how when an earlier run left a draft or a stored file."""
-    draft, plan_commits = load_draft(d), load(d, "plan-commits")
+    draft, plan_commits = load_draft(issue_dir), load(issue_dir, "plan-commits")
     stored = plan_commits and ("approved" if plan_commits["approved"] else "not_approved")
     if draft or stored == "not_approved":
         choices = CHOICES
@@ -29,36 +29,37 @@ def begin(a, d):
         choices = [c for c in CHOICES if c != "continue"]
     else:
         choices = []
-    return {"choices": choices, "setup": not os.path.exists(os.path.join(d, "work.json")),
+    return {"choices": choices, "setup": not os.path.exists(os.path.join(issue_dir, "work.json")),
             "draft": draft and ("commits" if draft.get("commits") else "spec"), "stored": stored}
 
 
-def plan_commits_input(a, d, begun):
+def plan_commits_input(args, issue_dir, begun):
     """What the skill reads. spec and commits are what the user's choice keeps from the draft, or with no draft from
     the stored file. They are null for what the run must still make."""
     choices = begun["choices"]
-    if a.choice and a.choice not in choices:
-        raise ShipyardError(f"{a.choice} is not a choice now; sy begin plan-commits gives the choices")
-    if choices and not a.choice:
+    if args.choice and args.choice not in choices:
+        raise ShipyardError(f"{args.choice} is not a choice now; sy begin plan-commits gives the choices")
+    if choices and not args.choice:
         raise ShipyardError(f"an earlier run left something, and the user must choose how to go on: {', '.join(choices)}")
-    work = load(d, "work")
-    kept = {} if a.choice in (None, "new_grill") else load_draft(d) or load(d, "plan-commits")
-    commits = kept.get("commits") if a.choice == "continue" else None
+    work = load(issue_dir, "work")
+    kept = {} if args.choice in (None, "new_grill") else load_draft(issue_dir) or load(issue_dir, "plan-commits")
+    commits = kept.get("commits") if args.choice == "continue" else None
     return {"issue": work["issue"], "checks": work["checks"], "spec": kept.get("spec"), "commits": commits or None}
 
 
-def put_plan_commits(d, data):
+def put_plan_commits(issue_dir, data):
     validate_plan_commits(data)
-    store.save(d, "plan-commits", {**data, "approved": False})
+    store.save(issue_dir, "plan-commits", {**data, "approved": False})
 
 
-def cmd_approve(a):
+def cmd_approve(args):
     """Record that the user approved the stored file."""
-    d = find_issue_dir(a.issue)
-    load(d, "work", required=True)  # before locked(), which makes the folder: sy init needs a clean working tree
-    with locked(d):
-        store.save(d, a.kind, {**load(d, a.kind, required=True), "approved": True})
-        report.write(d)
+    issue_dir = find_issue_dir(args.issue)
+    # before locked(), which makes the folder: sy init needs a clean working tree
+    load(issue_dir, "work", required=True)
+    with locked(issue_dir):
+        store.save(issue_dir, args.kind, {**load(issue_dir, args.kind, required=True), "approved": True})
+        report.write(issue_dir)
 
 
 PUT = {"plan-commits": put_plan_commits}

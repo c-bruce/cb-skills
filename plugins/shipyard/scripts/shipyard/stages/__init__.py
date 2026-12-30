@@ -15,32 +15,33 @@ BEGIN = {stage: fn for m in MODULES for stage, fn in getattr(m, "BEGIN", {}).ite
 INPUT = {stage: fn for m in MODULES for stage, fn in getattr(m, "INPUT", {}).items()}
 
 
-def cmd_put(a):
+def cmd_put(args):
     """sy put <kind> <file>: validate a draft and store it as a stage file."""
-    d = find_issue_dir(a.issue)
-    data = read_json(a.file)
-    with locked(d):
-        load(d, "work", required=True)
-        PUT[a.kind](d, data)
-        report.write(d)
-    print(os.path.join(d, f"{a.kind}.json"))
+    issue_dir = find_issue_dir(args.issue)
+    data = read_json(args.file)
+    with locked(issue_dir):
+        load(issue_dir, "work", required=True)
+        PUT[args.kind](issue_dir, data)
+        report.write(issue_dir)
+    print(os.path.join(issue_dir, f"{args.kind}.json"))
 
 
-def cmd_begin(a):
+def cmd_begin(args):
     """sy begin <stage>: print whether the stage can start. Takes no lock, because locked() makes the issue folder."""
     try:
-        out = {"end": None, **BEGIN[a.stage](a, find_issue_dir(a.issue))}
+        out = {"end": None, **BEGIN[args.stage](args, find_issue_dir(args.issue))}
     except End as ex:
         out = {"end": str(ex), "choices": []}
     print(json.dumps(out, indent=2))
 
 
-def cmd_input(a):
+def cmd_input(args):
     """sy input <stage>: write what the stage reads, and print its path. Fails when the stage cannot start."""
-    d = find_issue_dir(a.issue)
-    begun = BEGIN[a.stage](a, d)
-    load(d, "work", required=True)  # before locked(), which makes the folder: sy init needs a clean working tree
-    path = os.path.join(d, f"{a.stage}-input.json")
-    with locked(d):
-        write_json(path, INPUT[a.stage](a, d, begun))
+    issue_dir = find_issue_dir(args.issue)
+    begun = BEGIN[args.stage](args, issue_dir)
+    # before locked(), which makes the folder: sy init needs a clean working tree
+    load(issue_dir, "work", required=True)
+    path = os.path.join(issue_dir, f"{args.stage}-input.json")
+    with locked(issue_dir):
+        write_json(path, INPUT[args.stage](args, issue_dir, begun))
     print(path)
