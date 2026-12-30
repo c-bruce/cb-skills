@@ -9,6 +9,12 @@ class FlowBegin(FlowCase):
     def begin(self, stage, *args):
         return json.loads(self.sy("begin", stage, "--issue", "10", *args))
 
+    def begin_implement(self, *args):
+        """What sy begin implement prints, without its key."""
+        out = self.begin("implement", *args)
+        self.assertRegex(out.pop("key"), r"^[0-9a-f]{12}$")
+        return out
+
     def files(self):
         """The text and the time of each file under the repo, and each folder."""
         out = {}
@@ -101,7 +107,7 @@ class Implement(FlowBegin):
 
     def test_planned_run_keeps_the_files_of_next(self):
         self.start_with_files("a.txt", "new/two words.txt")
-        self.assertEqual(self.begin("implement"),
+        self.assertEqual(self.begin_implement(),
                          {"end": None, "choices": [], "stop": None, "next": "C1", "keep": []})
         self.write("a.txt", "half done\n")
         os.mkdir(os.path.join(self.repo, "new"))
@@ -121,8 +127,29 @@ class Implement(FlowBegin):
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
         self.write("other.txt", "new\n")
-        self.assertEqual(self.begin("implement"),
+        self.assertEqual(self.begin_implement(),
                          {"end": None, "choices": [], "stop": None, "next": None, "keep": []})
+
+    def test_key(self):
+        """The key changes only when an agent that made commits before has the wrong context."""
+        def key():
+            return self.begin("implement")["key"]
+        def start_over():
+            preview = json.loads(self.sy("start-over", "--issue", "10"))["preview"]
+            self.sy("start-over", "--issue", "10", "--confirm", preview)
+        self.start_with_files("a.txt")
+        first = key()
+        self.commit("feat: C1", "C1")
+        self.assertEqual(key(), first)
+        self.sy("put", "plan-commits", os.path.join(self.tmp, "plan-commits.json"), "--issue", "10", "--approved")
+        self.assertEqual(key(), first)
+        start_over()
+        second = key()
+        start_over()  # with no commit and no entry
+        self.start_with_files("a.txt", "b.txt")
+        third = key()
+        self.start_with_files("a.txt")
+        self.assertEqual(len({first, second, third, key()}), 4)
 
     def test_stopped_planned_run(self):
         self.start()
@@ -169,7 +196,7 @@ class FixRun(FlowBegin):
     def test_findings_to_fix(self):
         self.start()
         self.implement_and_review()
-        self.assertEqual(self.begin("implement", "--fix", "R2", "R1"),
+        self.assertEqual(self.begin_implement("--fix", "R2", "R1"),
                          {"end": None, "choices": [], "stop": None, "next": None, "keep": [],
                           "to_fix": ["R1", "R2"], "skipped": []})
         self.commit("fix: R1", fixes=["R1"])

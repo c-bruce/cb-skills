@@ -7,6 +7,7 @@ from . import schemas
 from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
+ARCHIVED = ("implement", "review", "answers")  # the stage files that a start over archives
 STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
           "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop,
           "answers": schemas.Answers}
@@ -75,13 +76,20 @@ def remove(d, kind):
     return True
 
 
-def archive_names(d, kinds):
-    """The archive name of each stage file in kinds that exists: <kind>-1.json, <kind>-2.json, ... They share the
-    first number that is free for every kind, so files archived together stay together."""
-    k = 1
-    while any(os.path.exists(os.path.join(d, f"{kind}-{k}.json")) for kind in kinds):
+def start_overs(d):
+    """How many times the issue was started over: the highest number of its archives."""
+    k = 0
+    while any(os.path.exists(os.path.join(d, f"{kind}-{k + 1}.json")) for kind in ARCHIVED):
         k += 1
-    return {kind: f"{kind}-{k}.json" for kind in kinds if os.path.exists(os.path.join(d, f"{kind}.json"))}
+    return k
+
+
+def archive_names(d):
+    """The archive name that a start over gives each stage file: <kind>-1.json, <kind>-2.json, ... Files archived
+    together share a number. It always has one for implement, so that start_overs counts each start over."""
+    k = start_overs(d) + 1
+    return {kind: f"{kind}-{k}.json" for kind in ARCHIVED
+            if kind == "implement" or os.path.exists(os.path.join(d, f"{kind}.json"))}
 
 
 def config_checks(root):

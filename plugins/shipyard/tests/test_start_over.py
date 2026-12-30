@@ -34,7 +34,7 @@ class StartOver(FlowCase):
         head = self.git("rev-parse", "HEAD")
         out = self.start_over()
         self.assertTrue(out.pop("preview"))
-        self.assertEqual(out, {"to": head, "removes": [], "discards": [], "leaves": [], "archives": []})
+        self.assertEqual(out, {"to": head, "removes": [], "discards": [], "leaves": [], "archives": ["implement-1.json"]})
         self.implement_and_review()
         self.update_origin_main()
         self.git("merge", "-q", "--no-edit", "origin/main")

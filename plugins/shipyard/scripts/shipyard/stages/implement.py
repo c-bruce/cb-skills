@@ -25,10 +25,17 @@ def begin(a, d):
     if fix_run and prog["next"]:
         raise End(f"a fix run needs every planned commit, and {prog['next']} has no commit")
     choices = FIX_RUN_CHOICES if fix_run else PLANNED_RUN_CHOICES
-    return {"choices": choices if stop else [],
+    return {"key": key(d, plan_commits), "choices": choices if stop else [],
             "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "findings")},
             "next": prog["next"], "keep": files_to_keep(plan_commits, prog["next"], fix_run),
             **(findings_to_fix(review, a.fix, prog["fixed_since_review"]) if fix_run else {})}
+
+
+def key(d, plan_commits):
+    """Changes when an agent that made commits earlier has the wrong context: after a start over, or when the
+    specification or the planned commits changed."""
+    parts = [plan_commits["spec"], plan_commits["commits"], store.start_overs(d)]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:12]
 
 
 def files_to_keep(plan_commits, following, fix_run):
@@ -141,7 +148,7 @@ def cmd_start_over(a):
     with locked(d):
         to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
-        archives = store.archive_names(d, ("implement", "review", "answers"))
+        archives = store.archive_names(d)
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
                "discards": discards, "leaves": leaves, "archives": list(archives.values())}
         out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
@@ -150,6 +157,7 @@ def cmd_start_over(a):
                                 "again and confirm the new one with the user")
         if a.confirm:
             git.reset_hard(to)
+            store.save(d, "implement", {"entries": store.entries(d)})  # there is none before the first entry
             for kind, name in archives.items():
                 os.rename(os.path.join(d, f"{kind}.json"), os.path.join(d, name))
             store.remove(d, "stop")
