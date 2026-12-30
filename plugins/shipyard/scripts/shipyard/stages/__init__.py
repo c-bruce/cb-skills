@@ -1,8 +1,8 @@
-"""The stages. Each module registers its own subcommands with register(sub, begin, input_), the kinds of stage
-file that it stores through `sy put` in its PUT dict, the stage that it checks for `sy begin` in its BEGIN dict, and
-what the stage reads, for `sy input`, in its INPUT dict. begin and input_ have the
-parser of `sy begin` and `sy input` for each stage: a module adds its own options to them. A stage's begin function
-also checks its input, so both parsers need the options that it reads."""
+"""The stages. Each module registers its own subcommands with register(add_command, begin, input_), the kinds of
+stage file that it stores through `sy put` in its PUT dict, the stage that it checks for `sy begin` in its BEGIN dict,
+and what the stage reads, for `sy input`, in its INPUT dict. begin and input_ have the parser of `sy begin` and
+`sy input` for each stage: a module adds its own options to them. A stage's begin function also checks its input, so
+both parsers need the options that it reads."""
 import json, os
 
 from .. import End, report

@@ -55,12 +55,12 @@ def cmd_template(a):
     print(json.dumps(TEMPLATES[a.kind], indent=2))
 
 
-def register(sub, begin, input_):
-    p = sub("init", cmd_init, "set up the issue folder and branch (does nothing if work.json exists)")
-    p.add_argument("--check", action="append", metavar="NAME=COMMAND")
-    p.add_argument("--final-check", action="append", metavar="NAME=COMMAND")
-    p.add_argument("--force", action="store_true")
-    sub("status", cmd_status, "print the state of each stage as JSON")
-    sub("render", cmd_render, "render report.html again and print its file:// URL")
-    sub("template", cmd_template, "print the JSON format for a file", issue=False).add_argument(
+def register(add_command, begin, input_):
+    command = add_command("init", cmd_init, "set up the issue folder and branch (does nothing if work.json exists)")
+    command.add_argument("--check", action="append", metavar="NAME=COMMAND")
+    command.add_argument("--final-check", action="append", metavar="NAME=COMMAND")
+    command.add_argument("--force", action="store_true")
+    add_command("status", cmd_status, "print the state of each stage as JSON")
+    add_command("render", cmd_render, "render report.html again and print its file:// URL")
+    add_command("template", cmd_template, "print the JSON format for a file", issue=False).add_argument(
         "kind", choices=list(TEMPLATES))

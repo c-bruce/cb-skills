@@ -85,10 +85,11 @@ BEGIN = {"review": begin}
 INPUT = {"review": review_input}
 
 
-def register(sub, begin, input_):
-    p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
-    p.add_argument("finding", help="the finding's ID, for example R2")
-    how = p.add_mutually_exclusive_group(required=True)
+def register(add_command, begin, input_):
+    command = add_command("resolve", cmd_resolve,
+                          "the user's decision on a finding: --accepted with --reason, or --reopen")
+    command.add_argument("finding", help="the finding's ID, for example R2")
+    how = command.add_mutually_exclusive_group(required=True)
     how.add_argument("--accepted", action="store_true")
     how.add_argument("--reopen", action="store_true")
-    p.add_argument("--reason")
+    command.add_argument("--reason")

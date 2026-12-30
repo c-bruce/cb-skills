@@ -174,22 +174,25 @@ BEGIN = {"implement": begin}
 INPUT = {"implement": implement_input}
 
 
-def register(sub, begin, input_):
+def register(add_command, begin, input_):
     begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
                                     help="a fix run of these findings, for example R1 R3; with none, list the open ones")
     input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")
-    p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
-    p.add_argument("file")
-    p.add_argument("--id", help="replace the entry that has this ID")
-    sub("progress", cmd_progress, "match the branch's commits to the entries of implement.json and the planned commits")
-    p = sub("stop", cmd_stop, "record why the implementation stopped, or --clear it")
-    p.add_argument("--reason")
-    on = p.add_mutually_exclusive_group()
+    command = add_command("record", cmd_record,
+                          "save the entry for a commit, before you make it, and print the line for its message")
+    command.add_argument("file")
+    command.add_argument("--id", help="replace the entry that has this ID")
+    add_command("progress", cmd_progress,
+                "match the branch's commits to the entries of implement.json and the planned commits")
+    command = add_command("stop", cmd_stop, "record why the implementation stopped, or --clear it")
+    command.add_argument("--reason")
+    on = command.add_mutually_exclusive_group()
     on.add_argument("--commit", help="the planned commit in progress")
     on.add_argument("--finding", nargs="+", default=[], help="the open findings that a fix run stopped on")
-    p.add_argument("--clear", action="store_true")
-    p.add_argument("--answer", help="with --clear: the user's answer to the stop, for later runs")
-    p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
-    p.add_argument("--confirm", metavar="PREVIEW",
-                   help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the branch, "
-                        "archive its record, the review and the answers, clear the stop")
+    command.add_argument("--clear", action="store_true")
+    command.add_argument("--answer", help="with --clear: the user's answer to the stop, for later runs")
+    command = add_command("start-over", cmd_start_over,
+                          "print what starting over removes, discards and leaves; do it with --confirm")
+    command.add_argument("--confirm", metavar="PREVIEW",
+                         help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the "
+                              "branch, archive its record, the review and the answers, clear the stop")

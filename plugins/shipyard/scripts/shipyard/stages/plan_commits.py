@@ -66,8 +66,8 @@ BEGIN = {"plan-commits": begin}
 INPUT = {"plan-commits": plan_commits_input}
 
 
-def register(sub, begin, input_):
+def register(add_command, begin, input_):
     input_["plan-commits"].add_argument("--choice", choices=[c for c in CHOICES if c != "not_now"],
                                         help="what the user chose, when sy begin gives choices")
-    sub("approve", cmd_approve, "record that the user approved the stored file").add_argument(
+    add_command("approve", cmd_approve, "record that the user approved the stored file").add_argument(
         "kind", choices=["plan-commits"])
