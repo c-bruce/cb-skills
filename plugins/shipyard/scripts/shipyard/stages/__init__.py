@@ -1,7 +1,8 @@
-"""The stages. Each module registers its own subcommands with register(sub, put, begin), the kinds of stage file that
-it stores through `sy put` in its PUT dict, the stage that it checks for `sy begin` in its BEGIN dict, and what the
-stage's agent reads, for `sy input`, in its INPUT dict. put is the parser of `sy put`, and begin has the parser of
-`sy begin` for each stage: a module adds its own options to them."""
+"""The stages. Each module registers its own subcommands with register(sub, put, begin, input_), the kinds of stage
+file that it stores through `sy put` in its PUT dict, the stage that it checks for `sy begin` in its BEGIN dict, and
+what the stage reads, for `sy input`, in its INPUT dict. put is the parser of `sy put`, and begin and input_ have the
+parser of `sy begin` and `sy input` for each stage: a module adds its own options to them. A stage's begin function
+also checks its input, so both parsers need the options that it reads."""
 import json, os
 
 from .. import End, report
@@ -35,10 +36,10 @@ def cmd_begin(a):
 
 
 def cmd_input(a):
-    """sy input <stage>: write what the stage's agent reads, and print its path. Fails when the stage cannot start."""
+    """sy input <stage>: write what the stage reads, and print its path. Fails when the stage cannot start."""
     d = issue_dir(a.issue)
-    BEGIN[a.stage](a, d)  # before locked(), which makes the folder
+    begun = BEGIN[a.stage](a, d)  # before locked(), which makes the folder
     path = os.path.join(d, f"{a.stage}-input.json")
     with locked(d):
-        write_json(path, INPUT[a.stage](d))
+        write_json(path, INPUT[a.stage](d, begun))
     print(path)

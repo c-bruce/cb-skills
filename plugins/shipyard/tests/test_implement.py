@@ -104,6 +104,63 @@ class Implement(FlowCase):
             {"commit": "C1", "findings": [], "reason": "The API is gone.", "answer": "Use \"v2\".\nNot v3."},
             {"commit": None, "findings": ["R1", "R2"], "reason": "Both are wrong.", "answer": "Fix R1 anyway."}])
 
+    def input(self, *args):
+        """What sy input implement writes."""
+        path = self.sy("input", "implement", "--issue", "10", *args).strip()
+        self.assertEqual(os.path.realpath(path), os.path.realpath(os.path.join(self.d, "implement-input.json")))
+        return json.loads(read(path))
+
+    def test_input(self):
+        refused = lambda *args: self.sy("input", "implement", "--issue", "10", *args, ok=False)
+        self.assertIn("this needs plan-commits.json", refused())
+        self.start()
+        plan_commits = json.loads(read(os.path.join(self.d, "plan-commits.json")))
+        work = json.loads(read(os.path.join(self.d, "work.json")))
+        self.assertEqual(self.input(), {
+            "issue": work["issue"], "checks": work["checks"], "spec": plan_commits["spec"],
+            "planned_commits": plan_commits["commits"], "progress": self.progress(), "keep": [], "answers": [],
+            "to_fix": None})
+        self.commit("feat: C1", "C1")
+        self.commit("by hand")
+        self.sy("stop", "--issue", "10", "--commit", "C2", "--reason", "The API is gone.")
+        self.assertIn("the user must choose how to go on: The API is gone.", refused())
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Use v2.")
+        out = self.input()
+        self.assertEqual([c["subject"] for c in out["progress"]["by_hand"]], ["by hand"])
+        self.assertEqual([a["answer"] for a in out["answers"]], ["Use v2."])
+        self.write("other.txt", "new\n")
+        self.assertIn("other.txt", refused())
+
+    def test_input_after_an_interruption(self):
+        """A new session has only the input: it goes on from next, with the files and the answers of the earlier one."""
+        self.start()
+        self.commit("feat: C1", "C1")
+        self.sy("stop", "--issue", "10", "--commit", "C2", "--reason", "The API is gone.")
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Use v2.")
+        os.makedirs(os.path.join(self.repo, "src", "gpu"))
+        self.write("src/gpu/memoryTracker.ts", "half done\n")
+        self.record(planned_commit="C2")  # its commit was never made
+        out = self.input()
+        self.assertEqual([(c["id"], c.get("subject")) for c in out["progress"]["commits"]],
+                         [("C1", "feat: C1"), ("C2", None)])
+        self.assertEqual((out["progress"]["next"], out["keep"]), ("C2", ["src/gpu/memoryTracker.ts"]))
+        self.assertEqual(out["answers"], [{"commit": "C2", "findings": [], "reason": "The API is gone.",
+                                           "answer": "Use v2."}])
+
+    def test_input_of_a_fix_run(self):
+        self.start()
+        self.implement_and_review()
+        self.assertIn("expected at least one argument", self.sy("input", "implement", "--issue", "10", "--fix", ok=False))
+        [finding] = self.input("--fix", "R2")["to_fix"]
+        stored = json.loads(read(os.path.join(self.d, "review.json")))["findings"][1]
+        self.assertEqual(finding, {k: stored[k] for k in ("id", "severity", "category", "file", "line", "commit", "ac",
+                                                          "finding", "evidence", "suggestion")})
+        self.sy("stop", "--issue", "10", "--finding", "R2", "--reason", "R2 is wrong.")
+        self.assertIn("R2 is wrong.", self.sy("input", "implement", "--issue", "10", "--fix", "R2", ok=False))
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Fix it anyway.")
+        self.commit("fix: R2", fixes=["R2"])
+        self.assertEqual(self.input("--fix", "R2")["to_fix"], [])  # only the final checks are left
+
 
 if __name__ == "__main__":
     unittest.main()

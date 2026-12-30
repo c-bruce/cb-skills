@@ -37,7 +37,7 @@ def begin(a, d):
     return {"choices": [], "round": len(review["rounds"]) + 1 if review else 1}
 
 
-def review_input(d):
+def review_input(d, begun):
     """What the reviewer reads. Deletes the draft of an earlier review: the reviewer's Write tool refuses to replace
     a file that it has not read."""
     store.remove(d, "review.draft")
@@ -85,7 +85,7 @@ BEGIN = {"review": begin}
 INPUT = {"review": review_input}
 
 
-def register(sub, put, begin):
+def register(sub, put, begin, input_):
     p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
     p.add_argument("finding", help="the finding's ID, for example R2")
     how = p.add_mutually_exclusive_group(required=True)

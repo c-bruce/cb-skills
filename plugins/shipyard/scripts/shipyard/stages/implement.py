@@ -55,6 +55,20 @@ def findings_to_fix(review, named, fixed_since_review):
             "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
 
 
+def implement_input(d, begun):
+    """What a run reads. begun: what begin gave for it. to_fix is null in a planned run. In a fix run it can be empty:
+    only the final checks are left."""
+    if begun["choices"]:
+        raise ShipyardError(f"the implementation is stopped, and the user must choose how to go on: {begun['stop']['reason']}")
+    work, plan_commits, to_fix = load(d, "work"), load(d, "plan-commits"), None
+    if "to_fix" in begun:
+        keep = ("id", "severity", "category", "file", "line", "commit", "ac", "finding", "evidence", "suggestion")
+        to_fix = [{k: f[k] for k in keep} for f in load(d, "review")["findings"] if f["id"] in begun["to_fix"]]
+    return {"issue": work["issue"], "checks": work["checks"], "spec": plan_commits["spec"],
+            "planned_commits": plan_commits["commits"], "progress": store.progress(d), "keep": begun["keep"],
+            "answers": store.answers(d), "to_fix": to_fix}
+
+
 def new_id(issue, taken):
     """An ID that is not in taken. The suffix is random, not a counter: when implement.json is made again, a new
     entry must not match an old commit."""
@@ -157,11 +171,13 @@ def cmd_start_over(a):
 
 
 BEGIN = {"implement": begin}
+INPUT = {"implement": implement_input}
 
 
-def register(sub, put, begin):
+def register(sub, put, begin, input_):
     begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
                                     help="a fix run of these findings, for example R1 R3; with none, list the open ones")
+    input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")
