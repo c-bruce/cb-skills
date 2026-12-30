@@ -1,9 +1,9 @@
 """Plan-commits: what an earlier run left, the input of the skill, and plan-commits.json."""
 import os
 
-from .. import ShipyardError, store
+from .. import ShipyardError, report, store
 from ..schemas import validate_plan_commits
-from ..store import load, read_json
+from ..store import issue_dir, load, locked, read_json
 
 CHOICES = ("continue", "plan_again", "new_grill", "not_now")
 
@@ -52,6 +52,15 @@ def put_plan_commits(a, d, data):
     store.save(d, "plan-commits", {**data, "approved": a.approved})
 
 
+def cmd_approve(a):
+    """Record that the user approved the stored file."""
+    d = issue_dir(a.issue)
+    load(d, "work", required=True)  # before locked(), which makes the folder: sy init needs a clean working tree
+    with locked(d):
+        store.save(d, a.kind, {**load(d, a.kind, required=True), "approved": True})
+        report.write(d)
+
+
 PUT = {"plan-commits": put_plan_commits}
 BEGIN = {"plan-commits": begin}
 INPUT = {"plan-commits": plan_commits_input}
@@ -61,3 +70,5 @@ def register(sub, put, begin, input_):
     put.add_argument("--approved", action="store_true", help="plan-commits only: the user approved it")
     input_["plan-commits"].add_argument("--choice", choices=[c for c in CHOICES if c != "not_now"],
                                         help="what the user chose, when sy begin gives choices")
+    sub("approve", cmd_approve, "record that the user approved the stored file").add_argument(
+        "kind", choices=["plan-commits"])

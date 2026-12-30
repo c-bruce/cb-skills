@@ -33,6 +33,8 @@ Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stag
 
 `sy input plan-commits --issue <n>` writes what the plan-commits skill reads to `plan-commits-input.json`, and prints the path: the issue, the checks, and the `spec` and `commits` to go on from. When `sy begin` gives choices, add the user's choice, for example `--choice continue`. `continue` gives what the draft has, or with no draft the stored file, `plan_again` gives only its `spec`, and `new_grill` gives neither, so that the grill starts from the issue alone. It does not change the draft.
 
+`sy approve plan-commits --issue <n>` records that the user approved the stored `plan-commits.json`. Storing the file again removes the approval.
+
 `sy input review --issue <n>` writes what the reviewer reads to `review-input.json`, deletes the draft of an earlier review, and prints the path. It makes the same checks as `sy begin review`, and fails when one fails.
 
 `sy input implement --issue <n>` writes what a run of implement reads to `implement-input.json`, and prints the path: the issue, the checks, the specification, the planned commits, the progress, the kept files, the user's answers and, with `--fix R1 R3`, the findings to fix. It makes the same checks as `sy begin implement`, and also fails while a stop is not cleared.
@@ -108,7 +110,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
     - `test_start_over.py`: `sy start-over`.
-    - `test_plan_commits.py`: `sy input plan-commits`.
+    - `test_plan_commits.py`: `sy input plan-commits` and `sy approve`.
     - `test_implement.py`: `sy record`, `sy stop` and `sy input implement`.
     - `test_review.py`: what a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.

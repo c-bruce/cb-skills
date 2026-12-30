@@ -1,4 +1,4 @@
-"""sy input plan-commits."""
+"""sy input plan-commits and sy approve plan-commits."""
 import json, os, unittest
 
 from flow_case import FIX, FlowCase, read
@@ -53,6 +53,18 @@ class PlanCommits(FlowCase):
         self.assertIn("continue is not a choice now", self.input("--choice", "continue", ok=False))
         self.assertIn("invalid choice: 'not_now'", self.input("--choice", "not_now", ok=False))
         self.assertFalse(os.path.exists(os.path.join(self.d, "plan-commits-input.json")))
+
+    def test_approve(self):
+        approve = ("approve", "plan-commits", "--issue", "10")
+        self.assertIn("work.json does not exist", self.sy(*approve, ok=False))
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        self.assertIn("plan-commits.json does not exist", self.sy(*approve, ok=False))
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+        stored = json.loads(read(os.path.join(self.d, "plan-commits.json")))
+        for _ in range(2):  # it can be approved already
+            self.sy(*approve)
+            self.assertEqual(json.loads(read(os.path.join(self.d, "plan-commits.json"))), {**stored, "approved": True})
+        self.assertIn("The user approved the specification", read(os.path.join(self.d, "report.html")))
 
 
 if __name__ == "__main__":
