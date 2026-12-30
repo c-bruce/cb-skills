@@ -71,7 +71,7 @@ def bullet_card(label, xs):
 
 # The sections of the report. Each returns a list of HTML blocks, empty when it has nothing to show.
 
-def header(work, prog, stop):
+def header_section(work, prog, stop):
     iss = work["issue"]
     o = [f'<div class="meta">Shipyard · {e(iss["repo"])}</div>',
          f'<h1>{link(iss.get("url"), "#" + str(iss["number"]))} {e(iss["title"])}</h1>',
@@ -82,13 +82,13 @@ def header(work, prog, stop):
     return o
 
 
-def stage_steps(st):
+def stage_steps_section(st):
     return ['<ol class="steps">' + "".join(
         f'<li class="{s}"><b>{i + 1}. {e(label)}</b><span class="mute">{STATE_LABEL[s]}{" · " + e(det) if det else ""}</span></li>'
         for i, (_, label, s, det) in enumerate(st)) + "</ol>"]
 
 
-def stats(spec, prog, devs, cov, findings):
+def stats_section(spec, prog, devs, cov, findings):
     ac = spec["acceptance"] if spec else []
     done_n, n_c = sum(1 for c in prog["commits"] if c["sha"]), len(prog["commits"])
     sev_n = {k: sum(1 for f in findings if f["severity"] == k) for k in SEV_ORDER}
@@ -102,7 +102,7 @@ def stats(spec, prog, devs, cov, findings):
             + stat(sev_n["nit"], "Nits") + stat(sev_n["suggestion"], "Suggestions") + "</div>"]
 
 
-def attention(st, findings, devs, questions):
+def attention_section(st, findings, devs, questions):
     attn = [f"{pill('Stale', 's-cross')} {e(label)}: an earlier stage changed after it ran. Run it again."
             for _, label, s, _ in st if s == "stale"]
     attn += [f"{pill('Blocking', 's-cyc')} <span class='sid'>{e(f['id'])}</span> {e(f['finding'])}"
@@ -115,7 +115,7 @@ def attention(st, findings, devs, questions):
     return ["<h2>Needs your attention</h2><div class='card'><ul class='tight'>" + "".join(f"<li>{x}</li>" for x in attn) + "</ul></div>"]
 
 
-def specification(spec):
+def specification_section(spec):
     o = ["<h2>Specification</h2>"]
     if not spec:
         return o + [not_yet("Plan commits")]
@@ -126,7 +126,7 @@ def specification(spec):
     return o
 
 
-def criteria(spec, cov):
+def criteria_section(spec, cov):
     if not spec:
         return []
     return ["<h2>Acceptance criteria</h2>" + table(["ID", "Criterion", "Proved by", "Review", "Evidence"], [
@@ -135,15 +135,15 @@ def criteria(spec, cov):
          f"<span class='mute'>{e(cov.get(x['id'], {}).get('evidence'))}</span>"] for x in spec["acceptance"]])]
 
 
-def out_of_scope(spec):
+def out_of_scope_section(spec):
     return [bullet_card("Out of scope", spec["out_of_scope"])] if spec and spec["out_of_scope"] else []
 
 
-def risks(spec):
+def risks_section(spec):
     return [bullet_card("Risks", spec["risks"])] if spec and spec["risks"] else []
 
 
-def commits(plan_commits, prog, repo):
+def commits_section(plan_commits, prog, repo):
     o = ["<h2>Commits</h2>"]
     if not plan_commits:
         return o + [not_yet("Plan commits")]
@@ -179,7 +179,7 @@ def commits(plan_commits, prog, repo):
     return o
 
 
-def deviations(devs):
+def deviations_section(devs):
     if not devs:
         return []
     return ["<h2>Deviations</h2>" + table(["Commit", "What changed", "Why", "Impact"], [
@@ -188,7 +188,7 @@ def deviations(devs):
         for i, x in devs])]
 
 
-def review(rv, findings):
+def review_section(rv, findings):
     o = ["<h2>Review</h2>"]
     if not rv:
         return o + [not_yet("Review")]
@@ -218,13 +218,13 @@ def review(rv, findings):
     return o
 
 
-def checks(work):
+def checks_section(work):
     return ["<h2>Checks</h2><div class='card'><ul class='tight'>" + "".join(
         f"<li><b>{e(c['name'])}</b> <code>{e(c['cmd'])}</code> <span class='mute'>· {'each commit' if c['when'] == 'commit' else 'at the end'}</span></li>"
         for c in work["checks"]) + "</ul></div>"]
 
 
-def footer():
+def footer_section():
     return [f"<footer>Shipyard {VERSION}. The review is by a separate agent that saw the specification, the planned "
             "commits and the diff, not the implementer's reasoning. Blocking: fix before merge. Important: a fix is "
             "expected. Nit and suggestion: optional.</footer>"]
@@ -243,18 +243,18 @@ def render(files, prog, st):
             + [(c["sha"][:7], x) for c in prog["extra"] for x in c["deviations"]])
 
     body = [
-        *header(work, prog, stop),
-        *stage_steps(st),
-        *stats(spec, prog, devs, cov, findings),
-        *attention(st, findings, devs, last["questions"] if rv else []),
-        *specification(spec),
-        *criteria(spec, cov),
-        *out_of_scope(spec),
-        *risks(spec),
-        *commits(plan_commits, prog, iss["repo"]),
-        *deviations(devs),
-        *review(rv, findings),
-        *checks(work),
-        *footer(),
+        *header_section(work, prog, stop),
+        *stage_steps_section(st),
+        *stats_section(spec, prog, devs, cov, findings),
+        *attention_section(st, findings, devs, last["questions"] if rv else []),
+        *specification_section(spec),
+        *criteria_section(spec, cov),
+        *out_of_scope_section(spec),
+        *risks_section(spec),
+        *commits_section(plan_commits, prog, iss["repo"]),
+        *deviations_section(devs),
+        *review_section(rv, findings),
+        *checks_section(work),
+        *footer_section(),
     ]
     return PAGE.substitute(title=f"#{e(iss['number'])} {e(iss['title'])}", css=CSS, body="\n".join(body))
