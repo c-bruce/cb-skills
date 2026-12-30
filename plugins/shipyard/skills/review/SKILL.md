@@ -70,7 +70,7 @@ The report is at:
 <where the report is>
 ```
 
-Show every open finding in full, whatever its severity and however many there are, in the format of **R5**. Mark a finding *(new)* when this round raised it. Give evidence only for a criterion that is `partial` or `no`. Leave out each part of a finding that is null: the file, line, commit, criterion or *Fix* line. Leave out the round number and **This round** in round 1. Leave out each section that would be empty. Done when every criterion, every open finding, every change of state in this round, every accepted finding and every question is in the summary.
+Mark a finding *(new)* when this round raised it. Give evidence only for a criterion that is `partial` or `no`. Leave out each part of a finding that is null: the file, line, commit, criterion or *Fix* line. Leave out the round number and **This round** in round 1. Leave out each section that would be empty. Done when every criterion, every open finding, every change of state in this round, every accepted finding and every question is in the summary.
 
 ## 4. Accept a finding
 
