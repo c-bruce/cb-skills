@@ -84,7 +84,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - The skill has four steps: check with `sy begin`, start the agent as `start-agent.md` says, show the summary from the stored state, and record what the user decides. It checks in the stored state that the work was stored, and does not rely on the reply. It says when it resumes an agent and when it starts a new one.
   - The task message is only the issue number and the options of the run. The skill passes no model or effort, because they would override the agent file.
   - To add a stage agent: write `agents/<name>.md`, add the stage's input to `INPUT` in its module, and add the agent to `SKILLS` in `test_agents.py`.
-- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Implement is one. The skill has these steps, then its methods:
+- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Plan-commits and implement are the two. The skill has these steps, then its methods:
   1. **Begin:** check with `sy begin`.
   2. **Do the job**, with the same sections as an agent file, but no **Report**, because there is no agent to report back:
      - **Input:** run `sy input <stage>`, and what its fields mean. The skill takes what it knows about the issue from there, not from the conversation.

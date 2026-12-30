@@ -55,6 +55,7 @@ class Methods(unittest.TestCase):
                     self.assertNotIn(name, defined, f"method {name} is also defined in {defined.get(name)}")
                     defined[name] = file
         self.assertEqual(defined, {"commit-planning": "skills/plan-commits/SKILL.md",
+                                   "stand-alone-check": "skills/plan-commits/SKILL.md",
                                    "red-green-refactor": "skills/implement/SKILL.md",
                                    "fix-loop": "skills/implement/SKILL.md",
                                    "code-review": "agents/reviewer.md"})

@@ -4,7 +4,7 @@ import re
 import unittest
 
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
-IN_SESSION = ["implement"]
+IN_SESSION = ["plan-commits", "implement"]
 STEPS = ["1. Begin", "2. Do the job", "3. Summary", "4. Record the user's decisions"]
 SECTIONS = ["Input", "Job", "Output"]
 
