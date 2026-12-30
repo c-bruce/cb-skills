@@ -59,7 +59,7 @@ Run `sy input implement --issue <n>`. In a fix run, add `--fix` and the findings
 
 **Fix run:** make one fix commit for each finding in `to_fix`, in that order. One commit may fix several findings when their fixes touch the same code and cannot be split cleanly. Then do **Final checks**. If `to_fix` is empty, tell the user, and do only **Final checks**.
 
-Check each finding against the code before you fix it. Put it aside when you think that it is wrong, or when its fix would break or change a decision or need work in `out_of_scope`, unless the user has already said to fix it. Leave none of its changes in the working tree. Fix the other findings first. Then, before **Final checks**, do **Stop** one time for all the findings that you put aside.
+Check each finding against the code before you fix it. Put it aside when you think that it is wrong, or when its fix would break or change a decision or need work in `out_of_scope`, unless the user said to fix it anyway, in answer to a stop. Leave none of its changes in the working tree. Fix the other findings first. Then, before **Final checks**, do **Stop** one time for all the findings that you put aside.
 
 #### Make each commit
 
