@@ -25,10 +25,9 @@ def main():
     begin = {stage: sub(stage, stages.cmd_begin, f"whether {stage} can start", to=begin) for stage in stages.BEGIN}
     input_ = sp.add_parser("input", help="write the input of a stage's agent, and print its path"
                            ).add_subparsers(dest="stage", required=True)
-    for stage in stages.INPUT:
-        sub(stage, stages.cmd_input, f"write {stage}-input.json", to=input_)
+    input_ = {stage: sub(stage, stages.cmd_input, f"write {stage}-input.json", to=input_) for stage in stages.INPUT}
     for m in stages.MODULES:
-        m.register(sub, put, begin)
+        m.register(sub, put, begin, input_)
     a = ap.parse_args()
     try:
         a.fn(a)

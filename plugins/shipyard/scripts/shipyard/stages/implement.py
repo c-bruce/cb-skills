@@ -9,6 +9,7 @@ from ..store import issue_dir, load, locked, read_json
 
 PLANNED_RUN_CHOICES = ("carry_on", "start_over", "leave")
 FIX_RUN_CHOICES = ("restart", "leave")
+MODES = ("autonomous", "user-review")
 
 
 def begin(a, d):
@@ -60,6 +61,22 @@ def findings_to_fix(review, named, fixed_since_review):
         return {"to_fix": [f["id"] for f in chosen], "skipped": skipped}
     return {"to_fix": [], "skipped": skipped,
             "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
+
+
+def implement_input(a, d):
+    """What the implementer reads. to_fix is null in a planned run. In a fix run it can be empty: only the final
+    checks are left."""
+    run = begin(a, d)
+    if run["choices"]:
+        raise ShipyardError(f"the implementation is stopped: {run['stop']['reason']} The user must choose how to go on")
+    work, plan_commits = load(d, "work"), load(d, "plan-commits")
+    to_fix = None
+    if a.fix:
+        keep = ("id", "severity", "category", "file", "line", "commit", "ac", "finding", "evidence", "suggestion")
+        to_fix = [{k: f[k] for k in keep} for f in load(d, "review")["findings"] if f["id"] in run["to_fix"]]
+    return {"issue": work["issue"], "mode": a.mode, "checks": work["checks"], "spec": plan_commits["spec"],
+            "planned_commits": plan_commits["commits"], "progress": store.progress(d), "keep": run["keep"],
+            "answers": store.answers(d), "to_fix": to_fix}
 
 
 def new_id(issue, taken):
@@ -166,11 +183,15 @@ def cmd_start_over(a):
 
 
 BEGIN = {"implement": begin}
+INPUT = {"implement": implement_input}
 
 
-def register(sub, put, begin):
+def register(sub, put, begin, input_):
     begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
                                     help="a fix run of these findings, for example R1 R3; with none, list the open ones")
+    input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")
+    input_["implement"].add_argument("--mode", choices=MODES, default=MODES[0],
+                                     help="user-review: the user approves each commit")
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")
