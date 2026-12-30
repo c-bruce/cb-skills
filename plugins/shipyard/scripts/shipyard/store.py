@@ -17,9 +17,9 @@ def find_issue_dir(issue):
 
 
 @contextmanager
-def locked(d):
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, ".lock"), "w") as f:
+def locked(issue_dir):
+    os.makedirs(issue_dir, exist_ok=True)
+    with open(os.path.join(issue_dir, ".lock"), "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             yield
@@ -43,57 +43,58 @@ def write_json(path, data):
     os.replace(tmp, path)
 
 
-def load(d, kind, required=False):
-    p = os.path.join(d, f"{kind}.json")
-    if not os.path.exists(p):
+def load(issue_dir, kind, required=False):
+    path = os.path.join(issue_dir, f"{kind}.json")
+    if not os.path.exists(path):
         if required:
             raise ShipyardError(f"{kind}.json does not exist; run the earlier stage first")
         return None
-    data = read_json(p)
+    data = read_json(path)
     if not isinstance(data, dict):
         raise ShipyardError(f"{kind}.json must be an object")
     if data.get("schema") != SCHEMA[kind]:
         raise ShipyardError(f"{kind}.json has schema {data.get('schema')!r}; this version (shipyard {VERSION}) reads {SCHEMA[kind]}")
     if kind == "work" and "base_sha" in data:  # sy stored the fork point there before 1.8.0
-        raise ShipyardError(f"work.json is from an older version of shipyard; run sy init --issue {os.path.basename(d)} "
-                            f"--force with a --check or --final-check option for each check in it")
+        raise ShipyardError(f"work.json is from an older version of shipyard; run sy init "
+                            f"--issue {os.path.basename(issue_dir)} --force with a --check or --final-check option "
+                            f"for each check in it")
     return schemas.load(STORED[kind], data, f"{kind}.json")
 
 
-def save(d, kind, data):
+def save(issue_dir, kind, data):
     """Write a stage file with its schema."""
     data = {"schema": SCHEMA[kind], **{k: v for k, v in data.items() if k != "schema"}}
-    write_json(os.path.join(d, f"{kind}.json"), data)
+    write_json(os.path.join(issue_dir, f"{kind}.json"), data)
 
 
-def remove(d, kind):
+def remove(issue_dir, kind):
     """Delete a stage file, or a draft ("<stage>.draft"), if it exists."""
-    p = os.path.join(d, f"{kind}.json")
-    if os.path.exists(p):
-        os.remove(p)
+    path = os.path.join(issue_dir, f"{kind}.json")
+    if os.path.exists(path):
+        os.remove(path)
 
 
-def archive_names(d, kinds):
+def archive_names(issue_dir, kinds):
     """The archive name of each stage file in kinds that exists: <kind>-1.json, <kind>-2.json, ... They share the
     first number that is free for every kind, so files archived together stay together."""
-    k = 1
-    while any(os.path.exists(os.path.join(d, f"{kind}-{k}.json")) for kind in kinds):
-        k += 1
-    return {kind: f"{kind}-{k}.json" for kind in kinds if os.path.exists(os.path.join(d, f"{kind}.json"))}
+    number = 1
+    while any(os.path.exists(os.path.join(issue_dir, f"{kind}-{number}.json")) for kind in kinds):
+        number += 1
+    return {kind: f"{kind}-{number}.json" for kind in kinds if os.path.exists(os.path.join(issue_dir, f"{kind}.json"))}
 
 
 def config_checks(root):
-    p = os.path.join(root, CONFIG)
-    return validate_config(read_json(p)) if os.path.exists(p) else []
+    path = os.path.join(root, CONFIG)
+    return validate_config(read_json(path)) if os.path.exists(path) else []
 
 
 def exclude_folder():
     """Keep .shipyard/ out of git through .git/info/exclude."""
-    excl = os.path.abspath(git.git_path("info/exclude"))
-    os.makedirs(os.path.dirname(excl), exist_ok=True)
-    lines = open(excl, encoding="utf-8").read().splitlines() if os.path.exists(excl) else []
+    exclude_path = os.path.abspath(git.git_path("info/exclude"))
+    os.makedirs(os.path.dirname(exclude_path), exist_ok=True)
+    lines = open(exclude_path, encoding="utf-8").read().splitlines() if os.path.exists(exclude_path) else []
     if f"{FOLDER}/" not in lines:
-        with open(excl, "a", encoding="utf-8") as f:
+        with open(exclude_path, "a", encoding="utf-8") as f:
             f.write(f"\n{FOLDER}/\n")
 
 
@@ -101,27 +102,28 @@ def final_checks(work):
     return {c["name"] for c in work["checks"] if c["when"] == "final"}
 
 
-def entries(d):
-    return (load(d, "implement") or {"entries": []})["entries"]
+def entries(issue_dir):
+    return (load(issue_dir, "implement") or {"entries": []})["entries"]
 
 
-def answers(d):
-    return (load(d, "answers") or {"answers": []})["answers"]
+def answers(issue_dir):
+    return (load(issue_dir, "answers") or {"answers": []})["answers"]
 
 
-def progress(d):
+def progress(issue_dir):
     """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and planned commits."""
-    work, plan_commits, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
+    work = load(issue_dir, "work", required=True)
+    plan_commits, review = load(issue_dir, "plan-commits"), load(issue_dir, "review")
     planned_commits = plan_commits["commits"] if plan_commits else []
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)
-    prog = status.match_entries(issue, planned_commits, entries(d),
-                                git.commits(base_sha) if planned_commits else [], git.head(),
-                                review["rounds"][-1]["range"]["head_sha"] if review else None)
-    return {"base_sha": base_sha, **prog}
+    progress = status.match_entries(issue, planned_commits, entries(issue_dir),
+                                    git.commits(base_sha) if planned_commits else [], git.head(),
+                                    review["rounds"][-1]["range"]["head_sha"] if review else None)
+    return {"base_sha": base_sha, **progress}
 
 
-def stages(d, prog):
+def stages(issue_dir, progress):
     """The state of each stage of the issue."""
-    plan_commits, rv, stop = (load(d, k) for k in ("plan-commits", "review", "stop"))
-    return status.stages(plan_commits, rv, stop, prog)
+    plan_commits, review, stop = (load(issue_dir, k) for k in ("plan-commits", "review", "stop"))
+    return status.stages(plan_commits, review, stop, progress)
