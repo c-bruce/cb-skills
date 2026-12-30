@@ -129,7 +129,7 @@ class Implement(FlowBegin):
         self.sy("stop", "--issue", "10", "--commit", "C1", "--reason", "C1 would change D2.")
         out = self.begin("implement")
         self.assertEqual(out["choices"], ["carry_on", "start_over", "leave"])
-        self.assertEqual(out["stop"], {"reason": "C1 would change D2.", "commit": "C1", "finding": None})
+        self.assertEqual(out["stop"], {"reason": "C1 would change D2.", "commit": "C1", "findings": []})
 
 
 class FixRun(FlowBegin):
@@ -189,7 +189,7 @@ class FixRun(FlowBegin):
         self.sy("stop", "--issue", "10", "--finding", "R1", "--reason", "The fix would change D2.")
         out = self.begin("implement", "--fix", "R1")
         self.assertEqual(out["choices"], ["restart", "leave"])
-        self.assertEqual(out["stop"], {"reason": "The fix would change D2.", "commit": None, "finding": "R1"})
+        self.assertEqual(out["stop"], {"reason": "The fix would change D2.", "commit": None, "findings": ["R1"]})
         self.assertEqual(out["to_fix"], ["R1"])
 
 
@@ -214,7 +214,7 @@ class Review(FlowBegin):
         self.assert_ends("the working tree is not clean")
         self.git("checkout", "--", ".")
         self.assert_ends("the implementation is stopped: C1 would change D2.")
-        self.sy("stop", "--issue", "10", "--clear")
+        self.sy("stop", "--issue", "10", "--clear", "--answer", "Go on.")
         self.assert_ends("the commits have problems; run sy progress to see them")
         self.git("reset", "-q", "--hard", "HEAD~1")
         self.assert_ends("the implementation is not done: C1 has no commit")

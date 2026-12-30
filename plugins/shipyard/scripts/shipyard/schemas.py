@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop", "answers")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -297,7 +297,22 @@ class Stop:
     commit: Optional[CId]
     reason: str
     head_sha: str
-    finding: Optional[RId] = None  # the finding that a fix run stopped on
+    findings: list[RId]  # the findings that a fix run stopped on
+
+
+@dataclass
+class Answer:
+    """What the user said about a stop. It stays after the stop is cleared, for later runs."""
+    commit: Optional[CId]
+    findings: list[RId]
+    reason: str
+    answer: NonEmpty
+
+
+@dataclass
+class Answers:
+    schema: Literal[SCHEMA["answers"]]
+    answers: list[Answer]
 
 
 TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),

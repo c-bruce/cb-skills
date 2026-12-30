@@ -1,4 +1,5 @@
-"""Implement: whether it can start, implement.json, progress from its entries, stop.json, and starting over."""
+"""Implement: whether it can start, implement.json, progress from its entries, stop.json and the answers to it, and
+starting over."""
 import hashlib, json, os, secrets, string
 
 from .. import End, ShipyardError, findings, git, report, status, store
@@ -25,7 +26,7 @@ def begin(a, d):
         raise End(f"a fix run needs every planned commit, and {prog['next']} has no commit")
     choices = FIX_RUN_CHOICES if fix_run else PLANNED_RUN_CHOICES
     return {"choices": choices if stop else [],
-            "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "finding")},
+            "stop": stop and {k: stop.get(k) for k in ("reason", "commit", "findings")},
             "next": prog["next"], "keep": files_to_keep(plan_commits, prog["next"], fix_run),
             **(findings_to_fix(review, a.fix, prog["fixed_since_review"]) if fix_run else {})}
 
@@ -52,6 +53,20 @@ def findings_to_fix(review, named, fixed_since_review):
         return {"to_fix": [f["id"] for f in chosen], "skipped": skipped}
     return {"to_fix": [], "skipped": skipped,
             "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
+
+
+def implement_input(d, begun):
+    """What a run reads. begun: what begin gave for it. to_fix is null in a planned run. In a fix run it can be empty:
+    only the final checks are left."""
+    if begun["choices"]:
+        raise ShipyardError(f"the implementation is stopped, and the user must choose how to go on: {begun['stop']['reason']}")
+    work, plan_commits, to_fix = load(d, "work"), load(d, "plan-commits"), None
+    if "to_fix" in begun:
+        keep = ("id", "severity", "category", "file", "line", "commit", "ac", "finding", "evidence", "suggestion")
+        to_fix = [{k: f[k] for k in keep} for f in load(d, "review")["findings"] if f["id"] in begun["to_fix"]]
+    return {"issue": work["issue"], "checks": work["checks"], "spec": plan_commits["spec"],
+            "planned_commits": plan_commits["commits"], "progress": store.progress(d), "keep": begun["keep"],
+            "answers": store.answers(d), "to_fix": to_fix}
 
 
 def new_id(issue, taken):
@@ -100,17 +115,34 @@ def cmd_stop(a):
     with locked(d):
         planned_commits = load(d, "plan-commits", required=True)["commits"]
         if a.clear:
-            if store.remove(d, "stop"):
-                report.write(d)
+            clear_stop(d, a.answer)
+            report.write(d)
             return
+        if a.answer:
+            raise ShipyardError("--answer needs --clear")
         if not a.reason:
-            raise ShipyardError("give --reason, or --clear")
+            raise ShipyardError("give --reason, or --clear with --answer")
         if a.commit and a.commit not in {c["id"] for c in planned_commits}:
             raise ShipyardError(f"{a.commit} is not a planned commit")
-        if a.finding and a.finding not in {f["id"] for f in findings.open_findings(load(d, "review", required=True))}:
-            raise ShipyardError(f"{a.finding} is not an open finding in review.json")
-        store.save(d, "stop", {"commit": a.commit, "finding": a.finding, "reason": a.reason, "head_sha": git.head()})
+        if a.finding:
+            still_open = {f["id"] for f in findings.open_findings(load(d, "review", required=True))}
+            for i in a.finding:
+                if i not in still_open:
+                    raise ShipyardError(f"{i} is not an open finding in review.json")
+        store.save(d, "stop", {"commit": a.commit, "findings": a.finding, "reason": a.reason, "head_sha": git.head()})
         report.write(d)
+
+
+def clear_stop(d, answer):
+    """Move the stop to answers.json, with the user's answer."""
+    stop = load(d, "stop")
+    if not stop:
+        raise ShipyardError("there is no stop to answer")
+    if not (answer or "").strip():
+        raise ShipyardError("--clear needs --answer, with what the user said")
+    answered = {**{k: stop[k] for k in ("commit", "findings", "reason")}, "answer": answer}
+    store.save(d, "answers", {"answers": [*store.answers(d), answered]})
+    store.remove(d, "stop")
 
 
 def cmd_start_over(a):
@@ -122,7 +154,7 @@ def cmd_start_over(a):
     with locked(d):
         to = next((c["parents"][0] for c in git.commits(base_sha) if status.issue_ids(c, issue)), git.head())
         discards, leaves = git.uncommitted()
-        archives = store.archive_names(d, ("implement", "review"))
+        archives = store.archive_names(d, ("implement", "review", "answers"))
         out = {"to": to, "removes": [{"sha": c["sha"], "subject": c["subject"]} for c in git.commits(base_sha, to)],
                "discards": discards, "leaves": leaves, "archives": list(archives.values())}
         out["preview"] = hashlib.sha256(json.dumps(out).encode()).hexdigest()[:12]
@@ -139,11 +171,13 @@ def cmd_start_over(a):
 
 
 BEGIN = {"implement": begin}
+INPUT = {"implement": implement_input}
 
 
-def register(sub, put, begin):
+def register(sub, put, begin, input_):
     begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
                                     help="a fix run of these findings, for example R1 R3; with none, list the open ones")
+    input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")
@@ -152,9 +186,10 @@ def register(sub, put, begin):
     p.add_argument("--reason")
     on = p.add_mutually_exclusive_group()
     on.add_argument("--commit", help="the planned commit in progress")
-    on.add_argument("--finding", help="the open finding that a fix run stopped on")
+    on.add_argument("--finding", nargs="+", default=[], help="the open findings that a fix run stopped on")
     p.add_argument("--clear", action="store_true")
+    p.add_argument("--answer", help="with --clear: the user's answer to the stop, for later runs")
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
     p.add_argument("--confirm", metavar="PREVIEW",
                    help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the branch, "
-                        "archive its record and the review, clear the stop")
+                        "archive its record, the review and the answers, clear the stop")

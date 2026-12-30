@@ -8,7 +8,8 @@ from .schemas import CONFIG, SCHEMA, validate_config
 
 FOLDER = ".shipyard"
 STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
-          "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop}
+          "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop,
+          "answers": schemas.Answers}
 
 
 def issue_dir(n):
@@ -66,12 +67,10 @@ def save(d, kind, data):
 
 
 def remove(d, kind):
-    """Delete a stage file, or a draft ("<stage>.draft"). Returns whether it existed."""
+    """Delete a stage file, or a draft ("<stage>.draft"), if it exists."""
     p = os.path.join(d, f"{kind}.json")
-    if not os.path.exists(p):
-        return False
-    os.remove(p)
-    return True
+    if os.path.exists(p):
+        os.remove(p)
 
 
 def archive_names(d, kinds):
@@ -104,6 +103,10 @@ def final_checks(work):
 
 def entries(d):
     return (load(d, "implement") or {"entries": []})["entries"]
+
+
+def answers(d):
+    return (load(d, "answers") or {"answers": []})["answers"]
 
 
 def progress(d):
