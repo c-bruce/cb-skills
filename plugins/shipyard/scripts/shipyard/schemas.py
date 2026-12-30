@@ -136,7 +136,7 @@ class Work:
 class Decision:
     id: DId = field(metadata=text("D1"))
     decision: str
-    rationale: str
+    why: str
     rejected: Optional[str] = field(metadata=text("Alternatives not accepted, or null"))
 
 

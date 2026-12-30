@@ -27,7 +27,7 @@ def main():
                            ).add_subparsers(dest="stage", required=True)
     input_ = {stage: sub(stage, stages.cmd_input, f"write {stage}-input.json", to=input_) for stage in stages.INPUT}
     for m in stages.MODULES:
-        m.register(sub, put, begin, input_)
+        m.register(sub, begin, input_)
     a = ap.parse_args()
     try:
         a.fn(a)

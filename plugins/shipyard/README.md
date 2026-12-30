@@ -25,11 +25,15 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `implement-1.json`, `review-1.json`, `answers-1.json`, ...: the entries, the review and the answers from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
-Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stage>-input.json` files are not stage files and have no `schema`: `sy input` makes them again from the stage files and git each time. The review is stale when HEAD is no longer the commit that its latest round reviewed.
+Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stage>-input.json` files are not stage files and have no `schema`: `sy input` makes them again each time, from the stage files, git and, for plan-commits, its draft. The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
 `implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in the order of the planned commits.
 
 `sy begin <plan-commits|implement|review> --issue <n>` prints, as JSON, whether a stage can start, and changes nothing. `end` is null, or the reason why the stage cannot start; `choices` names what the user must choose first. The other keys are what the stage's skill needs, for example `next` and `keep` for implement, or the `round` that a review will get, and they are left out when `end` is set. For a fix run, add `--fix R1 R3`, or `--fix` alone to list the open findings. The command fails only when it cannot work out the answer, for example when a stage file is corrupt.
+
+`sy input plan-commits --issue <n>` writes what the plan-commits skill reads to `plan-commits-input.json`, and prints the path: the issue, the checks, and the `spec` and `commits` to go on from. When `sy begin` gives choices, add the user's choice, for example `--choice continue`. `continue` gives what the draft has, or with no draft the stored file, `plan_again` gives only its `spec`, and `new_grill` gives neither, so that the grill starts from the issue alone. It does not change the draft.
+
+`sy approve plan-commits --issue <n>` records that the user approved the stored `plan-commits.json`. Storing the file again removes the approval.
 
 `sy input review --issue <n>` writes what the reviewer reads to `review-input.json`, deletes the draft of an earlier review, and prints the path. It makes the same checks as `sy begin review`, and fails when one fails.
 
@@ -80,7 +84,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - The skill has four steps: check with `sy begin`, start the agent as `start-agent.md` says, show the summary from the stored state, and record what the user decides. It checks in the stored state that the work was stored, and does not rely on the reply. It says when it resumes an agent and when it starts a new one.
   - The task message is only the issue number and the options of the run. The skill passes no model or effort, because they would override the agent file.
   - To add a stage agent: write `agents/<name>.md`, add the stage's input to `INPUT` in its module, and add the agent to `SKILLS` in `test_agents.py`.
-- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Implement is one. The skill has these steps, then its methods:
+- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Plan-commits and implement are the two. The skill has these steps, then its methods:
   1. **Begin:** check with `sy begin`.
   2. **Do the job**, with the same sections as an agent file, but no **Report**, because there is no agent to report back:
      - **Input:** run `sy input <stage>`, and what its fields mean. The skill takes what it knows about the issue from there, not from the conversation.
@@ -106,6 +110,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
     - `test_start_over.py`: `sy start-over`.
+    - `test_plan_commits.py`: `sy input` and `sy approve` for plan-commits, and that `sy put` removes an approval.
     - `test_implement.py`: `sy record`, `sy stop` and `sy input implement`.
     - `test_review.py`: what a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.

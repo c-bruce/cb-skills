@@ -5,13 +5,13 @@
       {
         "id": "D1",
         "decision": "Use one bytes-per-texel table keyed by format",
-        "rationale": "One place to extend",
+        "why": "One place to extend",
         "rejected": "A switch at each call site"
       },
       {
         "id": "D2",
         "decision": "Unknown formats count as 0 bytes and warn once",
-        "rationale": "Stats stay usable",
+        "why": "Stats stay usable",
         "rejected": null
       }
     ],

@@ -55,7 +55,7 @@ def findings_to_fix(review, named, fixed_since_review):
             "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
 
 
-def implement_input(d, begun):
+def implement_input(a, d, begun):
     """What a run reads. begun: what begin gave for it. to_fix is null in a planned run. In a fix run it can be empty:
     only the final checks are left."""
     if begun["choices"]:
@@ -174,7 +174,7 @@ BEGIN = {"implement": begin}
 INPUT = {"implement": implement_input}
 
 
-def register(sub, put, begin, input_):
+def register(sub, begin, input_):
     begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
                                     help="a fix run of these findings, for example R1 R3; with none, list the open ones")
     input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")

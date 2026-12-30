@@ -10,7 +10,8 @@ class Flow(FlowCase):
         self.assertFalse(os.path.exists(os.path.join(self.repo, "PWNED")))
         self.sy("init", "--issue", "10")  # second call does nothing
         self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits_uncovered.json"), "--issue", "10", ok=False)
-        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10", "--approved")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+        self.sy("approve", "plan-commits", "--issue", "10")
         self.assertEqual(self.status()["implement"], "not_started")
         self.assertEqual(self.progress()["next"], "C1")
         self.commit("feat: C1", "C1", reviewed_by="Jane <j@x>", deviations=[
@@ -96,14 +97,6 @@ class Flow(FlowCase):
         self.assertEqual(self.status()["review"], "stale")
         self.progress()  # renders the report again
         self.assertIn("Stale", read(os.path.join(self.d, "report.html")))
-
-    def test_approved_only_with_the_option(self):
-        """Storing the file again without --approved removes its approval."""
-        self.start()
-        put = ("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
-        for options, approved in [((), False), (("--approved",), True), ((), False)]:
-            self.sy(*put, *options)
-            self.assertIs(json.loads(read(os.path.join(self.d, "plan-commits.json")))["approved"], approved)
 
 
 if __name__ == "__main__":

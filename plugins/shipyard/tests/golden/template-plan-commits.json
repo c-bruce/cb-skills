@@ -5,7 +5,7 @@
       {
         "id": "D1",
         "decision": "...",
-        "rationale": "...",
+        "why": "...",
         "rejected": "Alternatives not accepted, or null"
       }
     ],
