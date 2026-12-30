@@ -73,7 +73,7 @@ Add them to the draft as `commits`: for each commit, its `files`, its `tdd` (`ex
 
 ### Output
 
-1. Check the draft as the `stand-alone-check` method says, with the draft's `spec` as the specification: the reviewer never sees this conversation, and implement can run in a new session. When it finds a question that the user has not answered, reopen that branch as **Grill** says, then go on from **Write the specification to the draft**.
+1. Check the draft as the `stand-alone-check` method says, with the draft's `spec` as the specification: the reviewer never sees this conversation, and implement can run in a new session. Put each missing fact in the `why` of the decision that it supports, or of the commit that needs it. When the check finds a question that the user has not answered, reopen that branch as **Grill** says, then go on from **Write the specification to the draft**.
 2. Run `sy put plan-commits .shipyard/<n>/plan-commits.draft.json --issue <n>`. It stores the file as not approved. If it rejects the draft's format, correct it and run the command again. If it asks for content that the grill did not settle, reopen that branch in the same way.
 
 Keep the draft until the run ends.
@@ -144,7 +144,7 @@ Check that each commit can be made by someone who has only the specification, th
 
 1. Take each commit in turn. Read only the commit, the decisions and criteria that it lists, and the files that it names. Do not use what you remember from the conversation.
 2. List what that person would have to guess. For example: the reason for a decision, how the code works now when the change depends on it, an exact name or value, where the specification departs from the issue, or what an earlier commit leaves for this one.
-3. Settle each item on the list. When the conversation or the code has the answer, add it to the decision, the criterion or the commit that needs it. When nobody has made the choice, it is an open question for the user: do not answer it yourself.
+3. Settle each item on the list. When the conversation or the code has the answer, add it to the decision that it supports or the commit that needs it. When nobody has made the choice, it is an open question for the user: do not answer it yourself.
 
 After a change to commits that passed, check the commits that changed, and each commit that lists a changed decision or criterion.
 
