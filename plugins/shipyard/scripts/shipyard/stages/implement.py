@@ -1,5 +1,5 @@
 """Implement: whether it can start, the user's approval of a commit, implement.json, progress from its entries,
-stop.json and the answers to it, and starting over."""
+stop.json and the answers to it, that the final checks passed, and starting over."""
 import hashlib, json, os, secrets, string
 
 from .. import End, ShipyardError, findings, git, report, status, store
@@ -206,6 +206,22 @@ def save_answer(d, answer):
     store.save(d, "answers", {"answers": [*store.answers(d), answered]})
 
 
+def cmd_finish(a):
+    """Store that the final checks passed on HEAD, for a finished implementation only."""
+    d = issue_dir(a.issue)
+    with locked(d):
+        stop, prog = load(d, "stop"), store.progress(d)
+        if stop:
+            raise ShipyardError(f"the implementation is stopped: {stop['reason']}")
+        if prog["errors"]:
+            raise ShipyardError("\n  ".join(["the commits have problems:", *prog["errors"]]))
+        if prog["next"]:
+            raise ShipyardError(f"the implementation is not done: {prog['next']} has no commit")
+        if not git.tree_clean():
+            raise ShipyardError("the working tree is not clean")
+        store.save(d, "final-checks", {"head_sha": prog["head"]})
+
+
 def cmd_start_over(a):
     """Reset to just before the first commit with an ID of the issue. Commits made by hand before it stay."""
     d = issue_dir(a.issue)
@@ -255,6 +271,8 @@ def register(sub, put, begin, input_):
     on.add_argument("--finding", nargs="+", default=[], help="the open findings that a fix run stopped on")
     p.add_argument("--clear", action="store_true")
     p.add_argument("--answer", help="with --clear: the user's answer to the stop, which the next run reads")
+    sub("finish", cmd_finish, "every planned commit is made and the final checks passed on HEAD"
+        ).add_argument("stage", choices=list(BEGIN))
     p = sub("start-over", cmd_start_over, "print what starting over removes, discards and leaves; do it with --confirm")
     p.add_argument("--confirm", metavar="PREVIEW",
                    help="the \"preview\" ID that sy start-over printed, once the user agrees to it: reset the branch, "

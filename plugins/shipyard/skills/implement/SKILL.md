@@ -136,7 +136,7 @@ A deviation is a difference from what `plan-commits.json` says for the commit. I
 
 Run every check whose `when` is `final`. If one fails, make a fix commit for it, as **Make each commit** says. Then run the final checks again. Stop when the `fix-loop` method says to stop.
 
-When they all pass, run `sy progress --issue <n>`. Done when it reports no errors and `next` is null.
+When they all pass, or there are none, run `sy finish implement --issue <n>`. Done when `sy progress --issue <n>` prints `final_checks_passed` as true.
 
 ## 6. Stop
 

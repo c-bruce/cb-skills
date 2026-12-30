@@ -10,7 +10,7 @@ FOLDER = ".shipyard"
 ARCHIVED = ("implement", "review", "answers")  # the stage files that a start over archives
 STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
           "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop,
-          "answers": schemas.Answers, "approval": schemas.Approval}
+          "answers": schemas.Answers, "approval": schemas.Approval, "final-checks": schemas.FinalChecks}
 
 
 def issue_dir(n):
@@ -120,7 +120,8 @@ def answers(d):
 
 
 def progress(d):
-    """`sy progress` for the issue: its fork point from the base, and its commits matched to its entries and planned commits."""
+    """`sy progress` for the issue: its fork point from the base, its commits matched to its entries and planned
+    commits, and whether the final checks passed on HEAD."""
     work, plan_commits, review = load(d, "work", required=True), load(d, "plan-commits"), load(d, "review")
     planned_commits = plan_commits["commits"] if plan_commits else []
     issue = work["issue"]["number"]
@@ -128,7 +129,9 @@ def progress(d):
     prog = status.match_entries(issue, planned_commits, entries(d),
                                 git.commits(base_sha) if planned_commits else [], git.head(),
                                 review["rounds"][-1]["range"]["head_sha"] if review else None)
-    return {"base_sha": base_sha, **prog}
+    passed = load(d, "final-checks")
+    return {"base_sha": base_sha, **prog,
+            "final_checks_passed": passed is not None and passed["head_sha"] == prog["head"]}
 
 
 def stages(d, prog):

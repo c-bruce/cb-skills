@@ -5,7 +5,8 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop", "answers", "approval")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop", "answers", "approval",
+                                         "final-checks")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -321,6 +322,13 @@ class Approval:
     schema: Literal[SCHEMA["approval"]]
     by: str
     fingerprint: str
+
+
+@dataclass
+class FinalChecks:
+    """head_sha: the commit that the final checks passed on."""
+    schema: Literal[SCHEMA["final-checks"]]
+    head_sha: str
 
 
 TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),

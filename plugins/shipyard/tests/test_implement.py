@@ -1,4 +1,4 @@
-"""sy record and sy stop."""
+"""sy input implement, sy approve, sy record, sy stop and sy finish."""
 import html, json, os, re, unittest
 
 from flow_case import FIX, FlowCase, read
@@ -222,6 +222,29 @@ class Implement(FlowCase):
         self.propose()
         self.git("restore", "--staged", "a.txt")
         self.assertIn("nothing is staged", self.approve(ok=False))
+
+    def test_finish(self):
+        """Each state still has the problems of the later checks, so the error shows which check comes first."""
+        def refused():
+            return self.sy("finish", "implement", "--issue", "10", ok=False)
+        self.start()
+        self.write("other.txt", "new\n")
+        self.git("commit", "-q", "--allow-empty", "-m", "no entry", "-m", "Shipyard-Id: 10-none")
+        self.sy("stop", "--issue", "10", "--reason", "The API is gone.")
+        self.assertIn("the implementation is stopped: The API is gone.", refused())
+        self.sy("stop", "--issue", "10", "--clear")
+        self.assertIn("implement.json has no entry 10-none", refused())
+        self.git("reset", "-q", "--soft", "HEAD~1")
+        self.assertIn("C1 has no commit", refused())
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2")
+        self.assertIn("the working tree is not clean", refused())
+        os.remove(os.path.join(self.repo, "other.txt"))
+        self.assertIs(self.progress()["final_checks_passed"], False)
+        self.sy("finish", "implement", "--issue", "10")
+        self.assertIs(self.progress()["final_checks_passed"], True)
+        self.commit("by hand")
+        self.assertIs(self.progress()["final_checks_passed"], False)
 
 
 if __name__ == "__main__":
