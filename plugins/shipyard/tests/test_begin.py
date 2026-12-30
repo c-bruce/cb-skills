@@ -195,9 +195,9 @@ class FixRun(FlowBegin):
 
 class Review(FlowBegin):
     def assert_ends(self, reason):
-        """sy begin review gives the reason, and sy packet refuses with the same one."""
+        """sy begin review gives the reason, and sy input review refuses with the same one."""
         self.assertEqual(self.begin("review"), {"end": reason, "choices": []})
-        self.assertEqual(self.sy("packet", "--issue", "10", ok=False), f"shipyard: {reason}\n")
+        self.assertEqual(self.sy("input", "review", "--issue", "10", ok=False), f"shipyard: {reason}\n")
 
     def test_reasons_in_order(self):
         """Each state still has the problems of the later checks, so the reason shows which check comes first."""
@@ -220,8 +220,19 @@ class Review(FlowBegin):
         self.assert_ends("the implementation is not done: C1 has no commit")
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
-        self.assertEqual(self.begin("review"), {"end": None, "choices": []})
-        self.sy("packet", "--issue", "10")
+        self.assertEqual(self.begin("review"), {"end": None, "choices": [], "round": 1})
+        self.sy("input", "review", "--issue", "10")
+
+    def test_round(self):
+        """The round that the review will get, so the skill can tell it from an earlier one."""
+        self.start()
+        self.commit("feat: C1", "C1")
+        self.commit("feat: C2", "C2", tdd="n/a: glue")
+        self.assertEqual(self.begin("review")["round"], 1)
+        self.sy("input", "review", "--issue", "10")
+        self.assertEqual(self.begin("review")["round"], 1)  # not stored yet
+        self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
+        self.assertEqual(self.begin("review")["round"], 2)
 
     def test_error_is_not_an_end(self):
         """A stage file that sy cannot read gives no answer, so sy begin fails."""

@@ -96,7 +96,7 @@ class FlowCase(unittest.TestCase):
     def implement_and_review(self):
         self.commit("feat: C1", "C1")
         self.commit("feat: C2", "C2", tdd="n/a: glue")
-        self.sy("packet", "--issue", "10")
+        self.sy("input", "review", "--issue", "10")
         self.sy("put", "review", os.path.join(FIX, "review.json"), "--issue", "10")
 
     def commit_on_main(self):
