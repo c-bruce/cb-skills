@@ -25,11 +25,13 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `implement-1.json`, `review-1.json`, `answers-1.json`, ...: the entries, the review and the answers from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
-Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stage>-input.json` files are not stage files and have no `schema`: `sy input` makes them again from the stage files and git each time. The review is stale when HEAD is no longer the commit that its latest round reviewed.
+Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stage>-input.json` files are not stage files and have no `schema`: `sy input` makes them again each time, from the stage files, git and, for plan-commits, its draft. The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
 `implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in the order of the planned commits.
 
 `sy begin <plan-commits|implement|review> --issue <n>` prints, as JSON, whether a stage can start, and changes nothing. `end` is null, or the reason why the stage cannot start; `choices` names what the user must choose first. The other keys are what the stage's skill needs, for example `next` and `keep` for implement, or the `round` that a review will get, and they are left out when `end` is set. For a fix run, add `--fix R1 R3`, or `--fix` alone to list the open findings. The command fails only when it cannot work out the answer, for example when a stage file is corrupt.
+
+`sy input plan-commits --issue <n>` writes what the plan-commits skill reads to `plan-commits-input.json`, and prints the path: the issue, the checks, and the `spec` and `commits` to go on from. When `sy begin` gives choices, add the user's choice, for example `--choice continue`. `continue` gives what the draft has, or with no draft the stored file, `plan_again` gives only its `spec`, and `new_grill` gives neither, so that the grill starts from the issue alone. It does not change the draft.
 
 `sy input review --issue <n>` writes what the reviewer reads to `review-input.json`, deletes the draft of an earlier review, and prints the path. It makes the same checks as `sy begin review`, and fails when one fails.
 
@@ -106,6 +108,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
     - `test_start_over.py`: `sy start-over`.
+    - `test_plan_commits.py`: `sy input plan-commits`.
     - `test_implement.py`: `sy record`, `sy stop` and `sy input implement`.
     - `test_review.py`: what a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.

@@ -55,7 +55,7 @@ def findings_to_fix(review, named, fixed_since_review):
             "open": [{k: f[k] for k in ("id", "severity", "finding")} for f in chosen]}
 
 
-def implement_input(d, begun):
+def implement_input(a, d, begun):
     """What a run reads. begun: what begin gave for it. to_fix is null in a planned run. In a fix run it can be empty:
     only the final checks are left."""
     if begun["choices"]:

@@ -38,8 +38,9 @@ def cmd_begin(a):
 def cmd_input(a):
     """sy input <stage>: write what the stage reads, and print its path. Fails when the stage cannot start."""
     d = issue_dir(a.issue)
-    begun = BEGIN[a.stage](a, d)  # before locked(), which makes the folder
+    begun = BEGIN[a.stage](a, d)
+    load(d, "work", required=True)  # before locked(), which makes the folder: sy init needs a clean working tree
     path = os.path.join(d, f"{a.stage}-input.json")
     with locked(d):
-        write_json(path, INPUT[a.stage](d, begun))
+        write_json(path, INPUT[a.stage](a, d, begun))
     print(path)

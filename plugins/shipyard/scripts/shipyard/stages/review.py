@@ -37,7 +37,7 @@ def begin(a, d):
     return {"choices": [], "round": len(review["rounds"]) + 1 if review else 1}
 
 
-def review_input(d, begun):
+def review_input(a, d, begun):
     """What the reviewer reads. Deletes the draft of an earlier review: the reviewer's Write tool refuses to replace
     a file that it has not read."""
     store.remove(d, "review.draft")
