@@ -63,8 +63,7 @@ class FlowCase(unittest.TestCase):
         """Run sy record on a draft of a planned C1 entry, changed by entry."""
         draft = os.path.join(self.tmp, "entry.json")
         with open(draft, "w", encoding="utf-8") as f:
-            json.dump({"planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None,
-                       **entry}, f)
+            json.dump({"planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], **entry}, f)
         return self.sy("record", draft, "--issue", "10", *args, ok=ok).strip()
 
     def entries(self):

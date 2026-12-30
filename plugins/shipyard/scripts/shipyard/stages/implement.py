@@ -1,5 +1,5 @@
-"""Implement: whether it can start, implement.json, progress from its entries, stop.json and the answers to it, and
-starting over."""
+"""Implement: whether it can start, the user's approval of a commit, implement.json, progress from its entries,
+stop.json and the answers to it, and starting over."""
 import hashlib, json, os, secrets, string
 
 from .. import End, ShipyardError, findings, git, report, status, store
@@ -10,6 +10,7 @@ from ..store import issue_dir, load, locked, read_json
 PLANNED_RUN_CHOICES = ("carry_on", "start_over", "leave")
 FIX_RUN_CHOICES = ("restart", "leave")
 MODES = ("autonomous", "user-review")
+MESSAGE = "commit-message.draft.txt"  # the implementer commits from it
 
 
 def begin(a, d):
@@ -65,10 +66,11 @@ def findings_to_fix(review, named, fixed_since_review):
 
 def implement_input(a, d):
     """What the implementer reads. to_fix is null in a planned run. In a fix run it can be empty: only the final
-    checks are left."""
+    checks are left. Deletes an approval from an earlier run, so that the user sees that commit again."""
     run = begin(a, d)
     if run["choices"]:
         raise ShipyardError(f"the implementation is stopped: {run['stop']['reason']} The user must choose how to go on")
+    store.remove(d, "approval")
     work, plan_commits = load(d, "work"), load(d, "plan-commits")
     to_fix = None
     if a.fix:
@@ -88,23 +90,71 @@ def new_id(issue, taken):
             return f"{issue}-{suffix}"
 
 
+def user_review(d):
+    """Whether the current run is a user-review run."""
+    path = os.path.join(d, "implement-input.json")
+    return os.path.exists(path) and read_json(path)["mode"] == "user-review"
+
+
+def fingerprint(d, draft):
+    """Of all that the user approves: the staged changes, the draft entry and the commit message."""
+    path = os.path.join(d, MESSAGE)
+    if not os.path.exists(path):
+        raise ShipyardError(f"{MESSAGE} does not exist")
+    with open(path, encoding="utf-8") as f:
+        message = f.read()
+    if not message.strip():
+        raise ShipyardError(f"{MESSAGE} is empty")
+    parts = [git.staged_tree(), draft, message]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def cmd_approve(a):
+    d = issue_dir(a.issue)
+    with locked(d):
+        if not user_review(d):
+            raise ShipyardError("only a user-review run needs the user's approval")
+        draft = read_json(os.path.join(d, "implement.draft.json"))
+        check_entry(d, draft)
+        if not git.staged_files():
+            raise ShipyardError("nothing is staged")
+        store.save(d, "approval", {"by": git.user(), "fingerprint": fingerprint(d, draft)})
+
+
+def reviewer(d, draft):
+    """Who approved the commit of this draft entry, or None in an autonomous run."""
+    if not user_review(d):
+        return None
+    approval = load(d, "approval")
+    if not approval:
+        raise ShipyardError("the user has not approved this commit")
+    if approval["fingerprint"] != fingerprint(d, draft):
+        raise ShipyardError("the staged changes, the entry or the message changed since the user approved them")
+    return approval["by"]
+
+
+def check_entry(d, draft):
+    planned_commits = load(d, "plan-commits", required=True)["commits"]
+    validate_entry(draft, planned_commits, load(d, "review"), store.final_checks(load(d, "work", required=True)))
+
+
 def cmd_record(a):
     d = issue_dir(a.issue)
     draft = read_json(a.file)
     with locked(d):
-        work, planned_commits = load(d, "work", required=True), load(d, "plan-commits", required=True)["commits"]
-        validate_entry(draft, planned_commits, load(d, "review"), store.final_checks(work))
+        check_entry(d, draft)
+        entry = {**draft, "reviewed_by": reviewer(d, draft)}
         entries = store.entries(d)
         taken = [e["id"] for e in entries]
         if a.id:
             if a.id not in taken:
                 raise ShipyardError(f"no entry {a.id} in implement.json")
-            entries[taken.index(a.id)] = {"id": a.id, **draft}
+            entries[taken.index(a.id)] = {"id": a.id, **entry}
         else:
             following = store.progress(d)["next"]
             if draft["planned_commit"] and draft["planned_commit"] != following:
                 raise ShipyardError(f"{draft['planned_commit']} is not the next planned commit, which is {following or 'none'}")
-            entries.append({"id": new_id(a.issue, taken), **draft})
+            entries.append({"id": new_id(a.issue, taken), **entry})
         store.save(d, "implement", {"entries": entries})
         report.write(d)
     print(f"Shipyard-Id: {a.id or entries[-1]['id']}")
@@ -192,6 +242,8 @@ def register(sub, put, begin, input_):
     input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")
     input_["implement"].add_argument("--mode", choices=MODES, default=MODES[0],
                                      help="user-review: the user approves each commit")
+    sub("approve", cmd_approve, "the user approved the commit in progress: its staged changes, entry and message"
+        ).add_argument("stage", choices=list(BEGIN))
     p = sub("record", cmd_record, "save the entry for a commit, before you make it, and print the line for its message")
     p.add_argument("file")
     p.add_argument("--id", help="replace the entry that has this ID")

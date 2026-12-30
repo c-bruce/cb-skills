@@ -87,6 +87,19 @@ def uncommitted(*options):
     return changed, untracked
 
 
+def staged_files():
+    return run(["git", "diff", "--cached", "--name-only"]).splitlines()
+
+
+def staged_tree():
+    """The ID of the tree that a commit of the staged changes would have."""
+    return run(["git", "write-tree"])
+
+
+def user():
+    return f"{run(['git', 'config', 'user.name'])} <{run(['git', 'config', 'user.email'])}>"
+
+
 def reset_hard(sha):
     run(["git", "reset", "--hard", sha])
 

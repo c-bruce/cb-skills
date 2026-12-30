@@ -145,6 +145,84 @@ class Implement(FlowCase):
         self.commit("fix: R2", fixes=["R2"])
         self.assertEqual(self.input("--fix", "R2")["to_fix"], [])  # only the final checks are left
 
+    def propose(self, code="one", tdd="red-seen", message="feat: C1\n"):
+        """Stage a change with its draft entry and message, as the implementer does before the user reviews them."""
+        self.write("a.txt", code + "\n")
+        self.git("add", "a.txt")
+        drafts = {"implement.draft.json": json.dumps({"planned_commit": "C1", "fixes": [], "tdd": tdd,
+                                                      "deviations": []}),
+                  "commit-message.draft.txt": message}
+        for name, text in drafts.items():
+            with open(os.path.join(self.d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+
+    def approve(self, **options):
+        return self.sy("approve", "implement", "--issue", "10", **options)
+
+    def record_draft(self, *args, **options):
+        return self.sy("record", os.path.join(self.d, "implement.draft.json"), "--issue", "10", *args, **options)
+
+    def start_user_review(self):
+        """Start a user-review run, with a.txt as the file of C1."""
+        self.start()
+        plan_commits = json.loads(read(os.path.join(FIX, "plan-commits.json")))
+        plan_commits["commits"][0]["files"] = ["a.txt"]
+        draft = os.path.join(self.tmp, "plan-commits.json")
+        with open(draft, "w", encoding="utf-8") as f:
+            json.dump(plan_commits, f)
+        self.sy("put", "plan-commits", draft, "--issue", "10")
+        self.git("config", "user.name", "Jane")
+        self.git("config", "user.email", "j@x")
+        self.input("--mode", "user-review")
+
+    def test_record_needs_approval(self):
+        self.start_user_review()
+        self.propose()
+        self.assertIn("the user has not approved this commit", self.record_draft(ok=False))
+        self.approve()
+        for change in ({"code": "two"}, {"tdd": "n/a: glue"}, {"message": "feat: other\n"}):
+            with self.subTest(change=change):
+                self.propose(**change)
+                self.assertIn("changed since the user approved", self.record_draft(ok=False))
+        self.assertFalse(os.path.exists(os.path.join(self.d, "implement.json")))
+        self.propose()
+        entry_id = self.record_draft().split()[1]
+        self.propose(tdd="n/a: glue")
+        self.assertIn("changed since the user approved", self.record_draft("--id", entry_id, ok=False))
+
+    def test_reviewed_by(self):
+        self.start_user_review()
+        self.propose()
+        self.approve()
+        self.record_draft()
+        self.assertEqual(self.entries()[0]["reviewed_by"], "Jane <j@x>")
+        self.input()  # an autonomous run
+        self.assertIn("only a user-review run", self.approve(ok=False))
+        self.record_draft()
+        self.assertIsNone(self.entries()[1]["reviewed_by"])
+
+    def test_input_deletes_the_approval(self):
+        self.start_user_review()
+        self.propose()
+        self.approve()
+        # The change and its drafts stay: a new agent goes on from them, and the user sees them again.
+        self.assertEqual(self.input("--mode", "user-review")["keep"], ["a.txt"])
+        self.assertIn("the user has not approved this commit", self.record_draft(ok=False))
+        self.approve()
+        self.record_draft()
+
+    def test_approve_rejects(self):
+        self.start_user_review()
+        self.propose(message=" \n")
+        self.assertIn("commit-message.draft.txt is empty", self.approve(ok=False))
+        os.remove(os.path.join(self.d, "commit-message.draft.txt"))
+        self.assertIn("commit-message.draft.txt does not exist", self.approve(ok=False))
+        self.propose(tdd="green")
+        self.assertIn("entry.tdd", self.approve(ok=False))
+        self.propose()
+        self.git("restore", "--staged", "a.txt")
+        self.assertIn("nothing is staged", self.approve(ok=False))
+
 
 if __name__ == "__main__":
     unittest.main()

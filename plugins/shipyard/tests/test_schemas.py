@@ -49,7 +49,7 @@ class PlanCommits(unittest.TestCase):
 
 class Entry(unittest.TestCase):
     """One entry of implement.json."""
-    PLANNED = {"planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": [], "reviewed_by": None}
+    PLANNED = {"planned_commit": "C1", "fixes": [], "tdd": "red-seen", "deviations": []}
     FIX = {**PLANNED, "planned_commit": None, "fixes": ["R1", "check e2e"]}
 
     def validate(self, entry):
@@ -70,6 +70,7 @@ class Entry(unittest.TestCase):
                               ({"planned_commit": None, "fixes": ["R9"]}, "R9 is neither a finding"),
                               ({"planned_commit": None, "fixes": ["check test"]}, "check test is neither a finding in review.json nor a final check"),
                               ({"planned_commit": None, "fixes": ["R1, R2"]}, r"entry\.fixes\[0\]: .* does not match"),
+                              ({"reviewed_by": "Jane <j@x>"}, "reviewed_by is not a known key"),
                               ({"tdd": None}, "tdd may be null only"),
                               ({"planned_commit": None, "fixes": ["check e2e", "R1"], "tdd": None}, "tdd may be null only"),
                               ({"tdd": "green"}, r"entry\.tdd: 'green' does not match"),
@@ -89,7 +90,7 @@ class Entry(unittest.TestCase):
             s.validate_entry(self.FIX, fixture("plan-commits.json")["commits"], None, {"e2e"})
 
     def test_stored_file_holds_nothing_that_git_knows(self):
-        entry = {"id": "10-k7f2", **self.PLANNED}
+        entry = {"id": "10-k7f2", **self.PLANNED, "reviewed_by": None}
         stored = {"schema": "shipyard/implement@1", "entries": [entry]}
         s.load(s.Implement, stored, "implement")
         self.assertEqual([f.name for f in fields(s.Implement)], ["schema", "entries"])

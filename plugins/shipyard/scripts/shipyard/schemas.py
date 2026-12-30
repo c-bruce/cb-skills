@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Optional, Union, get_args, get_origin, ge
 
 from . import ShipyardError
 
-SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop", "answers")}
+SCHEMA = {k: f"shipyard/{k}@1" for k in ("work", "plan-commits", "implement", "review", "stop", "answers", "approval")}
 CONFIG = ".shipyard.json"
 
 RE_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -196,12 +196,12 @@ class EntryDraft:
     tdd: Optional[Annotated[str, Match(r"^(red-seen|n/a:.*\S.*)$")]] = field(
         metadata=text("red-seen | n/a: <reason> | null when it fixes only checks"))
     deviations: list[Deviation]
-    reviewed_by: Optional[str] = field(metadata=text("Name <email>, or null"))
 
 
 @dataclass
 class Entry(EntryDraft):
     id: Annotated[str, Match(r"^\d+-[a-z0-9]{4}$")]
+    reviewed_by: Optional[str]  # "Name <email>", from the user's approval
 
 
 @dataclass
@@ -313,6 +313,14 @@ class Answer:
 class Answers:
     schema: Literal[SCHEMA["answers"]]
     answers: list[Answer]
+
+
+@dataclass
+class Approval:
+    """The user's approval of the commit in progress. fingerprint: of what they approved."""
+    schema: Literal[SCHEMA["approval"]]
+    by: str
+    fingerprint: str
 
 
 TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),

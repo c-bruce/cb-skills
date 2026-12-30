@@ -13,13 +13,12 @@ class Flow(FlowCase):
         self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10", "--approved")
         self.assertEqual(self.status()["implement"], "not_started")
         self.assertEqual(self.progress()["next"], "C1")
-        self.commit("feat: C1", "C1", reviewed_by="Jane <j@x>", deviations=[
+        self.commit("feat: C1", "C1", deviations=[
             {"impact": "minor", "what": "Renamed helper.", "why": "Clearer."},
             {"impact": "flag", "what": "Changed the public API.", "why": "AC2 needs it."}])
         prog = self.progress()
         self.assertEqual(prog["next"], "C2")
         self.assertEqual([x["impact"] for x in prog["commits"][0]["deviations"]], ["minor", "flag"])
-        self.assertEqual(prog["commits"][0]["reviewed_by"], "Jane <j@x>")
         self.assertEqual(self.status()["implement"], "in_progress")
         self.sy("input", "review", "--issue", "10", ok=False)  # C2 has no commit
         # An ID with no entry is an error, and sy progress fails. test_status covers each kind.

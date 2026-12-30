@@ -10,7 +10,7 @@ FOLDER = ".shipyard"
 ARCHIVED = ("implement", "review", "answers")  # the stage files that a start over archives
 STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
           "implement": schemas.Implement, "review": schemas.Review, "stop": schemas.Stop,
-          "answers": schemas.Answers}
+          "answers": schemas.Answers, "approval": schemas.Approval}
 
 
 def issue_dir(n):
