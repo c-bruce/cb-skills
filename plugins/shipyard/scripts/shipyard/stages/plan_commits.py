@@ -5,7 +5,7 @@ from .. import ShipyardError, store
 from ..schemas import validate_plan_commits
 from ..store import load, read_json
 
-CHOICES = ("continue", "plan_again", "new_grill", "leave")
+CHOICES = ("continue", "plan_again", "new_grill", "not_now")
 
 
 def draft_state(d):

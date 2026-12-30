@@ -25,7 +25,7 @@ Ask them to choose one of `choices`, unless their request already says which:
 | `continue` | With no draft, copy `spec` and `commits` from the stored file to the draft. If the draft has `commits`, go to **Store the draft**, otherwise to **Plan the commits**. |
 | `plan_again` | Keep the draft's `spec`, or with no draft copy it from the stored file. Remove the draft's `commits`. Go to **Plan the commits**. |
 | `new_grill` | Go to **Read**. An earlier draft stays until **Write the specification to the draft** replaces it, so an abandoned grill loses nothing. |
-| `leave` | End. Change nothing. |
+| `not_now` | End. Change nothing. |
 
 ## 2. Read
 

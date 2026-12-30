@@ -29,10 +29,9 @@ If `choices` is not empty, an earlier run stopped. If `stop` names `findings` an
 
 | Choice | Do |
 |---|---|
-| `carry_on` | Do **Clear the stop**, then go on with the planned commits. |
+| `continue` | Do **Clear the stop**, then go on: with the planned commits in a planned run, with the findings to fix in a fix run. |
 | `start_over` | Do **Start over**. |
-| `restart` | Do **Clear the stop**, then go on with the findings to fix. |
-| `leave` | End. The stop stays. |
+| `not_now` | End. The stop stays. |
 
 After a stop that an earlier run left, go on with this step. After a stop in this run, go on from where you stopped, with the input that you have: `sy input` can refuse the uncommitted files of the commit in progress.
 
@@ -132,7 +131,7 @@ Stop at once if:
 
 Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with each of the findings to fix that is still open and has no fix yet. The reason then says which ones you put aside and why, which ones are in progress, and which ones you did not reach.
 
-Then do **Ask about the stop**, with the `choices` of the run: `carry_on`, `start_over` and `leave` in a planned run, `restart` and `leave` in a fix run.
+Then do **Ask about the stop**, with the `choices` of the run: `continue`, `start_over` and `not_now` in a planned run, `continue` and `not_now` in a fix run.
 
 ### Output
 

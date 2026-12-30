@@ -39,7 +39,7 @@ class Shared(unittest.TestCase):
 
     def test_skills_run_sy_begin(self):
         """Each skill runs sy begin for its own stage, and its table says what to do for exactly the choices that
-        sy can offer."""
+        sy can offer. The Stop section of implement names them too, for each kind of run."""
         self.assertEqual(set(CHOICES), set(BEGIN))
         for stage, choices in CHOICES.items():
             with open(os.path.join(PLUGIN, "skills", stage, "SKILL.md"), encoding="utf-8") as f, self.subTest(stage=stage):
@@ -48,6 +48,11 @@ class Shared(unittest.TestCase):
                 table = re.search(r"^\| Choice \| Do \|\n.*\n((?:\|.*\n)*)", text, re.M)
                 rows = re.findall(r"^\| `(\w+)` \|", table[1], re.M) if table else []
                 self.assertEqual(sorted(rows), sorted(set(choices)))
+        with open(os.path.join(PLUGIN, "skills", "implement", "SKILL.md"), encoding="utf-8") as f:
+            stop_section = re.search(r"^#### Stop\n(.*?)^### ", f.read(), re.M | re.S)[1]
+        runs = re.search(r"`choices` of the run: (.*) in a planned run, (.*) in a fix run\.", stop_section).groups()
+        self.assertEqual([tuple(re.findall(r"`(\w+)`", names)) for names in runs],
+                         [implement.PLANNED_RUN_CHOICES, implement.FIX_RUN_CHOICES])
 
     def test_no_doc_names_the_old_trailers(self):
         """The record of a commit is its entry in implement.json."""
