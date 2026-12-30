@@ -4,7 +4,7 @@ import hashlib, json, os, secrets, string
 
 from .. import End, ShipyardError, findings, git, report, status, store
 from ..schemas import validate_entry
-from ..store import issue_dir, load, locked, read_json
+from ..store import find_issue_dir, load, locked, read_json
 
 
 PLANNED_RUN_CHOICES = ("continue", "start_over", "not_now")
@@ -79,7 +79,7 @@ def new_id(issue, taken):
 
 
 def cmd_record(a):
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     draft = read_json(a.file)
     with locked(d):
         work, planned_commits = load(d, "work", required=True), load(d, "plan-commits", required=True)["commits"]
@@ -101,7 +101,7 @@ def cmd_record(a):
 
 
 def cmd_progress(a):
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     with locked(d):
         prog = store.progress(d)
         report.write(d, prog)
@@ -111,7 +111,7 @@ def cmd_progress(a):
 
 
 def cmd_stop(a):
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     with locked(d):
         planned_commits = load(d, "plan-commits", required=True)["commits"]
         if a.clear:
@@ -147,7 +147,7 @@ def clear_stop(d, answer):
 
 def cmd_start_over(a):
     """Reset to just before the first commit with an ID of the issue. Commits made by hand before it stay."""
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     work = load(d, "work", required=True)
     issue = work["issue"]["number"]
     base_sha = git.fork_point(work["base"], issue)

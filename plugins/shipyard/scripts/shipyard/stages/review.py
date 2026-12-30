@@ -3,7 +3,7 @@ import os
 
 from .. import End, ShipyardError, findings, git, report, store
 from ..schemas import validate_review, validate_round
-from ..store import issue_dir, load, locked, read_json
+from ..store import find_issue_dir, load, locked, read_json
 
 
 def earlier(review, prog):
@@ -73,7 +73,7 @@ def put_review(d, data):
 
 
 def cmd_resolve(a):
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     with locked(d):
         review = load(d, "review", required=True)
         store.save(d, "review", findings.resolve(review, a.finding, "accepted" if a.accepted else "open", a.reason))

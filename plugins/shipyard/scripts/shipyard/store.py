@@ -12,8 +12,8 @@ STORED = {"work": schemas.Work, "plan-commits": schemas.PlanCommits,
           "answers": schemas.Answers}
 
 
-def issue_dir(n):
-    return os.path.join(git.repo_root(), FOLDER, str(n))
+def find_issue_dir(issue):
+    return os.path.join(git.repo_root(), FOLDER, str(issue))
 
 
 @contextmanager

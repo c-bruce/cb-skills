@@ -3,7 +3,7 @@ import os
 
 from .. import ShipyardError, report, store
 from ..schemas import validate_plan_commits
-from ..store import issue_dir, load, locked, read_json
+from ..store import find_issue_dir, load, locked, read_json
 
 CHOICES = ("continue", "plan_again", "new_grill", "not_now")
 
@@ -54,7 +54,7 @@ def put_plan_commits(d, data):
 
 def cmd_approve(a):
     """Record that the user approved the stored file."""
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     load(d, "work", required=True)  # before locked(), which makes the folder: sy init needs a clean working tree
     with locked(d):
         store.save(d, a.kind, {**load(d, a.kind, required=True), "approved": True})

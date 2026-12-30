@@ -6,7 +6,7 @@ also checks its input, so both parsers need the options that it reads."""
 import json, os
 
 from .. import End, report
-from ..store import issue_dir, load, locked, read_json, write_json
+from ..store import find_issue_dir, load, locked, read_json, write_json
 from . import implement, plan_commits, review, setup
 
 MODULES = (setup, plan_commits, implement, review)
@@ -17,7 +17,7 @@ INPUT = {stage: fn for m in MODULES for stage, fn in getattr(m, "INPUT", {}).ite
 
 def cmd_put(a):
     """sy put <kind> <file>: validate a draft and store it as a stage file."""
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     data = read_json(a.file)
     with locked(d):
         load(d, "work", required=True)
@@ -29,7 +29,7 @@ def cmd_put(a):
 def cmd_begin(a):
     """sy begin <stage>: print whether the stage can start. Takes no lock, because locked() makes the issue folder."""
     try:
-        out = {"end": None, **BEGIN[a.stage](a, issue_dir(a.issue))}
+        out = {"end": None, **BEGIN[a.stage](a, find_issue_dir(a.issue))}
     except End as ex:
         out = {"end": str(ex), "choices": []}
     print(json.dumps(out, indent=2))
@@ -37,7 +37,7 @@ def cmd_begin(a):
 
 def cmd_input(a):
     """sy input <stage>: write what the stage reads, and print its path. Fails when the stage cannot start."""
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     begun = BEGIN[a.stage](a, d)
     load(d, "work", required=True)  # before locked(), which makes the folder: sy init needs a clean working tree
     path = os.path.join(d, f"{a.stage}-input.json")

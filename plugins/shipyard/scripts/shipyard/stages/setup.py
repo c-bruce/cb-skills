@@ -3,11 +3,11 @@ import json, os, pathlib
 
 from .. import ShipyardError, git, report, store
 from ..schemas import CONFIG, RE_REPO, TEMPLATES, parse_checks, safe_url, slug
-from ..store import issue_dir, load, locked
+from ..store import find_issue_dir, load, locked
 
 
 def cmd_init(a):
-    root, d = git.repo_root(), issue_dir(a.issue)
+    root, d = git.repo_root(), find_issue_dir(a.issue)
     if os.path.exists(os.path.join(d, "work.json")) and not a.force:
         print(os.path.join(d, "work.json"))
         return
@@ -37,7 +37,7 @@ def cmd_init(a):
 
 
 def cmd_status(a):
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     stop = load(d, "stop")
     out = {k: {"state": st} for k, _, st, _ in store.stages(d, store.progress(d))}
     if stop:
@@ -46,7 +46,7 @@ def cmd_status(a):
 
 
 def cmd_render(a):
-    d = issue_dir(a.issue)
+    d = find_issue_dir(a.issue)
     load(d, "work", required=True)
     print(pathlib.Path(report.write(d)).resolve().as_uri())
 
