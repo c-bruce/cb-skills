@@ -32,8 +32,8 @@ def merge(stored, answer, commit_range):
 
 
 def resolve(review, finding_id, state, note):
-    """Return the review with the user's decision on finding finding_id: "accepted" (an open finding, with a
-    reason) or "open" (reopen an accepted finding)."""
+    """Return the review with the user's decision on finding_id: "accepted" (an open finding, with a reason) or
+    "open" (reopen an accepted finding)."""
     review = copy.deepcopy(review)
     finding = next((x for x in review["findings"] if x["id"] == finding_id), None)
     if not finding:
