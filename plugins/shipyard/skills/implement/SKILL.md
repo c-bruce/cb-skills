@@ -27,7 +27,7 @@ If `choices` is not empty, an earlier run stopped. If `stop` names `findings` an
 |---|---|
 | `carry_on` | Do **Clear the stop**, then go on with the planned commits. |
 | `start_over` | Do **Start over**. |
-| `restart` | Do **Clear the stop**, then go on with the findings of the run, without the ones that the user accepted. If none is left, go on without `--fix`: only the final checks are left. |
+| `restart` | Do **Clear the stop**, then go on with the findings of the run and each one that the user said to fix anyway, without the ones that they accepted. If none is left, go on without `--fix`: only the final checks are left. |
 | `leave` | End. The stop stays. |
 
 After a stop that an earlier run left, go on with this step. After a stop in this run, go on from where you stopped, with the input that you have: `sy input` can refuse the uncommitted files of the commit in progress.
