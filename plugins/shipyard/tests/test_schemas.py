@@ -37,6 +37,8 @@ class PlanCommits(unittest.TestCase):
                               (lambda p: p["spec"]["acceptance"][0].update(id="X1"), r"spec\.acceptance\[0\]\.id: 'X1' does not match"),
                               (lambda p: p["spec"]["acceptance"][0].pop("test"), r"spec\.acceptance\[0\] is missing: test"),
                               (lambda p: p["spec"].update(notes="x"), r"spec\.notes is not a known key"),
+                              (lambda p: p["spec"]["decisions"][0].update(rationale="x"),
+                               r"spec\.decisions\[0\]\.rationale is not a known key"),
                               (lambda p: p.pop("commits"), "plan-commits is missing: commits"),
                               (lambda p: p.update(commits=[]), "one or more commits"),
                               (lambda p: p["commits"][0].update(tdd="maybe"), r"commits\[0\]\.tdd: 'maybe' does not match"),

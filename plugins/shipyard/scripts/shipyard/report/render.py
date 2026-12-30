@@ -121,7 +121,7 @@ def specification(spec):
         return o + [not_yet("Plan commits")]
     o.append(f'<div class="card"><b>Outcome</b><div>{e(spec["outcome"])}</div></div>')
     o.append(table(["ID", "Decision", "Why", "Rejected"], [
-        [f"<span class='sid'>{e(x['id'])}</span>", e(x["decision"]), f"<span class='mute'>{e(x['rationale'])}</span>",
+        [f"<span class='sid'>{e(x['id'])}</span>", e(x["decision"]), f"<span class='mute'>{e(x['why'])}</span>",
          f"<span class='mute'>{e(x['rejected'] or '—')}</span>"] for x in spec["decisions"]]))
     return o
 

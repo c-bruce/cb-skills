@@ -39,7 +39,7 @@ A new grill starts the tree from the issue alone: do not read the draft or the s
 Read `grilling.md` in this skill's folder, and grill the user as it says. The issue is the root of the design tree. Shipyard adds two rules:
 
 - **Required branches.** The tree must settle every field of `spec` in `sy template plan-commits`: the outcome, each decision, each acceptance criterion with the test that proves it, what is out of scope, and the risks. The frontier is not empty while any of them is open.
-- **Rejected alternatives.** When the user chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the rationale for the choice.
+- **Rejected alternatives.** When the user chooses an answer other than your recommendation, or an option you offered goes unchosen, record it as a rejected alternative of that decision, beside the `why` of the choice.
 
 Done when the frontier is empty. Go on to **Write the specification to the draft** without asking the user to confirm it: the user approves the specification together with the planned commits in **Summary and approval**.
 
