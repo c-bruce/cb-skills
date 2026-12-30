@@ -48,7 +48,7 @@ class PlanCommits(FlowBegin):
         self.sy("init", "--issue", "10", "--check", "test=make test")
         plan_commits = json.loads(read(os.path.join(FIX, "plan-commits.json")))
         only_spec = {"spec": plan_commits["spec"]}
-        again = ["plan_again", "new_grill", "leave"]
+        again = ["plan_again", "new_grill", "not_now"]
         for draft, stored, choices in [(None, None, []),
                                        ("spec", None, ["continue", *again]),
                                        ("commits", None, ["continue", *again]),
