@@ -130,7 +130,7 @@ Stop at once if:
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 
-Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with each of the findings to fix that has no fix yet. The reason then says which ones you put aside and why, which ones are in progress, and which ones you did not reach.
+Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with each of the findings to fix that is still open and has no fix yet. The reason then says which ones you put aside and why, which ones are in progress, and which ones you did not reach.
 
 Then do **Ask about the stop**, with the `choices` of the run: `carry_on`, `start_over` and `leave` in a planned run, `restart` and `leave` in a fix run.
 
