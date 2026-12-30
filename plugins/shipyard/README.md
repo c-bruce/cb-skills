@@ -25,7 +25,7 @@ Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/e
 - `implement-1.json`, `review-1.json`, `answers-1.json`, ...: the entries, the review and the answers from before each start over, under one number. Written by `sy start-over`.
 - `report.html`: made again after each change.
 
-Each stage file has `schema` (for example `shipyard/plan-commits@1`). The review is stale when HEAD is no longer the commit that its latest round reviewed.
+Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stage>-input.json` files are not stage files and have no `schema`: `sy input` makes them again from the stage files and git each time. The review is stale when HEAD is no longer the commit that its latest round reviewed.
 
 `implement.json` has one entry for each commit that implement makes: `planned_commit` or `fixes`, `tdd`, `deviations` and `reviewed_by`. `sy record <draft> --issue <n>` checks an entry before the commit, saves it, and prints the line for the commit message, for example `Shipyard-Id: 12-k7f2`. With `--id 12-k7f2` it replaces that entry. Changing an entry does not make the review stale. The file holds nothing that git knows, such as a SHA, so an amend, a rebase or a squash cannot put it out of date. The exception is `git merge --squash` onto the issue branch: its default message indents the ID lines, so `sy` lists the commit as made by hand, and puts the newest commit first. Before you commit, write the ID lines without the indent, in the order of the planned commits.
 
