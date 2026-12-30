@@ -24,7 +24,7 @@ Use each term only with the meaning given here.
 - **commit made by hand**: a commit with no ID of the issue. It has no entry, and `sy progress` lists it in `by_hand`.
 - **fix run**: a run of implement that makes fix commits for the findings that the user names, in place of the planned commits. Its mode (`autonomous` or `user-review`) works as in a planned run.
 - **end**: the reason why a stage cannot start, or null when it can. `sy begin` gives it, from the first check that fails.
-- **choice**: one way to go on when an earlier run stopped or left something. `sy begin` says which choices the user has, and the skill says what each one does.
+- **choice**: one way to go on when a run stopped, or an earlier run left something. `sy begin` says which choices the user has, or the skill does for a stop in the current run. The skill says what each one does.
 - **stop**: the reason why implement cannot go on without the user, with its planned commit or findings, in `stop.json`.
 - **answer**: what the user said about a stop. `sy stop --clear --answer` moves the stop to `answers.json` with it, and `sy input implement` gives it to later runs.
 - **stage file**: one JSON file in `.shipyard/<n>/`, for example `plan-commits.json`. Each stage file has one owner.
