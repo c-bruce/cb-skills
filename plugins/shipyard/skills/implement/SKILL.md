@@ -27,7 +27,7 @@ If `choices` is not empty, an earlier run stopped. If `stop` names `findings` an
 |---|---|
 | `carry_on` | Do **Clear the stop**, then go on with the planned commits. |
 | `start_over` | Do **Start over**. |
-| `restart` | Do **Clear the stop**, then go on with the findings of the run and each one that the user said to fix anyway, without the ones that they accepted. If none is left, go on without `--fix`: only the final checks are left. |
+| `restart` | Do **Clear the stop**, then go on with the findings of the run and the ones that the stop names, without the ones that the user accepted. If none is left, go on without `--fix`: only the final checks are left. |
 | `leave` | End. The stop stays. |
 
 After a stop that an earlier run left, go on with this step. After a stop in this run, go on from where you stopped, with the input that you have: `sy input` can refuse the uncommitted files of the commit in progress.
@@ -126,7 +126,7 @@ Stop at once if:
 - a check still fails when the `fix-loop` method says to stop;
 - a file that you did not change has changed while you work.
 
-Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with each finding that you put aside and each one in progress. The reason then says why for each, and which other findings have no fix yet.
+Run `sy stop --issue <n> [--commit <C> | --finding <R> ...] --reason "<what happened. The choice that the user must make.>"`. Give `--commit` when a planned commit is in progress, and neither when the commit fixes a failed check. In a fix run, give `--finding` with every finding of the run that has no fix yet. The reason then says which ones you put aside and why, which ones are in progress, and which ones you did not reach.
 
 Then do **Ask about the stop**, with the `choices` of the run: `carry_on`, `start_over` and `leave` in a planned run, `restart` and `leave` in a fix run.
 
