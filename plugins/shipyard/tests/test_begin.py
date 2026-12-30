@@ -57,8 +57,9 @@ class PlanCommits(FlowBegin):
                                        ("spec", "approved", ["continue", *again])]:
             with self.subTest(draft=draft, stored=stored):
                 if stored:
-                    self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10",
-                            *(["--approved"] if stored == "approved" else []))
+                    self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+                if stored == "approved":
+                    self.sy("approve", "plan-commits", "--issue", "10")
                 if draft:
                     self.write_draft(json.dumps(plan_commits if draft == "commits" else only_spec))
                 self.assertEqual(self.begin("plan-commits"),

@@ -1,4 +1,4 @@
-"""sy input plan-commits and sy approve plan-commits."""
+"""sy input, sy put and sy approve for plan-commits."""
 import json, os, unittest
 
 from flow_case import FIX, FlowCase, read
@@ -48,7 +48,8 @@ class PlanCommits(FlowCase):
         for choice in ("continue", "plan_again", "new_grill"):
             with self.subTest(choice=choice):
                 self.assertIn(f"{choice} is not a choice now", self.input("--choice", choice, ok=False))
-        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10", "--approved")
+        self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+        self.sy("approve", "plan-commits", "--issue", "10")
         self.assertIn("the user must choose how to go on: plan_again, new_grill, not_now", self.input(ok=False))
         self.assertIn("continue is not a choice now", self.input("--choice", "continue", ok=False))
         self.assertIn("invalid choice: 'not_now'", self.input("--choice", "not_now", ok=False))
@@ -65,6 +66,15 @@ class PlanCommits(FlowCase):
             self.sy(*approve)
             self.assertEqual(json.loads(read(os.path.join(self.d, "plan-commits.json"))), {**stored, "approved": True})
         self.assertIn("The user approved the specification", read(os.path.join(self.d, "report.html")))
+
+    def test_put_removes_approval(self):
+        put = ("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
+        self.sy("init", "--issue", "10", "--check", "test=make test")
+        for _ in range(2):  # a first time, then over an approved file
+            self.sy(*put)
+            self.assertIs(json.loads(read(os.path.join(self.d, "plan-commits.json")))["approved"], False)
+            self.sy("approve", "plan-commits", "--issue", "10")
+        self.assertIn("unrecognized arguments: --approved", self.sy(*put, "--approved", ok=False))
 
 
 if __name__ == "__main__":

@@ -53,7 +53,7 @@ def review_input(a, d, begun):
                 "extra": prog["extra"], "by_hand": prog["by_hand"], "merges": prog["merges"]}}
 
 
-def put_review(a, d, data):
+def put_review(d, data):
     inp = read_json(os.path.join(d, "review-input.json"))
     h = git.head()
     if h != inp["range"]["head_sha"]:
@@ -85,7 +85,7 @@ BEGIN = {"review": begin}
 INPUT = {"review": review_input}
 
 
-def register(sub, put, begin, input_):
+def register(sub, begin, input_):
     p = sub("resolve", cmd_resolve, "the user's decision on a finding: --accepted with --reason, or --reopen")
     p.add_argument("finding", help="the finding's ID, for example R2")
     how = p.add_mutually_exclusive_group(required=True)

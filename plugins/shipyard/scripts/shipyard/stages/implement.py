@@ -174,7 +174,7 @@ BEGIN = {"implement": begin}
 INPUT = {"implement": implement_input}
 
 
-def register(sub, put, begin, input_):
+def register(sub, begin, input_):
     begin["implement"].add_argument("--fix", nargs="*", metavar="FINDING",
                                     help="a fix run of these findings, for example R1 R3; with none, list the open ones")
     input_["implement"].add_argument("--fix", nargs="+", metavar="FINDING", help="a fix run of these findings")

@@ -110,7 +110,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
     - `test_start_over.py`: `sy start-over`.
-    - `test_plan_commits.py`: `sy input plan-commits` and `sy approve`.
+    - `test_plan_commits.py`: `sy input` and `sy approve` for plan-commits, and that `sy put` removes an approval.
     - `test_implement.py`: `sy record`, `sy stop` and `sy input implement`.
     - `test_review.py`: what a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.

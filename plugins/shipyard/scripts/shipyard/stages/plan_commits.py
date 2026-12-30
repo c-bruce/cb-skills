@@ -47,9 +47,9 @@ def plan_commits_input(a, d, begun):
     return {"issue": work["issue"], "checks": work["checks"], "spec": kept.get("spec"), "commits": commits or None}
 
 
-def put_plan_commits(a, d, data):
+def put_plan_commits(d, data):
     validate_plan_commits(data)
-    store.save(d, "plan-commits", {**data, "approved": a.approved})
+    store.save(d, "plan-commits", {**data, "approved": False})
 
 
 def cmd_approve(a):
@@ -66,8 +66,7 @@ BEGIN = {"plan-commits": begin}
 INPUT = {"plan-commits": plan_commits_input}
 
 
-def register(sub, put, begin, input_):
-    put.add_argument("--approved", action="store_true", help="plan-commits only: the user approved it")
+def register(sub, begin, input_):
     input_["plan-commits"].add_argument("--choice", choices=[c for c in CHOICES if c != "not_now"],
                                         help="what the user chose, when sy begin gives choices")
     sub("approve", cmd_approve, "record that the user approved the stored file").add_argument(
