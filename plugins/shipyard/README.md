@@ -80,7 +80,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   2. **Do the job:** a stage agent does it, or the skill itself in the main session.
   3. **Summary:** show it from the stored state.
   4. **Act on the user's response:** through `sy`.
-- `agents/` holds the stage agents. Each does the job of one stage, and follows one pattern. **Agents store their work, skills record the user's decisions.**
+- `agents/` holds the stage agents. Each does the job of one stage, and follows one pattern. **Agents store their work, skills record what the user decides.**
   - The agent file is the whole prompt. It finds the plugin through `${CLAUDE_PLUGIN_ROOT}`, and has these sections, then its methods:
     - **Input:** run `sy input <stage>`, and what its fields mean.
     - **Job:** the steps, and the methods that they use.
