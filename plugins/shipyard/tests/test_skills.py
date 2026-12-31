@@ -1,11 +1,13 @@
 """The steps of each in-session stage's skill and the sections of its job, and how the summary of every skill ends."""
+import glob
 import os
 import re
 import unittest
 
 PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 IN_SESSION = ["plan-commits", "implement"]
-SKILLS = [*IN_SESSION, "review"]
+SKILLS = sorted(os.path.basename(os.path.dirname(file))
+                for file in glob.glob(os.path.join(PLUGIN, "skills", "*", "SKILL.md")))
 STEPS = ["1. Begin", "2. Do the job", "3. Summary", "4. Record the user's decisions"]
 SECTIONS = ["Input", "Job", "Output"]
 
