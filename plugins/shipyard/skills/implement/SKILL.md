@@ -7,7 +7,9 @@ description: "Shipyard: implement the planned commits in .shipyard/<n>/plan-comm
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `plan-commits.json`. In a fix run, also every planned commit and `review.json`.
+**Issue:** an issue number, for example `/shipyard:implement #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user.
+
+**Needs:** `plan-commits.json`. In a fix run, also every planned commit and `review.json`.
 
 **Output:** commits on the issue branch, each with an entry in `implement.json`.
 

@@ -1,5 +1,5 @@
-"""The steps of every skill and of the README, the links to them, the sections of the job in each in-session stage's
-skill, and how the summary of every skill ends."""
+"""How every skill opens, the steps of every skill and of the README, the links to them, the sections of the job in each
+in-session stage's skill, and how the summary of every skill ends."""
 import glob
 import os
 import re
@@ -10,6 +10,7 @@ from plugin_files import PLUGIN, read
 IN_SESSION = ["plan-commits", "implement"]
 SKILLS = sorted(os.path.basename(os.path.dirname(file))
                 for file in glob.glob(os.path.join(PLUGIN, "skills", "*", "SKILL.md")))
+OPENING = ["Issue", "Needs", "Output"]
 STEPS = ["1. Begin", "2. Do the job", "3. Summary", "4. Act on the user's response"]
 SECTIONS = ["Input", "Job", "Output"]
 HEADING = re.compile(r"^#+ (?:\d+\. )?(.+)$", re.M)
@@ -27,6 +28,19 @@ def read_steps(stage):
 
 
 class Skills(unittest.TestCase):
+    def test_opening(self):
+        """After the paragraph that names the shared files, each label starts a paragraph of its own. More labels can
+        follow."""
+        for stage in SKILLS:
+            with self.subTest(stage=stage):
+                opening = read("skills", stage, "SKILL.md").split("\n# ", 1)[1].split("\n## ", 1)[0]
+                _title, _shared_files, *paragraphs = opening.split("\n\n")
+                first_labels = [re.findall(r"\*\*(\w+):\*\*", paragraph) for paragraph in paragraphs[:len(OPENING)]]
+                self.assertEqual(first_labels, [[label] for label in OPENING])
+                for label, paragraph in zip(OPENING, paragraphs):
+                    self.assertTrue(paragraph.startswith(f"**{label}:** "), paragraph)
+                self.assertNotIn("**Input:**", opening)
+
     def test_steps(self):
         """Only the skill of an in-session stage has methods: a stage agent has its own."""
         for stage in SKILLS:

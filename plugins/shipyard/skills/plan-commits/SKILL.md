@@ -7,7 +7,11 @@ description: "Shipyard: grill the user about a GitHub issue, then plan its commi
 
 `<plugin root>` is `../..` from this skill's base directory. Read `<plugin root>/shared/terms.md` and `<plugin root>/shared/rules.md` first.
 
-**Input:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** the GitHub issue. **Output:** `plan-commits.json`, with the specification in `spec` and the planned commits in `commits`.
+**Issue:** an issue number, for example `/shipyard:plan-commits #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user.
+
+**Needs:** the GitHub issue.
+
+**Output:** `plan-commits.json`, with the specification in `spec` and the planned commits in `commits`.
 
 ## 1. Begin
 
