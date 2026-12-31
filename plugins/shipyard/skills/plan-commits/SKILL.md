@@ -38,17 +38,17 @@ Run `sy input plan-commits --issue <n>`. When the user made a choice in **Begin*
 - `issue`: its `number`, `title` and `url`. Read the issue with `gh issue view <number> --json title,body,comments`.
 - `checks`: each check has a `name`, a `cmd` and a `when` (`commit` or `final`).
 - `spec`: the specification to go on from, or null when the grill must set it.
-- `commits`: the planned commits to go on from, or null when you must plan them.
+- `planned_commits`: the planned commits to go on from, or null when you must plan them.
 
 ### Job
 
 Start with what the input has:
 
-| `spec` | `commits` | Do |
+| `spec` | `planned_commits` | Do |
 |---|---|---|
 | null | null | Do each step below. |
 | yes | null | Remove `commits` from the draft, or with no draft write one with `spec`. Go to **Plan the commits**. |
-| yes | yes | With no draft, write one with both. Go to **Output**. |
+| yes | yes | With no draft, write one with both: `planned_commits` goes in the draft as `commits`. Go to **Output**. |
 
 The draft is `.shipyard/<n>/plan-commits.draft.json`, in the format that `sy template plan-commits` prints.
 

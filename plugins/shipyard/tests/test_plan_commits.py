@@ -24,10 +24,11 @@ class PlanCommits(FlowCase):
         spec, commits = self.fixture["spec"], self.fixture["commits"]
         drafted = {**spec, "outcome": "From the draft."}
 
-        def check(choice, spec, commits):
+        def check(choice, spec, planned_commits):
             with self.subTest(choice=choice):
                 self.assertEqual(self.input(*(["--choice", choice] if choice else [])),
-                                 {"issue": work["issue"], "checks": work["checks"], "spec": spec, "commits": commits})
+                                 {"issue": work["issue"], "checks": work["checks"], "spec": spec,
+                                  "planned_commits": planned_commits})
         check(None, None, None)  # a first run
         self.sy("put", "plan-commits", os.path.join(FIX, "plan-commits.json"), "--issue", "10")
         check("continue", spec, commits)

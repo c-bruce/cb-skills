@@ -34,8 +34,8 @@ def begin(args, issue_dir):
 
 
 def plan_commits_input(args, issue_dir, begun):
-    """What the skill reads. spec and commits are what the user's choice keeps from the draft, or with no draft from
-    the stored file. They are null for what the run must still make."""
+    """What the skill reads. spec and planned_commits are what the user's choice keeps from the draft, or with no
+    draft from the stored file. They are null for what the run must still make."""
     choices = begun["choices"]
     if args.choice and args.choice not in choices:
         raise ShipyardError(f"{args.choice} is not a choice now; sy begin plan-commits gives the choices")
@@ -43,8 +43,9 @@ def plan_commits_input(args, issue_dir, begun):
         raise ShipyardError(f"an earlier run left something, and the user must choose how to go on: {', '.join(choices)}")
     work = load(issue_dir, "work", required=True)
     kept = {} if args.choice in (None, "new_grill") else load_draft(issue_dir) or load(issue_dir, "plan-commits")
-    commits = kept.get("commits") if args.choice == "continue" else None
-    return {"issue": work["issue"], "checks": work["checks"], "spec": kept.get("spec"), "commits": commits or None}
+    planned_commits = kept.get("commits") if args.choice == "continue" else None
+    return {"issue": work["issue"], "checks": work["checks"], "spec": kept.get("spec"),
+            "planned_commits": planned_commits or None}
 
 
 def put_plan_commits(issue_dir, data):
