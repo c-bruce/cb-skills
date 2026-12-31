@@ -207,7 +207,7 @@ List the fixes of failed checks last, in the order they were made. Leave out **F
 
 Done when every commit and every flagged deviation is in the summary.
 
-## 4. Record the user's decisions
+## 4. Act on the user's response
 
 ### Clear the stop
 

@@ -5,16 +5,11 @@ import os
 import re
 import unittest
 
+from plugin_files import PLUGIN, read
 from test_shared import READ_FIRST
 
-PLUGIN = os.path.join(os.path.dirname(__file__), "..")
 SKILLS = {"reviewer": "review"}  # each stage agent, and the skill that starts it
 SECTIONS = ["Input", "Job", "Output", "Report"]
-
-
-def read(*path):
-    with open(os.path.join(PLUGIN, *path), encoding="utf-8") as f:
-        return f.read()
 
 
 class Agents(unittest.TestCase):
