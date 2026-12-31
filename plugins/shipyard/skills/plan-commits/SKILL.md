@@ -108,9 +108,16 @@ Show this summary of `plan-commits.json` as Markdown, outside any code block, wi
   - *Covers:* D1 · AC1
 - **C2** <title>
   - ...
+
+The report also has the reasoning for each decision and commit.
+
+The report is at:
+<where the report is>
 ```
 
 Leave out each section that would be empty.
+
+Done when the outcome, every decision, every rejected alternative, every criterion with its test, every out-of-scope item, every risk and every commit is in the summary.
 
 ## 4. Record the user's decisions
 
@@ -118,7 +125,7 @@ If the user asked for no approval, do only **End**: the stored file stays not ap
 
 1. **Change.** If a change alters the outcome, a decision, a criterion, what is out of scope or a risk, reopen that branch as **Grill** says, then go on from **Write the specification to the draft**. That removes the commits planned for the old specification, so an interrupted run cannot go on with them. After any other change, update the draft and go on from **Output**.
 2. **Approval.** When the user approves the summary without changes, run `sy approve plan-commits --issue <n>`.
-3. **End.** Delete the draft. Tell the user that `plan-commits.json` is stored, whether it is approved, and where the report is.
+3. **End.** Delete the draft. Tell the user that `plan-commits.json` is stored, and whether it is approved.
 
 ## Methods
 

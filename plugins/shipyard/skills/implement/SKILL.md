@@ -203,7 +203,9 @@ In a fix run, show only the commits that this run made, and change these parts:
 | Each fix of findings | `` `<short sha>` <subject> ``, then `*Fixes:* R1 · R3` and `*TDD:* red-seen` below it |
 | Before the report | ``Run `/shipyard:review #12` for the next round: it checks each fix.`` |
 
-List the fixes of failed checks last, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each part that would be empty. Done when every commit and every flagged deviation is in the summary.
+List the fixes of failed checks last, in the order they were made. Leave out **Flagged for you** when no deviation is `flag`, and each part that would be empty.
+
+Done when every commit and every flagged deviation is in the summary.
 
 ## 4. Record the user's decisions
 
