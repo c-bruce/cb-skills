@@ -75,7 +75,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   skill. The skill has only what to do for each choice.
 - The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill and stage agent reads first, `setup.md`, the setup for an issue, and `start-agent.md`, how a skill starts or resumes a stage agent. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
-- Every skill opens with **Issue**, **Needs** and **Output**, in that order, each in its own paragraph. Other labels, such as implement's **Mode**, come after them.
+- Every skill opens with **Issue**, **Needs** and **Output**, in that order, each in its own paragraph, with no other bold text in it. Other labels, such as implement's **Mode**, come after them.
 - Every skill has the same four steps:
   1. **Begin:** check with `sy begin`.
   2. **Do the job:** a stage agent does it, or the skill itself in the main session.
