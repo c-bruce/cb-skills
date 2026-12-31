@@ -15,7 +15,6 @@ STEPS = ["1. Begin", "2. Do the job", "3. Summary", "4. Act on the user's respon
 SECTIONS = ["Input", "Job", "Output"]
 HEADING = re.compile(r"^#+ (?:\d+\. )?(.+)$", re.M)
 LABEL = re.compile(r"^ *(?:\d+\. |- )?\*\*(.+?)[.:]?\*\*", re.M)  # starts a line, for example "3. **Refactor.**"
-OPENING_LABEL = re.compile(r"\*\*([^*]+):\*\*")  # anywhere in a line, for example "**Output:**"
 ROW = re.compile(r"^\| \*\*(.+?)\*\* \|", re.M)
 BOLD = re.compile(r"\*\*(.+?)\*\*")
 CODE = re.compile(r"^(`{3,})\w*\n.*?^\1\n|(`+)[^\n]+?\2", re.M | re.S)
@@ -30,14 +29,14 @@ def read_steps(stage):
 
 class Skills(unittest.TestCase):
     def test_opening(self):
-        """After the paragraph that names the shared files, each label starts a paragraph of its own. More labels can
-        follow."""
+        """After the paragraph that names the shared files, each label starts a paragraph of its own, with no other bold
+        text in it. More labels can follow."""
         for stage in SKILLS:
             with self.subTest(stage=stage):
                 opening = read("skills", stage, "SKILL.md").split("\n# ", 1)[1].split("\n## ", 1)[0]
                 _title, _shared_files, *paragraphs = opening.split("\n\n")
-                first_labels = [OPENING_LABEL.findall(paragraph) for paragraph in paragraphs[:len(OPENING)]]
-                self.assertEqual(first_labels, [[label] for label in OPENING])
+                bold = [BOLD.findall(paragraph) for paragraph in paragraphs[:len(OPENING)]]
+                self.assertEqual(bold, [[f"{label}:"] for label in OPENING])
                 for label, paragraph in zip(OPENING, paragraphs):
                     self.assertTrue(paragraph.startswith(f"**{label}:** "), paragraph)
                 self.assertNotIn("**Input:**", opening)
