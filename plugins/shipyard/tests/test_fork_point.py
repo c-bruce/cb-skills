@@ -35,7 +35,7 @@ class ForkPoint(FlowCase):
         self.assertEqual(self.status()["review"], "stale")
         self.assertEqual(self.review_range(), ["a.txt"])
         inp = json.loads(read(os.path.join(self.d, "review-input.json")))
-        self.assertEqual(inp["implementation"]["merges"], [merge])
+        self.assertEqual(inp["progress"]["merges"], [merge])
 
     def test_branch_merged_into_base(self):
         """As after a pull request is merged and fetched: the base then contains HEAD."""

@@ -18,7 +18,7 @@ class CommitIds(FlowCase):
         self.assertEqual(self.status()["implement"], "not_started")
         self.implement_and_review()
         inp = json.loads(read(os.path.join(self.d, "review-input.json")))
-        self.assertEqual(inp["implementation"]["by_hand"], by_hand)
+        self.assertEqual(inp["progress"]["by_hand"], by_hand)
         self.assertIn("By hand", read(os.path.join(self.d, "report.html")))
 
     def test_text_after_the_id_line(self):
