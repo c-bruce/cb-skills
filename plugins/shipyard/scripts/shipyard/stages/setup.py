@@ -29,6 +29,7 @@ def cmd_init(args):
         git.switch_new(branch)
     git.fetch(base)
     git.fork_point(base, issue["number"])  # stop before work.json exists when there is none
+    os.makedirs(issue_dir, exist_ok=True)
     with locked(issue_dir):
         store.save(issue_dir, "work", {"issue": {"number": issue["number"], "title": issue["title"],
                                                  "url": safe_url(issue["url"]), "repo": repo},

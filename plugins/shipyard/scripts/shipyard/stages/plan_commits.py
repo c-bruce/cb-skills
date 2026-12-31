@@ -41,7 +41,7 @@ def plan_commits_input(args, issue_dir, begun):
         raise ShipyardError(f"{args.choice} is not a choice now; sy begin plan-commits gives the choices")
     if choices and not args.choice:
         raise ShipyardError(f"an earlier run left something, and the user must choose how to go on: {', '.join(choices)}")
-    work = load(issue_dir, "work")
+    work = load(issue_dir, "work", required=True)
     kept = {} if args.choice in (None, "new_grill") else load_draft(issue_dir) or load(issue_dir, "plan-commits")
     commits = kept.get("commits") if args.choice == "continue" else None
     return {"issue": work["issue"], "checks": work["checks"], "spec": kept.get("spec"), "commits": commits or None}
@@ -55,8 +55,6 @@ def put_plan_commits(issue_dir, data):
 def cmd_approve(args):
     """Record that the user approved the stored file."""
     issue_dir = find_issue_dir(args.issue)
-    # before locked(), which makes the folder: sy init needs a clean working tree
-    load(issue_dir, "work", required=True)
     with locked(issue_dir):
         store.save(issue_dir, args.kind, {**load(issue_dir, args.kind, required=True), "approved": True})
         report.write(issue_dir)

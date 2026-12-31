@@ -16,7 +16,7 @@ The four phases of the reviewer's `code-review` method are adapted from [code-re
 
 ## Files
 
-Each issue has a folder `.shipyard/<n>/`, excluded from git through `.git/info/exclude`.
+Each issue has a folder `.shipyard/<n>/`. Only `sy init` creates it, and excludes it from git through `.git/info/exclude`. A command that fails before that leaves no files behind.
 
 - `work.json`: issue, base, branch and checks. Written by `sy init`.
 - One stage file for each skill. Each stage file has one owner.

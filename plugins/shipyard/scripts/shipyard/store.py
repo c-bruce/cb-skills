@@ -16,15 +16,24 @@ def find_issue_dir(issue):
     return os.path.join(git.repo_root(), FOLDER, str(issue))
 
 
+def not_set_up(issue_dir):
+    return ShipyardError(f"work.json does not exist; run sy init --issue {os.path.basename(issue_dir)} first")
+
+
 @contextmanager
 def locked(issue_dir):
-    os.makedirs(issue_dir, exist_ok=True)
-    with open(os.path.join(issue_dir, ".lock"), "w") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+    """Hold the lock of the issue folder. Only sy init makes the folder, so a command that fails before setup leaves
+    no files."""
+    try:
+        lock_file = open(os.path.join(issue_dir, ".lock"), "w")
+    except FileNotFoundError:
+        raise not_set_up(issue_dir)
+    with lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
         try:
             yield
         finally:
-            fcntl.flock(f, fcntl.LOCK_UN)
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
 def read_json(path):
@@ -46,9 +55,11 @@ def write_json(path, data):
 def load(issue_dir, kind, required=False):
     path = os.path.join(issue_dir, f"{kind}.json")
     if not os.path.exists(path):
-        if required:
-            raise ShipyardError(f"{kind}.json does not exist; run the earlier stage first")
-        return None
+        if not required:
+            return None
+        if kind == "work":
+            raise not_set_up(issue_dir)
+        raise ShipyardError(f"{kind}.json does not exist; run the earlier stage first")
     data = read_json(path)
     if not isinstance(data, dict):
         raise ShipyardError(f"{kind}.json must be an object")
