@@ -1,5 +1,5 @@
-"""The steps of every skill and of the README, the sections of the job in each in-session stage's skill, and how the
-summary of every skill ends."""
+"""The steps of every skill and of the README, the links to them, the sections of the job in each in-session stage's
+skill, and how the summary of every skill ends."""
 import glob
 import os
 import re
@@ -11,6 +11,9 @@ SKILLS = sorted(os.path.basename(os.path.dirname(file))
                 for file in glob.glob(os.path.join(PLUGIN, "skills", "*", "SKILL.md")))
 STEPS = ["1. Begin", "2. Do the job", "3. Summary", "4. Act on the user's response"]
 SECTIONS = ["Input", "Job", "Output"]
+HEADING = re.compile(r"^#+ (?:\d+\. )?(.+)$", re.M)
+LABEL = re.compile(r"^ *(?:\d+\. )?\*\*(.+?)[.:]\*\*", re.M)  # starts a line, for example "3. **Refactor.**"
+LINK = re.compile(r"\b(?:go to|go on from|starts at|do|do only|as) \*\*(.+?)\*\*", re.I)
 
 
 def read(*path):
@@ -35,6 +38,15 @@ class Skills(unittest.TestCase):
     def test_readme_lists_the_steps(self):
         items = re.findall(r"^ *(\d+\.) \*\*(.+?):\*\*", read("README.md"), re.M)
         self.assertEqual([f"{number} {name}" for number, name in items], STEPS)
+
+    def test_links_name_a_step(self):
+        """A link such as "go to **Summary**" names a heading or a label of the same skill."""
+        for stage in SKILLS:
+            with self.subTest(stage=stage):
+                text = read("skills", stage, "SKILL.md")
+                links = set(LINK.findall(text))
+                self.assertTrue(links)
+                self.assertEqual(links - {*HEADING.findall(text), *LABEL.findall(text)}, set())
 
     def test_in_session_sections(self):
         for stage in IN_SESSION:
