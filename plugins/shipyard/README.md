@@ -106,6 +106,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - `test_findings.py` is a fast unit test of `scripts/shipyard/findings.py`.
   - `flow_case.py` is the base class of the flow tests, which run `sy` on a temporary repo with a stub `gh`. It holds their shared helpers, and no tests:
     - `test_flow.py`: the full chain.
+    - `test_setup.py`: `sy init`, and what a command run before it leaves behind.
     - `test_begin.py`: `sy begin` for each stage, and that it changes no file.
     - `test_commit_ids.py`: commits made by hand, text after the ID line, rewritten commits and a squash.
     - `test_fork_point.py`: rebases, merges and offline use.
