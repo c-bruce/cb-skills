@@ -24,50 +24,51 @@ DId, AcId, CId, RId, NId = (Annotated[str, Match(RE_ID[p].pattern)] for p in ("D
 NonEmpty = Annotated[str, Match(r"(?s).*\S.*")]
 
 
-def load(tp, data, path):
-    """Check JSON data against tp: a dataclass, list[...], Optional[...], Literal[...], Annotated[..., Match] or a
-    plain type. A dataclass object takes only its fields' keys, and needs each one that has no default. Returns data
-    unchanged; raises ShipyardError with the JSON path of the first problem. Raises TypeError for any other type
+def load(type_form, data, path):
+    """Check JSON data against type_form: a dataclass, list[...], Optional[...], Literal[...], Annotated[..., Match]
+    or a plain type. A dataclass object takes only its fields' keys, and needs each one that has no default. Returns
+    data unchanged; raises ShipyardError with the JSON path of the first problem. Raises TypeError for any other type
     form, so a format can never use one that is not checked."""
-    origin, args = get_origin(tp), get_args(tp)
+    origin, args = get_origin(type_form), get_args(type_form)
     if origin is Annotated:
         if not all(isinstance(m, Match) for m in args[1:]):
-            raise TypeError(f"schemas.load does not support {tp}: Match is the only Annotated marker it checks")
+            raise TypeError(f"schemas.load does not support {type_form}: Match is the only Annotated marker it checks")
         load(args[0], data, path)
-        for m in args[1:]:
-            if not m.re.fullmatch(data):
-                fail(f"{path}: {data!r} does not match {m.re.pattern}")
+        for marker in args[1:]:
+            if not marker.re.fullmatch(data):
+                fail(f"{path}: {data!r} does not match {marker.re.pattern}")
     elif origin is Literal:
         if data not in args:
             fail(f"{path} must be one of {', '.join(map(str, args))}, not {data!r}")
     elif origin is Union:
         members = [a for a in args if a is not type(None)]
         if len(members) != 1:
-            raise TypeError(f"schemas.load does not support {tp}: of the unions, only Optional[X] is supported")
+            raise TypeError(f"schemas.load does not support {type_form}: of the unions, only Optional[X] is supported")
         if data is not None:
             load(members[0], data, path)
     elif origin is list:
         if not isinstance(data, list):
             fail(f"{path} must be a list")
-        for i, x in enumerate(data):
-            load(args[0], x, f"{path}[{i}]")
-    elif dataclasses.is_dataclass(tp):
+        for i, item in enumerate(data):
+            load(args[0], item, f"{path}[{i}]")
+    elif dataclasses.is_dataclass(type_form):
         if not isinstance(data, dict):
             fail(f"{path} must be an object")
-        fields, hints = {f.name: f for f in dataclasses.fields(tp)}, get_type_hints(tp, include_extras=True)
-        for k in data:
-            if k not in fields:
-                fail(f"{path}.{k} is not a known key")
+        fields = {f.name: f for f in dataclasses.fields(type_form)}
+        hints = get_type_hints(type_form, include_extras=True)
+        for key in data:
+            if key not in fields:
+                fail(f"{path}.{key} is not a known key")
         missing = [k for k, f in fields.items() if k not in data
                    and f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING]
         if missing:
             fail(f"{path} is missing: {', '.join(missing)}")
-        for k in data:
-            load(hints[k], data[k], f"{path}.{k}")
+        for key in data:
+            load(hints[key], data[key], f"{path}.{key}")
     elif origin is not None:
-        raise TypeError(f"schemas.load does not support {tp}")
-    elif not isinstance(data, tp) or (isinstance(data, bool) and tp is not bool):  # bool is a kind of int
-        fail(f"{path} must be {tp.__name__}, not {type(data).__name__}")
+        raise TypeError(f"schemas.load does not support {type_form}")
+    elif not isinstance(data, type_form) or (isinstance(data, bool) and type_form is not bool):  # bool is a kind of int
+        fail(f"{path} must be {type_form.__name__}, not {type(data).__name__}")
     return data
 
 def text(value):
@@ -75,15 +76,15 @@ def text(value):
     return {"template": value}
 
 
-def template(tp, meta=None):
-    """The JSON template for tp: each field's text from its metadata, else "a | b" for a Literal, one item for a
+def template(type_form, meta=None):
+    """The JSON template for type_form: each field's text from its metadata, else "a | b" for a Literal, one item for a
     list, the fields of a dataclass, and "..." for anything else."""
     if meta and "template" in meta:
         return meta["template"]
-    origin, args = get_origin(tp), get_args(tp)
-    if dataclasses.is_dataclass(tp):
-        hints = get_type_hints(tp, include_extras=True)
-        return {f.name: template(hints[f.name], f.metadata) for f in dataclasses.fields(tp)}
+    origin, args = get_origin(type_form), get_args(type_form)
+    if dataclasses.is_dataclass(type_form):
+        hints = get_type_hints(type_form, include_extras=True)
+        return {f.name: template(hints[f.name], f.metadata) for f in dataclasses.fields(type_form)}
     if origin is list:
         return [template(args[0])]
     if origin is Literal:
@@ -318,37 +319,38 @@ class Answers:
 TEMPLATES = {"plan-commits": template(PlanCommitsDraft), "implement": template(EntryDraft),
              "review": template(ReviewAnswer)}
 
-def fail(msg):
-    raise ShipyardError(msg)
+def fail(message):
+    raise ShipyardError(message)
 
 
 def unique_ids(items, where):
     """The IDs of items, which must not repeat."""
     seen = set()
-    for i, it in enumerate(items):
-        if it["id"] in seen:
-            fail(f"{where}[{i}].id: {it['id']!r} is a duplicate")
-        seen.add(it["id"])
+    for i, item in enumerate(items):
+        if item["id"] in seen:
+            fail(f"{where}[{i}].id: {item['id']!r} is a duplicate")
+        seen.add(item["id"])
     return seen
 
 
-def validate_plan_commits(p):
-    load(PlanCommitsDraft, p, "plan-commits")
-    spec, planned = p["spec"], p["commits"]
+def validate_plan_commits(plan_commits):
+    load(PlanCommitsDraft, plan_commits, "plan-commits")
+    spec, planned = plan_commits["spec"], plan_commits["commits"]
     if not spec["outcome"] or not spec["decisions"] or not spec["acceptance"]:
         fail("plan-commits.spec needs an outcome, one or more decisions and one or more criteria")
     if not planned:
         fail("plan-commits needs one or more commits")
-    d_ids = unique_ids(spec["decisions"], "plan-commits.spec.decisions")
-    a_ids = unique_ids(spec["acceptance"], "plan-commits.spec.acceptance")
+    decision_ids = unique_ids(spec["decisions"], "plan-commits.spec.decisions")
+    criterion_ids = unique_ids(spec["acceptance"], "plan-commits.spec.acceptance")
     unique_ids(planned, "plan-commits.commits")
-    for c in planned:
-        bad = [x for x in c["decisions"] if x not in d_ids] + [x for x in c["acceptance"] if x not in a_ids]
+    for planned_commit in planned:
+        bad = [x for x in planned_commit["decisions"] if x not in decision_ids]
+        bad += [x for x in planned_commit["acceptance"] if x not in criterion_ids]
         if bad:
-            fail(f"commit {c['id']} refers to unknown ids: {', '.join(bad)}")
+            fail(f"commit {planned_commit['id']} refers to unknown ids: {', '.join(bad)}")
     covered = {x for c in planned for x in c["decisions"] + c["acceptance"]}
-    if (d_ids | a_ids) - covered:
-        fail(f"no commit covers: {', '.join(sorted((d_ids | a_ids) - covered))}")
+    if (decision_ids | criterion_ids) - covered:
+        fail(f"no commit covers: {', '.join(sorted((decision_ids | criterion_ids) - covered))}")
 
 
 def validate_entry(entry, planned_commits, review, final_checks):
@@ -368,75 +370,77 @@ def validate_entry(entry, planned_commits, review, final_checks):
         fail("entry.tdd may be null only when the entry fixes only checks")
 
 
-def validate_review(r, spec, planned_commits, prior=None):
+def validate_review(review, spec, planned_commits, prior=None):
     """Check the reviewer's answer. prior: the stored review that this answer adds a round to, or None."""
-    previous = r.get("previous") if isinstance(r, dict) else None
-    for i, p in enumerate(previous if isinstance(previous, list) else []):
-        if isinstance(p, dict) and p.get("state") == "accepted":  # a hint for the reviewer, before load's generic error
+    previous = review.get("previous") if isinstance(review, dict) else None
+    for i, update in enumerate(previous if isinstance(previous, list) else []):
+        # a hint for the reviewer, before load's generic error
+        if isinstance(update, dict) and update.get("state") == "accepted":
             fail(f"review.previous[{i}].state: only the user can accept a finding; "
                  f"use {', '.join(get_args(ReviewerState))}")
-    load(ReviewAnswer, r, "review")
-    new_ids = unique_ids(r["findings"], "review.findings")
-    c_ids = {c["id"] for c in planned_commits}
-    for f in r["findings"]:
-        if f["commit"] and f["commit"] not in c_ids:
-            fail(f"finding {f['id']}: {f['commit']} is not a planned commit")
+    load(ReviewAnswer, review, "review")
+    new_ids = unique_ids(review["findings"], "review.findings")
+    commit_ids = {c["id"] for c in planned_commits}
+    for finding in review["findings"]:
+        if finding["commit"] and finding["commit"] not in commit_ids:
+            fail(f"finding {finding['id']}: {finding['commit']} is not a planned commit")
     was_open = [f["id"] for f in prior["findings"] if f["state"] == "open"] if prior else []
     seen = set()
-    for p in r["previous"]:
-        if p["id"] not in was_open or p["id"] in seen:
-            fail(f"previous: {p['id']} is not an open finding from an earlier round, or is listed twice")
-        seen.add(p["id"])
-        if p["by"] and p["state"] != "superseded":
-            fail(f"previous {p['id']}: by is only for superseded; set it to null")
-        if p["state"] == "superseded" and not p["by"]:
-            fail(f"previous: superseded {p['id']} needs by, naming the new finding (N1, ...) that replaces it")
-        if p["by"] and p["by"] not in new_ids:
-            fail(f"previous {p['id']}: by {p['by']} is not a new finding in this answer")
+    for update in review["previous"]:
+        if update["id"] not in was_open or update["id"] in seen:
+            fail(f"previous: {update['id']} is not an open finding from an earlier round, or is listed twice")
+        seen.add(update["id"])
+        if update["by"] and update["state"] != "superseded":
+            fail(f"previous {update['id']}: by is only for superseded; set it to null")
+        if update["state"] == "superseded" and not update["by"]:
+            fail(f"previous: superseded {update['id']} needs by, naming the new finding (N1, ...) that replaces it")
+        if update["by"] and update["by"] not in new_ids:
+            fail(f"previous {update['id']}: by {update['by']} is not a new finding in this answer")
     missing = [i for i in was_open if i not in seen]
     if missing:
         fail(f"previous needs a state for each open finding from an earlier round; missing: {', '.join(missing)}")
-    want, got = [x["id"] for x in spec["acceptance"]], [c["ac"] for c in r["coverage"]]
+    want, got = [x["id"] for x in spec["acceptance"]], [c["ac"] for c in review["coverage"]]
     if sorted(got) != sorted(want):
         fail(f"coverage needs one entry for each criterion: {', '.join(want)}; got {', '.join(got) or 'none'}")
-    for f in r["findings"]:
-        if f["ac"] and f["ac"] not in want:
-            fail(f"finding {f['id']}: {f['ac']} is not a criterion in the specification")
+    for finding in review["findings"]:
+        if finding["ac"] and finding["ac"] not in want:
+            fail(f"finding {finding['id']}: {finding['ac']} is not a criterion in the specification")
 
 
 def validate_round(review):
     """Check the latest round of a merged review against the findings that are open, or accepted, after it."""
     last, still = review["rounds"][-1], [f for f in review["findings"] if f["state"] == "open"]
     known = still + [f for f in review["findings"] if f["state"] == "accepted"]
-    for c in last["coverage"]:
-        sevs = {f["severity"] for f in known if f.get("ac") == c["ac"]}
-        if c["met"] == "no" and "blocking" not in sevs:
-            fail(f'coverage {c["ac"]} is not met, so it needs an open or accepted blocking finding with "ac": "{c["ac"]}"')
-        if c["met"] == "partial" and not sevs & {"blocking", "important"}:
-            fail(f'coverage {c["ac"]} is partial, so it needs an open or accepted blocking or important finding with '
-                 f'"ac": "{c["ac"]}"')
+    for coverage in last["coverage"]:
+        severities = {f["severity"] for f in known if f.get("ac") == coverage["ac"]}
+        if coverage["met"] == "no" and "blocking" not in severities:
+            fail(f'coverage {coverage["ac"]} is not met, so it needs an open or accepted blocking finding with '
+                 f'"ac": "{coverage["ac"]}"')
+        if coverage["met"] == "partial" and not severities & {"blocking", "important"}:
+            fail(f'coverage {coverage["ac"]} is partial, so it needs an open or accepted blocking or important '
+                 f'finding with "ac": "{coverage["ac"]}"')
 
 
 def parse_checks(items, when):
     out = []
-    for c in items or []:
-        name, sep, cmd = c.partition("=")
+    for check in items or []:
+        name, sep, cmd = check.partition("=")
         if not sep or not RE_CHECK.match(name) or not cmd.strip():
-            fail(f"a check must be NAME=COMMAND, got {c!r}")
+            fail(f"a check must be NAME=COMMAND, got {check!r}")
         out.append({"name": name, "cmd": cmd.strip(), "when": when})
     return out
 
 
-def validate_config(cfg):
+def validate_config(config):
     """The checks in a parsed .shipyard.json."""
-    load(Config, cfg, CONFIG)
-    return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in cfg.get("checks", [])]
+    load(Config, config, CONFIG)
+    return [{"name": c["name"], "cmd": c["cmd"], "when": c.get("when", "commit")} for c in config.get("checks", [])]
 
 
-def safe_url(u):
-    return u if isinstance(u, str) and RE_URL.match(u) else None
+def safe_url(url):
+    return url if isinstance(url, str) and RE_URL.match(url) else None
 
 
 def slug(title):
-    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
-    return s or "issue"
+    result = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-")
+    return result or "issue"

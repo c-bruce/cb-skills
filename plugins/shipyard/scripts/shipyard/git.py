@@ -13,10 +13,10 @@ RE_ID_LINE = re.compile(r"^Shipyard-Id: (\d+-\S+)[ \t]*$", re.M)
 
 def run(args, check=True):
     # surrogateescape: a file name can hold bytes that are not UTF-8
-    p = subprocess.run(args, capture_output=True, text=True, errors="surrogateescape")
-    if check and p.returncode != 0:
-        raise ShipyardError(f"{' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()[:500]}")
-    return p.stdout.strip("\n")
+    result = subprocess.run(args, capture_output=True, text=True, errors="surrogateescape")
+    if check and result.returncode != 0:
+        raise ShipyardError(f"{' '.join(args[:3])} failed: {(result.stderr or result.stdout).strip()[:500]}")
+    return result.stdout.strip("\n")
 
 
 def repo_root():
@@ -109,11 +109,11 @@ def gh_auth():
     run(["gh", "auth", "status"])
 
 
-def gh_issue(n):
-    return json.loads(run(["gh", "issue", "view", str(n), "--json", "number,title,url"]))
+def gh_issue(issue):
+    return json.loads(run(["gh", "issue", "view", str(issue), "--json", "number,title,url"]))
 
 
 def gh_repo():
     """(owner/name, default branch)."""
-    rv = json.loads(run(["gh", "repo", "view", "--json", "nameWithOwner,defaultBranchRef"]))
-    return rv["nameWithOwner"], rv["defaultBranchRef"]["name"]
+    repo = json.loads(run(["gh", "repo", "view", "--json", "nameWithOwner,defaultBranchRef"]))
+    return repo["nameWithOwner"], repo["defaultBranchRef"]["name"]
