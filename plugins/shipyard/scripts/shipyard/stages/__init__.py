@@ -27,7 +27,7 @@ def cmd_put(args):
 
 
 def cmd_begin(args):
-    """sy begin <stage>: print whether the stage can start. Takes no lock, because locked() makes the issue folder."""
+    """sy begin <stage>: print whether the stage can start. Takes no lock, because it must also work before sy init."""
     try:
         out = {"end": None, **BEGIN[args.stage](args, find_issue_dir(args.issue))}
     except End as ex:
@@ -39,8 +39,6 @@ def cmd_input(args):
     """sy input <stage>: write what the stage reads, and print its path. Fails when the stage cannot start."""
     issue_dir = find_issue_dir(args.issue)
     begun = BEGIN[args.stage](args, issue_dir)
-    # before locked(), which makes the folder: sy init needs a clean working tree
-    load(issue_dir, "work", required=True)
     path = os.path.join(issue_dir, f"{args.stage}-input.json")
     with locked(issue_dir):
         write_json(path, INPUT[args.stage](args, issue_dir, begun))
