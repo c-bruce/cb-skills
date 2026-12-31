@@ -119,7 +119,7 @@ Leave out each section that would be empty.
 
 Done when the outcome, every decision, every rejected alternative, every criterion with its test, every out-of-scope item, every risk and every commit is in the summary.
 
-## 4. Record the user's decisions
+## 4. Act on the user's response
 
 If the user asked for no approval, do only **End**: the stored file stays not approved. Otherwise, ask the user to approve it or say what to change.
 

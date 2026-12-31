@@ -75,25 +75,26 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   skill. The skill has only what to do for each choice.
 - The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill and stage agent reads first, `setup.md`, the setup for an issue, and `start-agent.md`, how a skill starts or resumes a stage agent. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
+- Every skill has the same four steps:
+  1. **Begin:** check with `sy begin`.
+  2. **Do the job:** a stage agent does it, or the skill itself in the main session.
+  3. **Summary:** show it from the stored state.
+  4. **Act on the user's response:** through `sy`.
 - `agents/` holds the stage agents. Each does the job of one stage, and follows one pattern. **Agents store their work, skills record the user's decisions.**
   - The agent file is the whole prompt. It finds the plugin through `${CLAUDE_PLUGIN_ROOT}`, and has these sections, then its methods:
     - **Input:** run `sy input <stage>`, and what its fields mean.
     - **Job:** the steps, and the methods that they use.
     - **Output:** store the result through `sy`, in the format that `sy template <stage>` prints, and correct it if `sy` rejects it.
     - **Report:** reply only `stored`, or `stopped: <reason>`.
-  - The skill has four steps: check with `sy begin`, start the agent as `start-agent.md` says, show the summary from the stored state, and record what the user decides. It checks in the stored state that the work was stored, and does not rely on the reply. It says when it resumes an agent and when it starts a new one.
+  - In **Do the job**, the skill starts the agent as `start-agent.md` says. It checks in the stored state that the work was stored, and does not rely on the reply. It says when it resumes an agent and when it starts a new one.
   - The task message is only the issue number and the options of the run. The skill passes no model or effort, because they would override the agent file.
   - To add a stage agent: write `agents/<name>.md`, add the stage's input to `INPUT` in its module, and add the agent to `SKILLS` in `test_agents.py`.
-- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Plan-commits and implement are the two. The skill has these steps, then its methods:
-  1. **Begin:** check with `sy begin`.
-  2. **Do the job**, with the same sections as an agent file, but no **Report**, because there is no agent to report back:
-     - **Input:** run `sy input <stage>`, and what its fields mean. The skill takes what it knows about the issue from there, not from the conversation.
-     - **Job:** the steps, and the methods that they use.
-     - **Output:** store the result through `sy`.
-  3. **Summary:** show it from the stored state.
-  4. **Record the user's decisions**, through `sy`.
-
-  To add one: write the skill, add the stage's input to `INPUT` in its module, and add the stage to `IN_SESSION` in `test_skills.py`.
+- An in-session stage does not need independence, so it has no agent: its skill does the job in the main session. Plan-commits and implement are the two. The skill has its methods after the four steps.
+  - **Do the job** has the same sections as an agent file, but no **Report**, because there is no agent to report back:
+    - **Input:** run `sy input <stage>`, and what its fields mean. The skill takes what it knows about the issue from there, not from the conversation.
+    - **Job:** the steps, and the methods that they use.
+    - **Output:** store the result through `sy`.
+  - To add one: write the skill, add the stage's input to `INPUT` in its module, and add the stage to `IN_SESSION` in `test_skills.py`.
 - The reviewer's model is a fixed ID, so reviews change model only on purpose: update it by hand, in `reviewer.md` and in `test_agents.py`. It has the Write tool for its draft only.
 - Skills and agents keep general procedures in `<method name="...">` blocks under a final `## Methods` heading, each after a `### <name>` heading. A method never names shipyard, `sy`, `.shipyard/`, a stage file, the grill, a planned commit or another skill. The steps outside the blocks point to it by name, as "the `<name>` method", and add the shipyard rules.
 - To change a format, edit its dataclass in `schemas.py`. A field's type is its check: `Literal`, `Optional`
@@ -117,6 +118,6 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, the sections of each stage agent, that it gets its format from `sy template`, that its skill starts it through `start-agent.md`, and that the review skill leaves the job to the reviewer.
-  - `test_skills.py` checks the steps of the skill of each in-session stage, and the sections of its job. It also checks that the summary of every skill ends with the report link, then says when it is complete.
+  - `test_skills.py` checks that every skill and this README have the same four steps, and the sections of the job in the skill of each in-session stage. It also checks that the summary of every skill ends with the report link, then says when it is complete.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill, an agent or a shared file names exists, that each skill runs `sy begin` for its own stage and has a row for each choice that `sy` can offer, that implement's **Stop** names the same choices, and that no doc describes the old commit format, from before `implement.json`.
   - `test_report.py` compares each fixture report with `tests/golden/`, rendered with a fixed version so that a release does not change them. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.

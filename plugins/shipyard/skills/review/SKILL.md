@@ -9,15 +9,15 @@ description: "Shipyard: review a GitHub issue branch against the issue's specifi
 
 **Input:** an issue number, for example `/shipyard:review #1234`. On a branch named `<n>-<slug>`, take it from the branch name; otherwise ask the user. **Needs:** `work.json` and `plan-commits.json`, every planned commit made, and nothing stopped (`sy begin` checks this). Shipyard reviews a branch only against its specification and planned commits. **Output:** `review.json`. Each review adds a round to it; the findings of earlier rounds keep their IDs.
 
-If the user asks only to accept or reopen a finding, go to **Accept a finding**.
+If the user asks only to accept or reopen a finding, go to **Act on the user's response**.
 
 ## 1. Begin
 
 Run `sy begin review --issue <n>`. If it fails, tell the user its error, and end. If `end` is not null, tell the user the reason in its own words, and end. Keep `round`: it is the number that this review will get.
 
-## 2. Start the reviewer
+## 2. Do the job
 
-Start the `shipyard:reviewer` agent as `<plugin root>/shared/start-agent.md` says. The run has no options. Start a new reviewer for each round: never resume one from an earlier round.
+The reviewer does the job, not you. Start the `shipyard:reviewer` agent as `<plugin root>/shared/start-agent.md` says. The run has no options. Start a new reviewer for each round: never resume one from an earlier round.
 
 When it has replied, read the latest round in `review.json`. If its `n` is the `round` that `sy begin` gave, go to **Summary**. Otherwise nothing was stored, whatever the reply says: tell the user the reason, with every file that it lists, and end. Do not restore or delete any of those files. If the reply is `stored`, the reason is that the reviewer said so but `review.json` has no new round.
 
@@ -74,6 +74,6 @@ Mark a finding *(new)* when this round raised it. Give evidence only for a crite
 
 Done when every criterion, every open finding, every change of state in this round, every accepted finding and every question is in the summary.
 
-## 4. Accept a finding
+## 4. Act on the user's response
 
 Only the user accepts a finding. When the user accepts one, for example "accept R2: a Set is not worth it here", run `sy resolve R2 --accepted --reason "<their reason, in their words>" --issue <n>`. If they give no reason, ask for one. To reopen an accepted finding, run `sy resolve R2 --reopen --issue <n>`. Tell the user the finding's new state and where the report is.
