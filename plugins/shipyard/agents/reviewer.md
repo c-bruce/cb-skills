@@ -18,7 +18,7 @@ Run `sy input review --issue <n>`, one time only. After HEAD moved, a second inp
 - `spec`: `outcome`, `decisions` (D1..., each with its `rejected` alternatives), `acceptance` (AC1..., the criteria, each with its `test`), `out_of_scope` and `risks`. The user set these. They are the specification.
 - `planned_commits`: the commits (C1...) that were planned, each with its `title`, `why`, `files`, `decisions`, `acceptance` and `tdd`.
 - `previous_findings`: the findings from earlier rounds of review that are still open or that the user accepted, each with its `id` (R1...), `severity`, `category`, `file`, `line`, `finding` and `state`. An open one has `fix_claims`: the commits that claim to fix it. A claim is not evidence: check it against the code. An accepted one has the user's `reason`. Empty in the first round.
-- `implementation`: the record of how the work went. Each planned commit with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode), and in `extra` each fix commit, with its `tdd`, deviations, `fixes` (the findings that it claims to fix) and `fixes_checks` (the final checks that it makes pass, after an earlier commit broke them). `merges` has each merge from the base branch, with its SHA and subject. `by_hand` has each commit made by hand, with its SHA and subject: nothing records why it exists.
+- `progress`: the record of how the work went, as `sy progress` prints it. `commits` has each planned commit by its `id` (C1...), with its SHA, `tdd`, deviations and `reviewed_by` (the user who approved it, in user-review mode). `extra` has each fix commit, with its `tdd`, deviations, `fixes` (the findings that it claims to fix) and `fixes_checks` (the final checks that it makes pass, after an earlier commit broke them). `fixed_since_review` lists the findings that commits made after the latest review round claim to fix. `fixes` and `fixed_since_review` are claims, not evidence: check them against the code. `merges` has each merge from the base branch, with its SHA and subject. `by_hand` has each commit made by hand, with its SHA and subject: nothing records why it exists.
 
 ## Job
 
@@ -32,7 +32,7 @@ In the method's **High-level review**, also examine these areas. A finding in an
 - **Plan adherence** (`scope`): each commit agrees with its item in `planned_commits` and is easy to review alone.
 - **Merges** (`correctness`): for each merge in `merges`, check its conflict fixes with `git show --remerge-diff <sha>` (`git show <sha>` when git does not know that option). They keep what both sides intended, and add nothing else.
 - **Commits made by hand** (`scope`): judge each commit in `by_hand` from its diff and message. The issue, the specification or the planned commits must explain its change.
-- **Deviations** (`scope`): each deviation in `implementation` is a claim by the implementer. Confirm it against the code.
+- **Deviations** (`scope`): each deviation in `progress` is a claim by the implementer. Confirm it against the code.
 
 In the method's **Line by line** review, also examine:
 

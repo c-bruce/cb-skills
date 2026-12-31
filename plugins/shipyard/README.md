@@ -31,7 +31,7 @@ Each stage file has `schema` (for example `shipyard/plan-commits@1`). The `<stag
 
 `sy begin <plan-commits|implement|review> --issue <n>` prints, as JSON, whether a stage can start, and changes nothing. `end` is null, or the reason why the stage cannot start; `choices` names what the user must choose first. The other keys are what the stage's skill needs, for example `next` and `keep` for implement, or the `round` that a review will get, and they are left out when `end` is set. For a fix run, add `--fix R1 R3`, or `--fix` alone to list the open findings. The command fails only when it cannot work out the answer, for example when a stage file is corrupt.
 
-`sy input plan-commits --issue <n>` writes what the plan-commits skill reads to `plan-commits-input.json`, and prints the path: the issue, the checks, and the `spec` and `commits` to go on from. When `sy begin` gives choices, add the user's choice, for example `--choice continue`. `continue` gives what the draft has, or with no draft the stored file, `plan_again` gives only its `spec`, and `new_grill` gives neither, so that the grill starts from the issue alone. It does not change the draft.
+`sy input plan-commits --issue <n>` writes what the plan-commits skill reads to `plan-commits-input.json`, and prints the path: the issue, the checks, and the `spec` and `planned_commits` to go on from. When `sy begin` gives choices, add the user's choice, for example `--choice continue`. `continue` gives what the draft has, or with no draft the stored file, `plan_again` gives only its `spec`, and `new_grill` gives neither, so that the grill starts from the issue alone. It does not change the draft.
 
 `sy approve plan-commits --issue <n>` records that the user approved the stored `plan-commits.json`. Storing the file again removes the approval.
 
@@ -75,6 +75,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   skill. The skill has only what to do for each choice.
 - The version that `sy` and the report show comes from `.claude-plugin/plugin.json`.
 - `shared/` holds the plugin-level docs: `terms.md` and `rules.md`, which every skill and stage agent reads first, `setup.md`, the setup for an issue, and `start-agent.md`, how a skill starts or resumes a stage agent. Docs that only one skill reads, when it needs them, go in that skill's own `references/`.
+- Every skill opens with **Issue**, **Needs** and **Output**, in that order, each in its own paragraph, with no other bold text in it. Other labels, such as implement's **Mode**, come after them.
 - Every skill has the same four steps:
   1. **Begin:** check with `sy begin`.
   2. **Do the job:** a stage agent does it, or the skill itself in the main session.
@@ -119,6 +120,6 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
   - `plugin_files.py` says where the plugin is and reads its files, for the tests of the skills, agents and docs. It holds no tests.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, the sections of each stage agent, that it gets its format from `sy template`, that its skill starts it through `start-agent.md`, and that the review skill leaves the job to the reviewer.
-  - `test_skills.py` checks that every skill and this README have the same four steps, that each link to a step in a skill names one that exists, and the sections of the job in the skill of each in-session stage. It also checks that the summary of every skill ends with the report link, then says when it is complete.
+  - `test_skills.py` checks that every skill opens with the same three labels, that every skill and this README have the same four steps, that each link to a step in a skill names one that exists, and the sections of the job in the skill of each in-session stage. It also checks that the summary of every skill ends with the report link, then says when it is complete.
   - `test_shared.py` checks that every skill reads `shared/terms.md` and `shared/rules.md` first, that each plugin path a skill, an agent or a shared file names exists, that each skill runs `sy begin` for its own stage and has a row for each choice that `sy` can offer, that implement's **Stop** names the same choices, and that no doc describes the old commit format, from before `implement.json`.
   - `test_report.py` compares each fixture report with `tests/golden/`, rendered with a fixed version so that a release does not change them. After an intended layout change, run `UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_report.py` and check the new HTML. It also fails when `render.py` has an inline style: put styles in `report.css`.

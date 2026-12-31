@@ -56,8 +56,9 @@ class Review(FlowCase):
         inp = json.loads(read(os.path.join(self.d, "review-input.json")))
         draft = json.loads(read(os.path.join(FIX, "plan-commits.json")))
         self.assertEqual((inp["spec"], inp["planned_commits"]), (draft["spec"], draft["commits"]))
+        self.assertEqual(inp["progress"], self.progress())
         self.assertEqual(set(inp), {"issue", "checks", "range", "spec", "planned_commits", "previous_findings",
-                                    "implementation"})
+                                    "progress"})
 
     def test_packet_is_gone(self):
         self.assertIn("invalid choice: 'packet'", self.sy("packet", "--issue", "10", ok=False))

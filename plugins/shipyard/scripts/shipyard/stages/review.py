@@ -43,15 +43,10 @@ def review_input(args, issue_dir, begun):
     a file that it has not read."""
     store.remove(issue_dir, "review.draft")
     work, plan_commits, progress = load(issue_dir, "work"), load(issue_dir, "plan-commits"), store.progress(issue_dir)
-    titles = {c["id"]: c["title"] for c in plan_commits["commits"]}
     return {"issue": work["issue"], "checks": work["checks"],
             "range": {"base_sha": progress["base_sha"], "head_sha": progress["head"]},
             "spec": plan_commits["spec"], "planned_commits": plan_commits["commits"],
-            "previous_findings": earlier(load(issue_dir, "review"), progress),
-            "implementation": {
-                "commits": [{**{k: c[k] for k in ("id", "sha", "tdd", "deviations", "reviewed_by")},
-                             "title": titles[c["id"]]} for c in progress["commits"]],
-                "extra": progress["extra"], "by_hand": progress["by_hand"], "merges": progress["merges"]}}
+            "previous_findings": earlier(load(issue_dir, "review"), progress), "progress": progress}
 
 
 def put_review(issue_dir, data):

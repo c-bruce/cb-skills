@@ -13,7 +13,7 @@ class Implement(FlowCase):
         self.commit("feat: C2", "C2")
         self.sy("input", "review", "--issue", "10")
         inp = json.loads(read(os.path.join(self.d, "review-input.json")))
-        self.assertEqual(inp["implementation"]["commits"][0]["deviations"], [deviation])
+        self.assertEqual(inp["progress"]["commits"][0]["deviations"], [deviation])
         report = read(os.path.join(self.d, "report.html"))
         for text in (deviation["what"], deviation["why"]):
             self.assertRegex(report, r"class='lines[^']*'>" + re.escape(html.escape(text)) + "<")
