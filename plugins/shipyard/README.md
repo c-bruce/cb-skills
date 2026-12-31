@@ -116,6 +116,7 @@ Run `python3 scripts/sy.py template <plan-commits|implement|review>` to see a fo
     - `test_implement.py`: `sy record`, `sy stop` and `sy input implement`.
     - `test_review.py`: what a review needs, its input, a finding fixed again, and a HEAD or a working tree that changes during a review.
     - `test_bad_input.py`: bad or old stage files, bad config and a dirty working tree.
+  - `plugin_files.py` says where the plugin is and reads its files, for the four test files below. It holds no tests.
   - `test_methods.py` checks the method blocks in the skills and agents: their tags and headings, that no body names shipyard, that each method is named outside its block, and that each is defined in one file.
   - `test_agents.py` checks the reviewer's model, effort and tools, the sections of each stage agent, that it gets its format from `sy template`, that its skill starts it through `start-agent.md`, and that the review skill leaves the job to the reviewer.
   - `test_skills.py` checks that every skill and this README have the same four steps, that each link to a step in a skill names one that exists, and the sections of the job in the skill of each in-session stage. It also checks that the summary of every skill ends with the report link, then says when it is complete.

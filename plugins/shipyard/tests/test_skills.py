@@ -5,7 +5,8 @@ import os
 import re
 import unittest
 
-PLUGIN = os.path.join(os.path.dirname(__file__), "..")
+from plugin_files import PLUGIN, read
+
 IN_SESSION = ["plan-commits", "implement"]
 SKILLS = sorted(os.path.basename(os.path.dirname(file))
                 for file in glob.glob(os.path.join(PLUGIN, "skills", "*", "SKILL.md")))
@@ -14,11 +15,6 @@ SECTIONS = ["Input", "Job", "Output"]
 HEADING = re.compile(r"^#+ (?:\d+\. )?(.+)$", re.M)
 LABEL = re.compile(r"^ *(?:\d+\. )?\*\*(.+?)[.:]\*\*", re.M)  # starts a line, for example "3. **Refactor.**"
 LINK = re.compile(r"\b(?:go to|go on from|starts at|do|do only|as) \*\*(.+?)\*\*", re.I)
-
-
-def read(*path):
-    with open(os.path.join(PLUGIN, *path), encoding="utf-8") as f:
-        return f.read()
 
 
 def read_steps(stage):

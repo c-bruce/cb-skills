@@ -6,7 +6,8 @@ import re
 import sys
 import unittest
 
-PLUGIN = os.path.join(os.path.dirname(__file__), "..")
+from plugin_files import PLUGIN
+
 sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
 from shipyard.stages import BEGIN, implement, plan_commits  # noqa: E402
 
